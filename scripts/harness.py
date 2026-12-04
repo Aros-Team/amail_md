@@ -428,18 +428,18 @@ def check_ruff(changed: list[str] | None = None) -> None:
         fail("Ruff format drift (run 'uv run ruff format .')")
 
 
-def check_mypy(changed: list[str] | None = None) -> None:
-    """GATE: type — mypy."""
+def check_types(changed: list[str] | None = None) -> None:
+    """GATE: type — ty."""
     if changed is not None:
         py_changed = [f for f in changed if f.startswith("src/") and is_python_file(f)]
         if not py_changed:
-            skip("Mypy: no changed src python files")
+            skip("Type check: no changed src python files")
             return
-    res = run(["uv", "run", "mypy", "src"])
+    res = run(["uv", "run", "ty", "check", "src"])
     if res.returncode == 0:
-        ok("Mypy check passed")
+        ok("Type check (ty) passed")
     else:
-        fail("Mypy type errors found")
+        fail("Type check (ty) errors found")
 
 
 def check_compileall() -> None:
@@ -937,7 +937,7 @@ def run_iteration_gates(changed: list[str] | None = None) -> None:
     print("── Iteration gates ──────────────────────────────────")
     check_self_test()
     check_ruff(changed)
-    check_mypy(changed)
+    check_types(changed)
     check_compileall()
     check_license_headers()
     check_docstrings()
@@ -951,7 +951,7 @@ def run_activity_gates(activity: dict[str, Any], changed: list[str]) -> None:
     print(f"── Activity gates ({activity.get('id')}) ─────────────────────")
     check_self_test()
     check_ruff(changed)
-    check_mypy(changed)
+    check_types(changed)
     check_compileall()
     check_license_headers()
     check_docstrings()
@@ -977,7 +977,7 @@ def run_story_gates(story_id: str) -> None:
     check_activities_schema(stories)
     check_self_test()
     check_ruff(None)
-    check_mypy(None)
+    check_types(None)
     check_compileall()
     check_license_headers()
     check_docstrings()
@@ -1062,15 +1062,15 @@ def cmd_explain(state: dict[str, Any], mode: str) -> None:
         print("Gates: self-test, ruff(changed), docs")
     elif mode in {"default", "changed"}:
         print(
-            "Gates: self-test, ruff(changed), mypy(affected), compileall, license, docstrings, doc-first, tests(targeted), docs"  # noqa: E501
+            "Gates: self-test, ruff(changed), ty(affected), compileall, license, docstrings, doc-first, tests(targeted), docs"  # noqa: E501
         )
     elif mode == "activity":
         print(
-            "Gates: self-test, ruff, mypy, compileall, license, docstrings, doc-first, tests(targeted), docs, docsgen, touches-scope"  # noqa: E501
+            "Gates: self-test, ruff, ty, compileall, license, docstrings, doc-first, tests(targeted), docs, docsgen, touches-scope"  # noqa: E501
         )
     elif mode == "story":
         print(
-            "Gates: env, base-files, backlog, activities-schema, self-test, ruff(full), mypy, compileall, license, docstrings, doc-first, tests(full), docs, docsgen + approval check"  # noqa: E501
+            "Gates: env, base-files, backlog, activities-schema, self-test, ruff(full), ty, compileall, license, docstrings, doc-first, tests(full), docs, docsgen + approval check"  # noqa: E501
         )
     elif mode == "stage":
         print("Shows stage, stories, activities, schedule summary.")

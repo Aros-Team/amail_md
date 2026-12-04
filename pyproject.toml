@@ -27,27 +27,18 @@ build-backend = "uv_build"
 dev = [
     "pytest==8.3.3",
     "ruff==0.6.9",
-    "mypy>=1.11",
+    "ty>=0.0.24",
 ]
 docs = [
     "zensical>=0.0.59",
     "mkdocstrings-python>=0.26",
 ]
 
-[tool.mypy]
-python_version = "3.13"
-warn_unused_configs = true
-check_untyped_defs = true
-disallow_untyped_defs = true
-disallow_untyped_calls = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-strict_equality = true
-exclude = ["build/"]
+[tool.ty.environment]
+python-version = "3.13"
 
-[[tool.mypy.overrides]]
-module = "mrml"
-ignore_missing_imports = true
+[tool.ty.src]
+exclude = ["build/"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

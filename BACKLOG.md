@@ -70,3 +70,16 @@
 1. Append a `## US-00N — Title` section.
 2. Fill `status`, `value`, `acceptance` and `open questions`.
 3. Do not write activities or tasks here; that is the orchestrator's job.
+
+## US-005 — Migrate type checking from mypy to ty (Astral)
+
+- status: done
+- value: faster, modern type checking aligned with the uv/Astral toolchain.
+- acceptance:
+  - Dev dependency uses `ty` instead of `mypy`.
+  - `tool.mypy` config removed/replaced with `tool.ty` as needed.
+  - Harness gates run `uv run ty check src` (not mypy).
+  - AGENTS/docs/harness references updated to ty.
+  - `uv run ty check src` passes on current codebase.
+- open questions:
+  - None (pre-approved by user).

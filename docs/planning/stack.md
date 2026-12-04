@@ -23,7 +23,7 @@
 
 - `pytest` — tests (`tests/`, configured in `pyproject.toml`).
 - `ruff` — lint + format (rules include E,W,F,I,UP,B,C4,SIM,N,RET,RUF,ANN,D).
-- `mypy` — static typing (`disallow_untyped_defs` etc., strict-ish).
+- `ty` — static type checking (Astral/uv toolchain).
 - `zensical` + `mkdocstrings-python` (docs group) — documentation build.
 
 ## Harness / workflow

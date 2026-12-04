@@ -53,7 +53,7 @@
 - Build/check: `uv run python -m compileall -q src`
 - Docs generator: `uv run --group docs zensical build --clean`
 - Lint/format: `uv run ruff check .` / `uv run ruff format .`
-- Types: `uv run mypy src`
+- Types: `uv run ty check src`
 
 ## Hard rules
 

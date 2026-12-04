@@ -19,7 +19,7 @@ Transition is one-way: `--start-dev --user-approved --by <name>` (only after pla
 | `uv run python scripts/harness.py --stage` | always | stage + story/activity summary |
 | `uv run python scripts/harness.py --planning` | planning | planning structure, planning docs (non-placeholder), puml balance, backlog validity, docsgen configured |
 | `uv run python scripts/harness.py --fast` | development iteration | self-test, ruff (changed), docs |
-| `uv run python scripts/harness.py --changed` | development iteration | self-test, ruff/mypy/compile/license/docstrings/doc-first/tests(targeted), docs |
+| `uv run python scripts/harness.py --changed` | development iteration | self-test, ruff/ty/compile/license/docstrings/doc-first/tests(targeted), docs |
 | `uv run python scripts/harness.py --activity ACT-x` | close activity | iteration + docsgen + touches scope |
 | `uv run python scripts/harness.py --story US-x` | close story | full gates + docsgen + user approval check |
 | `uv run python scripts/harness.py --schedule [US-x]` | development | compute batches from dependencies/touches |
@@ -31,7 +31,7 @@ Transition is one-way: `--start-dev --user-approved --by <name>` (only after pla
 
 - **self-test**: `uv run pytest -q tests/test_harness_lib.py`
 - **format/lint**: `uv run ruff check .` / `uv run ruff format --check .`
-- **types**: `uv run mypy src`
+- **types**: `uv run ty check src`
 - **compile**: `uv run python -m compileall -q src`
 - **license**: Apache header in `src/**/*.py`
 - **docstrings/doc-first**: public functions documented; api-reference not placeholder when public API exists
