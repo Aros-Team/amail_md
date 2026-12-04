@@ -1,0 +1,15 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title amail-md - System Context
+
+Person(dev, "Developer / Host App", "Python application that needs email HTML")
+System(amailmd, "amail-md", "Library that converts Markdown into email-safe HTML")
+System_Ext(markdownit, "markdown-it-py", "Markdown parser")
+System_Ext(mrml, "mrml (Rust)", "MJML to HTML compiler")
+
+Rel(dev, amailmd, "Calls verify_markdown / markdown_to_email", "Python API")
+Rel(amailmd, markdownit, "Parses Markdown tokens")
+Rel(amailmd, mrml, "Compiles MJML to HTML")
+
+@enduml

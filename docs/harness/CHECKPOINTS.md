@@ -1,40 +1,43 @@
-# CHECKPOINTS — Final State Evaluation
+# Checkpoints — amail-md
 
-> In multi-agent systems, the path is not evaluated, the destination is.
-> These are objective checkpoints a judge (human or AI) can use
-> to decide if the project is healthy.
+Use these checkpoints to confirm the harness migration and workflow are in a good state.
 
-## C1 — Harness is Complete
+## C1 — Stage and engine
 
-- [ ] Base files exist: `AGENTS.md`, `scripts/harness.py`, `scripts/build_harness.py`, `activities.json`, `progress/current.md`.
-- [ ] Docs exist: `docs/architecture.md`, `docs/conventions.md`, `docs/verification.md`.
-- [ ] `uv run python scripts/harness.py` exits with code 0.
+- [ ] `uv run python scripts/harness.py --stage` reports `planning` (or expected stage).
+- [ ] `uv run pytest -q tests/test_harness_lib.py` passes.
+- [ ] `.harness/state.json` exists and is tracked.
 
-## C2 — State is Coherent
+## C2 — Planning foundation
 
-- [ ] At most one activity in `in_progress` in `activities.json`.
-- [ ] Every `done` activity has associated passing tests.
-- [ ] `progress/current.md` is empty or describes the active session (no leftover junk from previous sessions).
+- [ ] `BACKLOG.md` exists with valid stories.
+- [ ] `docs/planning/overview.md`, `architecture.md`, `stack.md`, `structure.md`, `contracts.md` exist (non-placeholder).
+- [ ] `docs/planning/adr/README.md` and ADRs exist.
+- [ ] `docs/planning/c4/*.puml` and `docs/planning/sequences/*.puml` are balanced.
+- [ ] `uv run python scripts/harness.py --planning` is green.
 
-## C3 — Code Respects Architecture
+## C3 — Agent contract
 
-- [ ] `src/amail_md/` only contains modules described in `docs/architecture.md`.
-- [ ] No external dependencies outside `pyproject.toml` scope.
-- [ ] No stray `print()` for debug, no TODOs without context.
+- [ ] `AGENTS.md` reflects two-stage model and Python commands.
+- [ ] `.opencode/agent/main-orchestrator.md` and `task-executor.md` exist.
+- [ ] `.opencode/agent/implementation-reviewer.md` is removed.
+- [ ] `.opencode/plugins/harness-guard.js` exists.
+- [ ] `opencode.json` exists.
 
-## C4 — Verification is Real
+## C4 — Tracking
 
-- [ ] `tests/` has tests covering the modules in `src/amail_md/`.
-- [ ] `uv run mypy src` passes with no type errors.
-- [ ] Tests mock external boundaries — no real network calls.
-- [ ] `uv run pytest` shows > 0 tests and all green.
+- [ ] `activities.json` and `progress/current.md` are ignored.
+- [ ] `.harness/state.json`, `BACKLOG.md`, `docs/planning/**`, `progress/history.md` are trackable.
 
-## C5 — Session Closed Properly
+## C5 — Development readiness (before --start-dev)
 
-- [ ] No suspicious untracked files (`*.tmp`, `__pycache__`, build artifacts outside `.gitignore`).
-- [ ] `progress/history.md` has an entry for the last session.
-- [ ] The last worked activity reflects its correct state.
+- [ ] Planning gates green.
+- [ ] User explicitly approved start of development.
+- [ ] `--start-dev --user-approved --by <name>` recorded.
 
----
+## C6 — Story closure (development)
 
-**How to use this file:** a reviewer agent (`.opencode/agent/implementation-reviewer.md`) goes through each checkbox, marks `[x]` or `[ ]`, and rejects session close if any boxes in C1-C5 remain empty.
+- [ ] `--activity ACT-x` green for each activity.
+- [ ] `--story US-x` green.
+- [ ] User approval recorded (`--approve-story`).
+- [ ] Story marked done in `BACKLOG.md`; evidence in `progress/history.md`.

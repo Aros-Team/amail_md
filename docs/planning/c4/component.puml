@@ -1,0 +1,22 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title amail-md - Core Components
+
+Container_Boundary(core, "Core / Adapters") {
+  Component(orchestrator, "Orchestrator", "Python", "markdown_to_email_parts() pipeline")
+  Component(parser, "MarkdownItParser", "Adapter", "Markdown -> GenericToken[]")
+  Component(segmenter, "Segmenter Engine", "Service", "GenericToken[] -> EmailStructure[]")
+  Component(builders, "Element Builders", "Registry", "Per-element token-to-model builders")
+  Component(linter, "Linter Engine", "Service", "Rules over source/structure (WIP)")
+  Component(mjml, "MJML Compiler", "Adapter", "EmailStructure[] -> MJML -> HTML")
+  Component(nodes, "MJML Node Renderers", "Registry", "Per-element MJML fragments")
+}
+
+Rel(orchestrator, parser, "parse()")
+Rel(orchestrator, segmenter, "segment()")
+Rel(segmenter, builders, "dispatches to")
+Rel(orchestrator, mjml, "compile_mjml()")
+Rel(mjml, nodes, "renders via")
+
+@enduml
