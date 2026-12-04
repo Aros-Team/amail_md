@@ -93,7 +93,7 @@ CONFIG: dict[str, Any] = {
             {"path": "docs/planning/stack.md", "min_words": 80},
             {"path": "docs/planning/structure.md", "min_words": 80},
             {"path": "docs/planning/contracts.md", "min_words": 60},
-            {"path": "docs/planning/adr/README.md", "min_words": 30},
+            {"path": "docs/adrs/index.md", "min_words": 30},
             {"path": "docs/planning/c4/context.puml", "min_words": 8},
             {"path": "docs/planning/c4/container.puml", "min_words": 8},
             {"path": "docs/planning/c4/component.puml", "min_words": 8},
@@ -101,7 +101,7 @@ CONFIG: dict[str, Any] = {
         ],
         "required_dirs": [
             "docs/planning",
-            "docs/planning/adr",
+            "docs/adrs",
             "docs/planning/c4",
             "docs/planning/sequences",
         ],

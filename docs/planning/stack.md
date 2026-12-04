@@ -2,7 +2,7 @@
 
 ## Language and runtime
 
-- **Python 3.13** (see `pyproject.toml` `requires-python` and mypy/ruff config).
+- **Python 3.13** (see `pyproject.toml` `requires-python` and ruff/ty config).
 - Package built with `uv_build` backend.
 
 ## Package manager / tooling
@@ -33,9 +33,9 @@
 - State tracked in `.harness/state.json` (tracked); session plan in
   `activities.json` (local). User stories in `BACKLOG.md`.
 
-## Key decisions (see ADRs)
+## Decisiones clave
 
-- Use MRML (Rust) instead of Node MJML toolchain.
-- Use markdown-it-py with attrs plugin for parsing.
-- Registry-based segmenter/MJML rendering per element type.
-- Two-stage harness with story-scoped TDD and user approval.
+Ver `docs/adrs/index.md` para el historial de ADRs de la librería (001-010).
+Las decisiones de arquitectura relevantes incluyen: uso de MRML (Rust) en lugar
+de toolchain Node de MJML, markdown-it-py con attrs, y pipeline por registros
+(segmenter/MJML).

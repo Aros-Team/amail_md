@@ -30,7 +30,7 @@
 | `docs/planning/structure.md` | before creating files/folders |
 | `docs/planning/c4/*.puml` | system context, containers |
 | `docs/planning/sequences/*.puml` | flows you are about to change |
-| `docs/planning/adr/` | decisions already taken |
+| `docs/adrs/` | decisiones de arquitectura (ADRs) |
 | `docs/contributing/architecture.md` | legacy/contributing notes |
 | `docs/contributing/conventions.md` | before write code |
 | `docs/contributing/development.md` | workflow notes |
@@ -68,6 +68,7 @@
 9. **State files are orchestrator-only.** Executors never write `activities.json`, `BACKLOG.md` or `progress/`.
 10. **Document in `progress/current.md` while working**, not after.
 11. If unsure, check `docs/` before inventing. If a tool misbehaves, log it in `progress/current.md` and stop — no workarounds.
+12. **ADRs son decisión del usuario.** Nunca crees un ADR por tu cuenta. Solo propone crear un ADR cuando el cambio sea estructural y con impacto real; pregunta primero y espera confirmación explícita del usuario antes de crearlo. Las decisiones de la librería se registran en `docs/adrs/`.
 
 ## PLANNING
 

@@ -193,7 +193,7 @@ uv run pytest
 
 # Lint and type check
 uv run ruff check src/ tests/
-uv run mypy src/
+uv run ty check src
 ```
 
 ## License

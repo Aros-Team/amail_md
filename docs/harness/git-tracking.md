@@ -16,7 +16,7 @@
 - Session/local plan state: `activities.json`, `progress/current.md`
 - Harness runtime artifacts: `.harness/*` except `.harness/state.json`
 - Generated docs/build output: `site/`, `docs/api/`, `docs/site/`
-- Caches/venv: `.venv/`, `__pycache__/`, `.ruff_cache/`, `.pytest_cache/`, `.mypy_cache/`
+- Caches/venv: `.venv/`, `__pycache__/`, `.ruff_cache/`, `.pytest_cache/`, `.mypy_cache/`, `.ty_cache/`
 - Secrets: `.env`, keys, credentials
 
 ## Verification

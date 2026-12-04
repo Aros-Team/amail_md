@@ -16,9 +16,9 @@
 │   │   ├── stack.md
 │   │   ├── structure.md
 │   │   ├── contracts.md
-│   │   ├── adr/
 │   │   ├── c4/
 │   │   └── sequences/
+│   ├── adrs/                    (decisiones de arquitectura; tracked)
 │   ├── harness/                 (harness contract; tracked)
 │   └── contributing/            (legacy/contributor notes)
 ├── progress/

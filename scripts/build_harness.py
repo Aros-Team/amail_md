@@ -216,7 +216,6 @@ def main() -> None:
     ensure(PROJECT_ROOT / "progress" / "current.md", CURRENT_MD)
     ensure(PROJECT_ROOT / "progress" / "history.md", HISTORY_MD)
     ensure(PROJECT_ROOT / "progress" / "explore" / ".gitkeep", "")
-    ensure_dir(PROJECT_ROOT / "docs" / "planning" / "adr")
     ensure_dir(PROJECT_ROOT / "docs" / "planning" / "c4")
     ensure_dir(PROJECT_ROOT / "docs" / "planning" / "sequences")
     ensure_dir(PROJECT_ROOT / "docs" / "harness")

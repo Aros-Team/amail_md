@@ -13,7 +13,7 @@
 - **Type hints are mandatory** on every function/method signature, including
   parameters and return types (`from __future__ import annotations` where
   needed). Enforced by ruff rule group `ANN`.
-- **Static type checking with `mypy`** must pass (`uv run mypy src`). All public
+- **Static type checking with `ty`** must pass (`uv run ty check src`). All public
   functions are fully typed; no `Any` leaks across the public API surface.
 - **Docstrings are mandatory** for every public module, class, function, and
   method (excluding magic methods and `__init__`). One-line docstring in
