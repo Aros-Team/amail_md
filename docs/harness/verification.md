@@ -1,132 +1,52 @@
-# Verification
+# Verification — amail-md
 
-> How to verify that work is correct.
+> Two-stage harness. Engine: `scripts/harness.py` (Python). Pure logic: `scripts/harness_lib.py`.
+> State: `.harness/state.json` (tracked). Plan: `activities.json` (local). Stories: `BACKLOG.md`.
 
----
+## Stages
 
-## 0. Development Workflow Check
+| Stage | Purpose | Allowed work |
+|---|---|---|
+| `planning` | Foundation (docs/planning, backlog, harness contract) | docs/planning/**, BACKLOG.md, AGENTS.md, .opencode/**, scripts/**, progress/**, tooling manifests |
+| `development` | Build stories via activities | code, tests, docs, as scoped by activity touches |
 
-Before code exists, verify the pipeline was followed:
+Transition is one-way: `--start-dev --user-approved --by <name>` (only after planning is green).
 
-1. **Docs exist** — `docs/contributing/architecture.md` describes the module/function.
-2. **API documented** — `docs/api-reference.md` lists the public function.
-3. **Tests exist** — `tests/test_*.py` has tests for the new functionality.
-4. **Tests fail** — before implementation, tests should fail (red phase).
-5. **Then implement** — code exists and tests pass (green phase).
+## Commands
 
-If code exists without docs or tests, the task is **not done**.
+| Command | When | What it checks |
+|---|---|---|
+| `uv run python scripts/harness.py --stage` | always | stage + story/activity summary |
+| `uv run python scripts/harness.py --planning` | planning | planning structure, planning docs (non-placeholder), puml balance, backlog validity, docsgen configured |
+| `uv run python scripts/harness.py --fast` | development iteration | self-test, ruff (changed), docs |
+| `uv run python scripts/harness.py --changed` | development iteration | self-test, ruff/mypy/compile/license/docstrings/doc-first/tests(targeted), docs |
+| `uv run python scripts/harness.py --activity ACT-x` | close activity | iteration + docsgen + touches scope |
+| `uv run python scripts/harness.py --story US-x` | close story | full gates + docsgen + user approval check |
+| `uv run python scripts/harness.py --schedule [US-x]` | development | compute batches from dependencies/touches |
+| `uv run python scripts/harness.py --claim ACT-x` | before executor edits | register claim (batch must be valid) |
+| `uv run python scripts/harness.py --approve-story US-x --by <name>` | after evidence | record user approval |
+| `uv run python scripts/harness.py --explain` | inspect | print gate set |
 
-See `docs/contributing/development.md` for the full policy.
+## Gates (project)
 
----
+- **self-test**: `uv run pytest -q tests/test_harness_lib.py`
+- **format/lint**: `uv run ruff check .` / `uv run ruff format --check .`
+- **types**: `uv run mypy src`
+- **compile**: `uv run python -m compileall -q src`
+- **license**: Apache header in `src/**/*.py`
+- **docstrings/doc-first**: public functions documented; api-reference not placeholder when public API exists
+- **tests**: `uv run pytest -q` (full) or targeted
+- **docsgen**: `uv run --group docs zensical build --clean`
+- **touches scope**: changed files must be inside the activity's declared `touches`
 
-## 1. Before declaring a task `done`
+## Exit codes
 
-1. Run `uv run python scripts/harness.py` — all blocks must pass (exit code 0).
-2. Verify lint: `uv run ruff check .` — no errors.
-3. Verify format: `uv run ruff format --check .` — formatted.
-4. Verify types: `uv run mypy src` — no type errors.
-5. Verify tests: `uv run pytest` — all green.
-6. Review `docs/harness/CHECKPOINTS.md` — all applicable checkboxes marked.
-7. **Doc-first verified** — harness checks that docs and tests exist before code.
+- `0` green
+- `1` failed / blocked
+- `3` story gates green, but user approval missing (boundary, not failure)
 
----
+## Notes
 
-## 2. Harness Checks (automated)
-
-The harness (`scripts/harness.py`) runs these checks in order:
-
-### 2.1 Environment
-- `uv` installed
-- `python3` installed
-
-### 2.2 Base Files
-All required files exist: AGENTS.md, activities.json, progress/*, docs/*
-
-### 2.3 activities.json Validation
-- **Schema**: each activity has `id`, `name`, `type`, `status`, `tasks`
-- **Tasks**: each task has `id`, `description`, `status`
-- **Statuses**: valid values (`pending`, `in_progress`, `done`, `blocked`)
-- **Types**: valid values (`fix`, `feat`, `chore`)
-- **Max 1** activity `in_progress`
-- **Consistency**: done activity should have all tasks done
-- **Agent**: valid values (`implementer`, `reviewer`)
-
-### 2.4 Session Sync
-- **Cross-file**: if activity is `in_progress` in activities.json, it must appear in `progress/current.md`
-- **Template check**: if no activity is `in_progress`, `progress/current.md` should be empty/template
-- **Freshness**: warn if `progress/current.md` is older than 3 days with active work
-- **Git diff**: warn if `src/` has uncommitted changes with no activity `in_progress`
-
-### 2.5 Code Quality
-- `ruff check` passes
-- `ruff format --check` passes
-
-### 2.6 Type Checking
-- `mypy src` passes
-
-### 2.7 Compilation
-- `python -m compileall` succeeds
-
-### 2.8 License Headers
-- All `src/*.py` files start with Apache 2.0 header
-
-### 2.9 Tests
-- `pytest` passes
-
-### 2.10 Docstrings & Doc-First
-- All public functions have docstrings
-- `docs/api-reference.md` is not stale
-
----
-
-## 3. Manual Verification Steps
-
-### Code Quality
-- No `print()` or debug statements left behind
-- No TODOs without context
-- Type hints on all signatures (enforced by ruff `ANN`)
-- Docstrings on all public modules/classes/functions/methods (enforced by ruff `D`)
-- No unused imports or dead code
-
-### Architecture Compliance
-- Modules live only where `docs/contributing/architecture.md` describes them
-- Dependencies flow top-down (no circular imports)
-
-### Logging
-- Events logged via `logging.getLogger(__name__)`
-- No sensitive data (API keys, secrets) in logs
-
-### Tests
-- New functionality has tests in `tests/`
-- Tests pass independently and follow `docs/contributing/testing.md`
-
----
-
-## 4. Reviewer Checklist
-
-The reviewer agent must verify:
-
-- [ ] Harness passes (`uv run python scripts/harness.py` exits 0)
-- [ ] Ruff check passes (`uv run ruff check .`)
-- [ ] Ruff format clean (`uv run ruff format --check .`)
-- [ ] All tests pass (`uv run pytest`)
-- [ ] Layering respected (no circular imports, modules where described)
-- [ ] No `print()`, TODOs without context, unused imports
-- [ ] Type hints on every signature and docstrings on public modules/classes/functions/methods
-- [ ] Logs structured, no secrets
-- [ ] Tests added and follow `docs/contributing/testing.md`
-- [ ] No real credentials committed
-- [ ] Session sync: activities.json ↔ progress/current.md consistent
-
----
-
-## 5. Git Hygiene
-
-Before closing a session:
-
-- [ ] No temp files (`.pyc`, `__pycache__`, `*.tmp`)
-- [ ] `progress/current.md` emptied to template
-- [ ] Summary moved to `progress/history.md`
-- [ ] `activities.json` status updated
-- [ ] `docs/harness/CHECKPOINTS.md` reflects the final state
+- Do not run `--story` after every edit. Use `--fast` / `--changed` during iteration.
+- Do not edit while a gate runs.
+- Planning rejects development-only commands as `[BLOCKED]`.

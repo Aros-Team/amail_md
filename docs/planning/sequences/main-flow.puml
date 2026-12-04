@@ -1,0 +1,22 @@
+@startuml
+title amail-md - Main Render Flow
+
+actor "Host App" as Host
+participant "Public API\n(__init__)" as API
+participant "Orchestrator" as Orch
+participant "MarkdownItParser" as Parser
+participant "Segmenter" as Seg
+participant "MJML Compiler\n(mrml adapter)" as Mjml
+
+Host -> API: markdown_to_email(source)
+API -> Orch: markdown_to_email_parts(source)
+Orch -> Parser: parse(source)
+Parser --> Orch: list[GenericToken]
+Orch -> Seg: segment(tokens)
+Seg --> Orch: list[EmailStructure]
+Orch -> Mjml: compile_mjml(elements)
+Mjml --> Orch: html
+Orch --> API: {elements, mjml, html}
+API --> Host: {html, text, meta, warnings}
+
+@enduml

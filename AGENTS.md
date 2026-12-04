@@ -1,67 +1,154 @@
 # AGENTS.md — amail-md
 
 > Agent navigation map. Read only what you need (progressive disclosure).
+> Two stages, one direction: **PLANNING -> DEVELOPMENT**.
 
 ## Before start
 
-1. `uv run python scripts/harness.py` — must end green. If it fails, **STOP** and resolve env first.
-2. If it reports missing files, run `uv run python scripts/build_harness.py`.
-3. Read `progress/current.md` (session state) and `activities.json` (pending activities/tasks).
-4. Delegate ONE task from ONE pending activity. **Never work directly — always delegate.**
+1. `uv run python scripts/harness.py --stage` — prints the stage. Do not guess it.
+2. Run the current stage checks:
+   - `planning` -> `uv run python scripts/harness.py --planning`
+   - `development` -> `uv run python scripts/harness.py --fast`
+3. If anything is red, **STOP** and resolve the environment. A red environment is not a starting point.
+4. Read `progress/current.md` and `BACKLOG.md`.
+5. In `development`, read `activities.json` and run `uv run python scripts/harness.py --schedule`.
+6. Delegate ONE task from ONE pending activity. **Never work directly — always delegate.**
 
 ## Repo map
 
 | Path | When read |
 |---|---|
-| `activities.json`, `progress/current.md` | always, at start |
+| `BACKLOG.md` | always; user stories |
+| `.harness/state.json` | always; the current stage |
+| `activities.json` | development; selected story plan |
+| `progress/current.md` | always; live session state |
 | `progress/history.md` | need past context |
-| `docs/contributing/architecture.md` | before implement |
+| `docs/planning/overview.md` | understand the product |
+| `docs/planning/architecture.md` | before any design decision |
+| `docs/planning/stack.md` | technology choices |
+| `docs/planning/contracts.md` | before touching an interface |
+| `docs/planning/structure.md` | before creating files/folders |
+| `docs/planning/c4/*.puml` | system context, containers |
+| `docs/planning/sequences/*.puml` | flows you are about to change |
+| `docs/planning/adr/` | decisions already taken |
+| `docs/contributing/architecture.md` | legacy/contributing notes |
 | `docs/contributing/conventions.md` | before write code |
-| `docs/contributing/development.md` | before any task (workflow policy) |
-| `docs/harness/verification.md`, `docs/harness/CHECKPOINTS.md` | before declaring done |
+| `docs/contributing/development.md` | workflow notes |
+| `docs/contributing/testing.md` | before writing tests |
+| `docs/harness/verification.md` | gates and commands |
+| `docs/harness/development.md` | stage and story workflow |
+| `docs/harness/CHECKPOINTS.md` | before declaring done |
 | `scripts/harness.py` | verification gate |
+| `scripts/harness_lib.py` | pure harness logic |
 | `src/`, `tests/` | implement / verify |
 
 - All paths relative to repo root. No absolute paths, no `../`. Workspace name is `aros`.
 
+## Stack
+
+- **Python 3.13 + uv** (`pyproject.toml`, `uv.lock`)
+- Package manager: **uv**
+- Harness: `uv run python scripts/harness.py`
+- Tests: `uv run pytest -q`
+- Build/check: `uv run python -m compileall -q src`
+- Docs generator: `uv run --group docs zensical build --clean`
+- Lint/format: `uv run ruff check .` / `uv run ruff format .`
+- Types: `uv run mypy src`
+
 ## Hard rules
 
-- **One task at a time**; don't mix activities. Parallel tasks only within one activity.
-- **Docs → Test → Implement** — never write code before docs and tests exist. See `docs/development.md`.
-- **No `done` without green tests** — `uv run python scripts/harness.py` all green.
-- Document in `progress/current.md` **while** working, not after. Include plan + task breakdown.
-- If unsure, check `docs/` before inventing. If a tool misbehaves, log it in `progress/current.md` and stop — no workarounds.
+1. **The stage is exclusive and one-way.** PLANNING defines the foundation; DEVELOPMENT builds it. You cannot return to PLANNING. Planning artifacts stay editable in development.
+2. **PLANNING touches no code and no tests.** No source edits, no test files, no build. The harness and the plugin block them.
+3. **One story at a time.** Pick it from `BACKLOG.md`, set it to `active`, and derive activities for that story only.
+4. **Activities are derived, never pre-generated.** If the user has not selected a story, there are no activities for it.
+5. **Every activity starts with `DOCUMENT`.** Decisions go to an ADR and the affected planning doc/diagram; new public surface gets docstrings in the code. No markdown feature docs at this stage.
+6. **TDD applies to the story, not the repository.** The tests activity precedes the implementation activity.
+7. **Parallel batches are mandatory.** If `--schedule` prints a batch of N activities, launch N `task-executor` subagents in ONE message.
+8. **The user approves the story.** No agent can mark a story `done` on its own.
+9. **State files are orchestrator-only.** Executors never write `activities.json`, `BACKLOG.md` or `progress/`.
+10. **Document in `progress/current.md` while working**, not after.
+11. If unsure, check `docs/` before inventing. If a tool misbehaves, log it in `progress/current.md` and stop — no workarounds.
 
-## Activities
+## PLANNING
 
-- Types: `fix` (bug), `feat` (feature), `chore` (refactor/config/deps).
-- Schema (see `.opencode/agent/main-orchestrator.md`): `{id, type, name, title, description, acceptance[], tasks[], status}`.
+Allowed: `docs/planning/**`, `BACKLOG.md`, `AGENTS.md`, `.opencode/**`,
+`scripts/**`, `progress/**`, tooling manifests/config and `.env.example`.
 
-## Delegation
+Produce or refine:
 
-| Agent | Use for |
-|---|---|
-| `task-executor` | implementation |
-| `implementation-reviewer` | validate before done |
-| `explore` | fast codebase search |
-| `general` | multi-step research |
+- `docs/planning/overview.md` — what the product is, for whom, and what is out.
+- `docs/planning/architecture.md` — C4 context/container narrative and layers.
+- `docs/planning/stack.md` — technologies and why; one ADR per real decision.
+- `docs/planning/structure.md` — where code will live.
+- `docs/planning/contracts.md` — contracts between applications/services.
+- `docs/planning/c4/context.puml`, `container.puml`, `component.puml`.
+- `docs/planning/sequences/*.puml` — the flows that matter.
+- `BACKLOG.md` — coarse user stories, in the user's words.
 
-Flow: open `activities.json` → pick a `pending` task → delegate → set task `in_progress` → annotate `progress/current.md` (activity, task, start time).
+Planning is done when `uv run python scripts/harness.py --planning` is green **and** the user says so.
+Then, and only then:
+
+```bash
+uv run python scripts/harness.py --start-dev --user-approved --by <name>
+```
+
+Never run `--start-dev` on your own initiative. Ask first.
+
+## DEVELOPMENT
+
+### 1. Select and plan the story
+
+1. Take the story the user picks; set `- status: active` in `BACKLOG.md`.
+2. Resolve its `open questions` with the user **before** decomposing.
+3. Write the activities in `activities.json` (`storyId`, `dependsOn`, `touches`, tasks; first task = documentation).
+4. Show the decomposition to the user. Wait for the OK. Nothing runs yet.
+5. `uv run python scripts/harness.py --schedule` -> batches.
+
+### 2. Execute one batch
+
+1. Read the first batch. If it has N activities, launch N executors **in one message**.
+2. Each executor claims first: `uv run python scripts/harness.py --claim ACT-xx`.
+3. Each executor runs its tasks in order: document, test, implement.
+4. When an executor returns, verify: `uv run python scripts/harness.py --activity ACT-xx`.
+5. Mark the activity and its tasks `done`, then `--schedule` again.
+
+### 3. Close the story
+
+1. All activities done. `uv run python scripts/harness.py --story US-xxx`.
+2. If it exits `3`, gates are green but user approval is missing. Present evidence and ask.
+3. On approval: `uv run python scripts/harness.py --approve-story US-xxx --by <name>`, then rerun `--story`.
+4. Mark the story `done`, archive evidence to `progress/history.md`, reset `activities.json`.
+
+## Verification commands
+
+| Command | Step | Cost |
+|---|---|---|
+| `uv run python scripts/harness.py --fast` | iterate | seconds |
+| `uv run python scripts/harness.py --changed` | iterate | changed files + targeted tests |
+| `uv run python scripts/harness.py --activity ACT-xx` | close activity | targeted + docsgen + touches |
+| `uv run python scripts/harness.py --story US-xxx` | close story | full + build + docsgen + approval |
+| `uv run python scripts/harness.py --schedule` | plan | instant |
+| `uv run python scripts/harness.py --explain` | inspect | instant |
+
+Rules:
+
+- Do not run `--story` after every edit. It is the closing gate.
+- Do not edit while a gate runs.
+- A batch is closed only when every activity in it is verified.
+- A `3` exit from `--story` is not a failure; it is the user approval boundary.
 
 ## Session close
 
-1. Harness all green.
-2. Mark task/activity `done` in `activities.json` (activity only when all tasks done).
-3. Move summary from `progress/current.md` to end of `progress/history.md`, then reset `current.md` to the template.
+1. Harness green for the current step.
+2. State updated (`activities.json` / `BACKLOG.md` as appropriate) by the orchestrator.
+3. Summary moved from `progress/current.md` to end of `progress/history.md`, then reset `current.md`.
 4. No temp files, debug prints, or context-less TODOs.
-5. If all activities are done, ask the user whether to clean the session (clear `activities.json`, reset `current.md`).
+5. If all stories are done, ask the user what to do next.
 
 ## Greeting
 
-```
+```text
 | > Hello, I am the main orchestrator for amail-md.
-We currently have X pending activity(ies).
-What would you like to do today? (new feature / bug fix / improvement or refactor)
+We are in the PLANNING stage. There are 4 pending stories.
+What would you like to do today? (refine the foundation / review backlog / approve start of development)
 ```
-
-Replace X with the pending count from `activities.json`.

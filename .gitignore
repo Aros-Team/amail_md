@@ -9,11 +9,35 @@ wheels/
 # Tool caches
 .ruff_cache
 .pytest_cache
+.mypy_cache/
 
 # Virtual environments
 .venv
+venv/
 
-# Harness tracking (session state, not tracked)
-activities.json
-progress/*
+# Generated documentation (build output; never hand-edited)
 site/
+docs/api/
+docs/site/
+_build/
+
+# Logs and local noise
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Harness session state (local only)
+/activities.json
+/progress/current.md
+/.harness/*
+!/.harness/state.json
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+service-account*.json

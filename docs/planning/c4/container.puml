@@ -1,0 +1,24 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title amail-md - Containers
+
+Person(dev, "Developer / Host App", "Uses the library")
+
+System_Boundary(amail, "amail-md (Python package)") {
+  Container(api, "Public API", "Python", "verify_markdown(), markdown_to_email(), CLI")
+  Container(core, "Core", "Python", "Models, ports, orchestrator, segmenter, linter")
+  Container(adapters, "Infrastructure Adapters", "Python", "MarkdownItParser, MJML node renderers, mrml compiler")
+}
+
+System_Ext(markdownit, "markdown-it-py", "Parser")
+System_Ext(mrml, "mrml", "MJML compiler")
+
+Rel(dev, api, "Calls", "Python")
+Rel(api, core, "Uses")
+Rel(api, adapters, "Wires for convenience")
+Rel(core, adapters, "Ports implemented by", "Protocols / registry")
+Rel(adapters, markdownit, "Parses with")
+Rel(adapters, mrml, "Compiles with")
+
+@enduml
