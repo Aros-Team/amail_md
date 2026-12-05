@@ -114,7 +114,7 @@
 
 ## US-009 — Agregar formatter de Markdown de email
 
-- status: pending
+- status: active
 - value: los usuarios/agentes pueden normalizar el formato de sus correos Markdown de forma consistente antes de validarlos/enviarlos.
 - acceptance:
   - Existe un formatter para el Markdown soportado por la librería.
