@@ -7,6 +7,7 @@ participant "Orchestrator" as Orch
 participant "Parser Factory" as Factory
 participant "Parser" as Parser
 participant "Segmenter" as Seg
+participant "Inline Renderer" as Inl
 participant "MJML Compiler\n(mrml adapter)" as Mjml
 participant "Formatter Engine" as Fmt
 
@@ -17,6 +18,8 @@ Factory --> Orch: parser
 Orch -> Parser: parse(source)
 Parser --> Orch: list[GenericToken]
 Orch -> Seg: segment(tokens)
+Seg -> Inl: inline render(token children)
+Inl --> Seg: inline HTML
 Seg --> Orch: list[EmailStructure]
 Orch -> Mjml: compile_mjml(elements)
 Mjml --> Orch: html

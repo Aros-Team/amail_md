@@ -121,6 +121,88 @@ Reglas inline:
 - **Preservación:** frontmatter y contenido de code fences se copian sin
   modificar.
 
+## GFM and inline content contract
+
+This section defines the GitHub-Flavored Markdown (GFM) surface the render
+pipeline must honor end to end (parse -> segment -> MJML -> HTML) and the
+fallback-parser parity that keeps output identical regardless of the selected
+parser.
+
+### Inline HTML model (Paragraph / Heading)
+
+- `Paragraph.text` and `Heading.text` carry **email-safe inline HTML**, not raw
+  Markdown (see ADR-012).
+- The only tags the serializer may emit are `strong`, `em`, `del`, `code`,
+  `a` (with `href`) and `<br>`. Text content is HTML-escaped; attribute values
+  are escaped including quotes.
+- Supported inline constructs: strong emphasis, emphasis, strikethrough
+  (GFM `~~...~~` via `del`), inline code spans, links, autolinks (rendered as
+  `a` with `mailto:` for email addresses), and soft/hard line breaks.
+- Arbitrary user HTML is **not** passed through. This is a deliberate safety
+  choice and differs from `emailmd`, which allows embedded HTML.
+
+### Tables
+
+- GFM tables are recognized from the pipe/header/separator syntax.
+- **Alignment:** the separator row (`:---`, `:---:`, `---:`) sets per-column
+  alignment (`left`, `center`, `right`, default) and must be preserved in the
+  rendered table.
+- **Cell content:** each cell is inline content and follows the inline HTML
+  model above; cell text is escaped and may contain the allowed inline tags.
+  Empty cells render empty, not as a lint error per cell.
+- Alignment, borders and padding are email-safe (table-based), covered in the
+  table element contract when that element is implemented.
+
+### Task lists
+
+- GFM task list items (`- [ ]` / `- [x]`) are recognized and rendered as list
+  items whose checkbox is drawn with **table cells or text glyphs**, never with
+  `<input>` or images. Images are avoided because many clients block them and
+  inputs are stripped by clients.
+
+### Strikethrough
+
+- GFM `~~text~~` renders as `<del>text</del>` inside the inline HTML model.
+
+### Autolinks
+
+- GFM autolinks (bare URLs and `www.` links) and email addresses render as
+  `a` elements. Email addresses use the `mailto:` scheme.
+
+### Footnotes
+
+- Footnotes are supported in two parts: a **reference** in the body (a
+  superscript-style link to the note) and a **footnote section** at the end of
+  the document listing the notes. Both are produced from the same parser
+  extension/plugin so their numbering agrees.
+
+### Emoji shortcodes
+
+- GFM emoji shortcodes (`:smile:` and similar) are converted to their Unicode
+  characters as text content. No images or external sprites are emitted.
+
+### Fallback-parser parity
+
+- The default parser (comrak) and the fallback (`markdown-it-py`) must produce
+  **equivalent** segmented structure and inline HTML for all GFM constructs
+  above. Where a construct is a comrak capability, the fallback enables the
+  matching `markdown-it-py` plugin so parity holds.
+- Parity is a contract, not a best effort: a construct supported by one parser
+  and silently dropped by the other is a bug.
+
+### Code highlighting policy
+
+- Highlighting is an **optional** feature available through the
+  `amail-md[highlight]` extra, which adds Pygments. Without the extra the
+  library still renders code blocks.
+- When enabled, highlighted code uses **inline styles** (no `<style>` blocks or
+  external CSS) so it survives email clients, with a light theme by default.
+- Only an explicit **language allowlist** is highlighted; unknown languages
+  fall back to plain output rather than colored guesses.
+- When Pygments is unavailable, or the language is not allowlisted, the block
+  renders as plain `<pre><code>` and a warning is reported in the
+  `warnings` output. Highlighting never turns a render into a hard failure.
+
 ## Internal pipeline contract
 
 - `MarkdownItParser.parse(source) -> list[GenericToken]` (port-backed adapter).

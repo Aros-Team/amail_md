@@ -37,6 +37,11 @@ See `docs/planning/c4/container.puml`.
   prefers comrak). The Python segmenter and linter are parser-agnostic.
 - **Segmenter** (`core/services/segmenter`): registry + engine + per-element
   builders that transform `GenericToken` trees into `EmailStructure` objects.
+  For text blocks it delegates inline-content conversion to the Inline Renderer.
+- **Inline Renderer** (`core/services/segmenter/inline`): serializes the inline
+  token children of a paragraph/heading into email-safe inline HTML (strong, em,
+  del, code, links/autolinks, breaks), escaping all text and emitting only the
+  allowed tags. It is the single place inline HTML is produced (see ADR-012).
 - **Linter** (`core/services/linter`): rule engine over input (currently
   regex-based in the public `verify_markdown`; refactor to segmenter is a
   planned story).
@@ -65,7 +70,9 @@ Main render flow (Markdown -> HTML):
 3. `get_parser()` selects the parser: comrak (`ComrakParser`) by
    default, markdown-it-py (`MarkdownItParser`) when comrak is unavailable or
    `AMAIL_PARSER=markdown-it`; the parser returns a `GenericToken` list.
-4. `segment()` walks tokens and builder registry produces `EmailStructure`.
+4. `segment()` walks tokens and the builder registry produces `EmailStructure`.
+   For paragraphs and headings, the Inline Renderer turns the inline token
+   children into email-safe inline HTML before the element is built.
 5. MJML node registry renders each element to an MJML fragment.
 6. `mrml.to_html()` compiles the assembled MJML document to HTML.
 7. Result returned to host.

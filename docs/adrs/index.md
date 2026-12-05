@@ -18,6 +18,7 @@ and consequences.
 | [009](009-segmenter-registry.md) | Segmenter Registry Pattern |
 | [010](010-generic-token.md) | Generic Token for Parser Independence |
 | [011](011-comrak-pyo3-parser.md) | comrak + PyO3 native parser |
+| [012](012-inline-html-model.md) | Paragraph/Heading carry email-safe inline HTML |
 
 ## Format
 

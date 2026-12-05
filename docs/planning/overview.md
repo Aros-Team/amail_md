@@ -23,6 +23,11 @@ content as Markdown without hand-authoring MJML.
   compile HTML) that can be extended with new content elements.
 - Email-safety by construction: output is produced via MJML/MRML rather than
   ad-hoc HTML string assembly.
+- GFM-aware rendering: Markdown inline formatting (bold, italic, strikethrough,
+  inline code, links and autolinks) becomes email-safe inline HTML; tables,
+  task lists, footnotes and emoji shortcodes are supported. Code highlighting
+  is an optional extra (`[highlight]`, Pygments) that degrades to plain
+  `<pre>` with a warning when unavailable.
 - A canonical Markdown formatter that normalizes email source without changing
   its meaning: it rewrites whitespace and inline syntax to one house style while
   preserving frontmatter and code byte-for-byte.
