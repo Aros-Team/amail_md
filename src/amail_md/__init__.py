@@ -32,7 +32,7 @@ from amail_md.core.models.lint.errors import ValidationError
 from amail_md.core.services.configurer.engine import parse_frontmatter, resolve_theme
 from amail_md.core.services.linter.engine import Linter
 from amail_md.core.services.segmenter.engine import segment
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
+from amail_md.infrastructure.adapters.parser import get_parser
 
 
 def _strip_frontmatter(source: str) -> tuple[str, int]:
@@ -87,10 +87,12 @@ def verify_markdown(source: str) -> list[ValidationError]:
     """
     Validate markdown through the segmenter and linter pipeline.
 
-    Strips leading YAML frontmatter, parses the remaining document with
-    :class:`~amail_md.infrastructure.adapters.markdown_parser.MarkdownItParser`,
-    segments the tokens into ``EmailStructure`` elements, and runs the
+    Strips leading YAML frontmatter, parses the remaining document with the
+    parser selected by :func:`~amail_md.infrastructure.adapters.parser.get_parser`
+    (native comrak when available, markdown-it otherwise), segments the tokens
+    into ``EmailStructure`` elements, and runs the
     :class:`~amail_md.core.services.linter.engine.Linter` rules over them.
+    Parser choice follows ``AMAIL_PARSER`` (``auto`` by default).
 
     Findings carry the one-based ``line``/``column`` propagated from the
     markdown token that produced each element. When frontmatter was removed,
@@ -105,7 +107,7 @@ def verify_markdown(source: str) -> list[ValidationError]:
 
     """
     body, offset = _strip_frontmatter(source)
-    parser = MarkdownItParser()
+    parser = get_parser()
     elements = segment(parser.parse(body))
     return _offset_findings(Linter().run(elements), offset)
 

@@ -25,8 +25,8 @@ from typing import TypedDict
 from amail_md.core.models.email_structure.base import EmailStructure
 from amail_md.core.models.theme import Theme
 from amail_md.core.services.segmenter.engine import segment
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 from amail_md.infrastructure.adapters.mjml.compiler import build_mjml, compile_mjml
+from amail_md.infrastructure.adapters.parser import get_parser
 
 
 class PipelineResult(TypedDict):
@@ -50,8 +50,11 @@ def markdown_to_email_parts(source: str, theme: Theme | None = None) -> Pipeline
     Convert markdown to EmailStructure list, MJML, and HTML.
 
     This is the internal pipeline orchestrator. It parses the already
-    frontmatter-free markdown, segments into EmailStructure objects, and
-    compiles to MJML/HTML with the resolved theme applied.
+    frontmatter-free markdown with the parser selected by
+    :func:`~amail_md.infrastructure.adapters.parser.get_parser` (native comrak
+    when available, markdown-it otherwise, following ``AMAIL_PARSER``),
+    segments into EmailStructure objects, and compiles to MJML/HTML with the
+    resolved theme applied.
 
     Args:
         source: Markdown body (frontmatter already stripped by the caller).
@@ -62,8 +65,7 @@ def markdown_to_email_parts(source: str, theme: Theme | None = None) -> Pipeline
 
     """
     active_theme = theme if theme is not None else Theme()
-    parser = MarkdownItParser()
-    tokens = parser.parse(source)
+    tokens = get_parser().parse(source)
     elements = segment(tokens)
     html = compile_mjml(elements, active_theme)
 
