@@ -26,7 +26,7 @@
 
 ## US-001 — Refactorizar el linter al pipeline del segmenter
 
-- status: pending
+- status: active
 - value: el linter opera sobre la misma estructura parseada/segmentada que el resto del pipeline, eliminando drift por regex (ej. sintaxis de botones) y facilitando extender reglas.
 - acceptance:
   - `verify_markdown()` usa el pipeline del segmenter (parse -> segment -> lint rules) en lugar de regex sobre texto crudo.
