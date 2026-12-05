@@ -20,24 +20,7 @@ from typing import Any
 
 from amail_md.core.models.email_structure.code import Code
 from amail_md.core.models.lint.errors import ValidationError
-
-_SUPPORTED_LANGUAGES = frozenset(
-    {
-        "python",
-        "javascript",
-        "js",
-        "typescript",
-        "ts",
-        "bash",
-        "sh",
-        "html",
-        "css",
-        "json",
-        "sql",
-        "text",
-        "plaintext",
-    }
-)
+from amail_md.core.services.languages import SUPPORTED_LANGUAGES
 
 
 def check(elements: list[Any]) -> list[ValidationError]:
@@ -45,8 +28,11 @@ def check(elements: list[Any]) -> list[ValidationError]:
     Check that Code elements use a supported language.
 
     Syntax highlighting is not available for arbitrary languages in email
-    clients. A language outside the supported set produces one warning; an
-    unset language is accepted and produces nothing.
+    clients. The canonical allowlist is
+    :data:`amail_md.core.services.languages.SUPPORTED_LANGUAGES`, shared with
+    the highlighting adapter so both agree on which fences are supported.
+    ``text`` and ``plaintext`` are not highlight languages. A language outside
+    the allowlist produces one warning; an unset language produces nothing.
 
     Args:
         elements: List of EmailStructure instances to validate.
@@ -62,7 +48,7 @@ def check(elements: list[Any]) -> list[ValidationError]:
             continue
 
         normalized = elem.language.strip().lower()
-        if normalized and normalized not in _SUPPORTED_LANGUAGES:
+        if normalized and normalized not in SUPPORTED_LANGUAGES:
             errors.append(
                 ValidationError(
                     line=elem.line,
@@ -70,9 +56,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
                     code="CODE_BLOCK_UNSUPPORTED",
                     message=f"Code block language is not supported: {elem.language}",
                     suggestion=(
-                        "Use a supported language: python, javascript, js, "
-                        "typescript, ts, bash, sh, html, css, json, sql, text, "
-                        "plaintext"
+                        "Use a language from the supported highlight allowlist, "
+                        "or remove the language to render plain code"
                     ),
                     severity="warning",
                 )

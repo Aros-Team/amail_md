@@ -11,6 +11,8 @@ AAA pattern: Arrange -> Act -> Assert.
 
 from __future__ import annotations
 
+from amail_md.core.models.email_structure.columns import Columns
+from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
 
@@ -78,3 +80,34 @@ class TestHeadingInlineHtml:
 
         assert heading.text == "Use <code>make</code>"
         assert heading.level == 2
+
+
+class TestColumnsCellSegmentation:
+    """A columns directive owns its cell children; none leak to the body."""
+
+    def test_segment_columns_keeps_cell_children_inside_columns(self) -> None:
+        """Two cells yield exactly one Columns element with nested paragraphs."""
+        source = (
+            "::: columns\n"
+            "::: column\n"
+            "Left\n"
+            ":::\n"
+            "::: column\n"
+            "Right\n"
+            ":::\n"
+            ":::\n"
+        )
+
+        elements = _segment(ComrakParser(), source)
+
+        assert len(elements) == 1
+        columns = elements[0]
+        assert isinstance(columns, Columns)
+        assert len(columns.columns) == 2
+        for cell in columns.columns:
+            assert len(cell.children) == 1
+            assert isinstance(cell.children[0], Paragraph)
+        assert [cell.children[0].text for cell in columns.columns] == [
+            "Left",
+            "Right",
+        ]

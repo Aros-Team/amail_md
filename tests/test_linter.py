@@ -387,3 +387,53 @@ class TestInlineRefLinting:
             "Image is missing alt text: /cat.png"
         )
         assert by_code["IMAGE_MISSING_ALT"].line == 1
+
+
+class TestColumnLinting:
+    """The linter walks nested column children exactly once."""
+
+    def test_relative_link_inside_column_is_reported_at_cell_line(self) -> None:
+        """A lone link inside a cell is linted at the cell body line."""
+        from amail_md import verify_markdown
+
+        source = "::: columns\n::: column\n[Bad](/relative)\n:::\n:::\n"
+
+        errors = verify_markdown(source)
+
+        assert len(errors) == 1
+        assert errors[0].code == "LINK_RELATIVE_URL"
+        assert errors[0].message == "Link 'Bad' uses relative URL: /relative"
+        assert errors[0].line == 3
+
+    def test_empty_link_text_inside_column_is_reported(self) -> None:
+        """An inline link inside a cell paragraph is linted at its own line."""
+        from amail_md import verify_markdown
+
+        source = "::: columns\n::: column\nText [](/x) after\n:::\n:::\n"
+
+        errors = verify_markdown(source)
+
+        by_code = {error.code: error for error in errors}
+        assert by_code["LINK_EMPTY_TEXT"].line == 3
+
+    def test_top_level_and_column_findings_are_not_duplicated(self) -> None:
+        """Each offending link is reported once with its authored line."""
+        from amail_md import verify_markdown
+
+        source = (
+            "[Top](/top)\n"
+            "\n"
+            "::: columns\n"
+            "::: column\n"
+            "[Cell](/cell)\n"
+            ":::\n"
+            ":::\n"
+        )
+
+        errors = verify_markdown(source)
+
+        assert [error.code for error in errors] == [
+            "LINK_RELATIVE_URL",
+            "LINK_RELATIVE_URL",
+        ]
+        assert [error.line for error in errors] == [1, 5]

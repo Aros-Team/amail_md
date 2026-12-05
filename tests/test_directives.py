@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pytest
 
+from amail_md import markdown_to_email
 from amail_md.core.ports.generic_token import GenericToken
 from amail_md.infrastructure.adapters.parser import get_parser
 
@@ -326,3 +327,35 @@ class TestLiteralFallback:
         assert types(tokens) == ["spacer"]
         assert tokens[0].attrs == {"height": "32px"}
         assert (tokens[0].line, tokens[0].column) == (1, 1)
+
+
+class TestDirectiveRenderingEndToEnd:
+    """``:::` containers reach the compiled HTML as real content."""
+
+    def test_columns_and_spacer_render_real_content_without_markers(self) -> None:
+        """Two cells render their text inside columns; no literal marker leaks."""
+        source = (
+            '::: columns gap="24px"\n'
+            '::: column width="50%"\n'
+            "Left cell\n"
+            ":::\n"
+            '::: column width="50%"\n'
+            "Right cell\n"
+            ":::\n"
+            ":::\n"
+            "\n"
+            '::: spacer height="16px"\n'
+            ":::\n"
+        )
+
+        result = markdown_to_email(source)
+        html = result["html"]
+
+        assert "<p" in html
+        assert "Left cell" in html
+        assert "Right cell" in html
+        assert html.count("Left cell") == 1
+        assert html.count("Right cell") == 1
+        assert ":::" not in html
+        assert "Paragraph(text=" not in html
+        assert result["warnings"] == []

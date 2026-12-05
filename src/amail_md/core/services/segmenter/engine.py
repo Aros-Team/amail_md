@@ -27,6 +27,8 @@ Content extraction follows the comrak token shapes:
   flat token stream between the opening and closing tokens.
 - Inline elements (link/button, image): handled from inline children; link
   text is collected from text children between open/close markers.
+- ``columns`` is atomic: its builder segments each ``column`` body recursively
+  through :func:`segment`, so the engine must not walk those children again.
 
 Footnotes are a two-part construct. Before building body elements the engine
 collects ``footnote_definition_open``/``..._close`` blocks and assigns a
@@ -50,6 +52,11 @@ from .registry import BUILDER_REGISTRY
 
 # Block open tokens whose visible content is carried by a sibling inline token.
 _TEXT_BLOCK_TYPES = {"heading_open", "paragraph_open"}
+
+# Atomic registered tokens whose builder consumes ``children`` itself. Their
+# children must not be walked again by the engine, or column bodies would also
+# surface as duplicate top-level elements.
+_SELF_CONTAINED_TYPES = {"columns"}
 
 
 def segment(tokens: list[GenericToken]) -> list[EmailStructure]:
@@ -193,9 +200,11 @@ def _consume_token(
         if token.nesting == 1:
             return _consume_block(tokens, index, elements)
         # Self-closing / atomic registered token (hr, fence, image, spacer, columns).
+        # A builder may consume its children (columns -> cells), so only walk
+        # the children of self-contained-free tokens here.
         element = _build_element(token)
         elements.append(element)
-        if token.children:
+        if token.type not in _SELF_CONTAINED_TYPES and token.children:
             _process_inline_children(token.children, elements)
         return index + 1
 

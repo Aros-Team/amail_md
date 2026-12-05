@@ -24,8 +24,11 @@ Policy (see ``docs/planning/contracts.md``):
   external CSS are emitted, so the colors survive email clients.
 - A fixed light theme (:data:`THEME`) is used regardless of any external style
   configuration.
-- Only languages in :data:`SUPPORTED_LANGUAGES` are highlighted. The set lists
-  canonical names plus their common Pygments aliases.
+- Only languages in :data:`SUPPORTED_LANGUAGES` are highlighted. The set is
+  re-exported from :mod:`amail_md.core.services.languages`, the single source
+  of truth shared with the ``code_block_unsupported`` lint rule; it lists
+  canonical names plus their common Pygments aliases, and excludes ``text`` and
+  ``plaintext``.
 - When Pygments is missing, or the language is not allowlisted, the caller
   falls back to a plain ``<pre><code>`` block and a warning is reported through
   the normal lint warning channel. Highlighting never turns a render into a
@@ -39,59 +42,14 @@ from dataclasses import replace
 from amail_md.core.models.email_structure.base import EmailStructure
 from amail_md.core.models.email_structure.code import Code
 from amail_md.core.models.lint.errors import ValidationError
+from amail_md.core.services.languages import SUPPORTED_LANGUAGES
 
 #: Fixed light Pygments style so output stays readable in email clients.
 THEME = "default"
 
-#: Language names accepted for highlighting, including common Pygments aliases.
-SUPPORTED_LANGUAGES: frozenset[str] = frozenset(
-    {
-        # Python
-        "python",
-        "py",
-        # JavaScript
-        "javascript",
-        "js",
-        # TypeScript
-        "typescript",
-        "ts",
-        # HTML / XML
-        "html",
-        "xml",
-        # CSS
-        "css",
-        # JSON
-        "json",
-        # YAML
-        "yaml",
-        "yml",
-        # Bash / Shell
-        "bash",
-        "sh",
-        "shell",
-        "zsh",
-        "ksh",
-        # Go
-        "go",
-        # Rust
-        "rust",
-        # Java
-        "java",
-        # C#
-        "csharp",
-        "cs",
-        "c#",
-        # PHP
-        "php",
-        # Ruby
-        "ruby",
-        "rb",
-        # SQL
-        "sql",
-        # Diff
-        "diff",
-    }
-)
+# ``SUPPORTED_LANGUAGES`` is re-exported here for backwards compatibility; the
+# canonical definition lives in ``amail_md.core.services.languages`` so the
+# linter and the highlighter can never disagree.
 
 
 def _pygments_available() -> bool:

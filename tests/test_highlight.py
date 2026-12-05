@@ -17,7 +17,10 @@ import pytest
 import amail_md.infrastructure.adapters.highlight as highlight_module
 from amail_md import markdown_to_email
 from amail_md.core.models.email_structure.code import Code
-from amail_md.infrastructure.adapters.highlight import highlight
+from amail_md.core.services.linter.rules.code_block_unsupported import (
+    check as check_code_language,
+)
+from amail_md.infrastructure.adapters.highlight import SUPPORTED_LANGUAGES, highlight
 from amail_md.infrastructure.adapters.mjml.nodes.code import render_code
 
 
@@ -123,3 +126,42 @@ class TestMarkdownToEmailHighlighting:
 
         assert result["warnings"] == []
         assert 'style="color:' not in result["html"]
+
+
+class TestLanguageAllowlistConsistency:
+    """Highlighting and linting share one canonical language allowlist."""
+
+    def test_canonical_allowlist_is_the_highlight_set(self) -> None:
+        """``highlight.SUPPORTED_LANGUAGES`` is the shared canonical frozenset."""
+        from amail_md.core.services import languages
+
+        assert languages.SUPPORTED_LANGUAGES is SUPPORTED_LANGUAGES
+
+    @pytest.mark.parametrize("language", sorted(SUPPORTED_LANGUAGES))
+    def test_supported_languages_pass_linter_and_highlighter(
+        self, language: str
+    ) -> None:
+        """Every allowlisted language is accepted by both subsystems."""
+        element = Code(code="x", language=language)
+        element.line = 1
+
+        errors = check_code_language([element])
+        assert errors == []
+
+        html, warning = highlight("x", language)
+        assert warning is None
+        assert html is not None
+
+    @pytest.mark.parametrize("language", ["text", "plaintext"])
+    def test_plain_text_languages_are_rejected_by_both(self, language: str) -> None:
+        """``text``/``plaintext`` are plain code, not highlight languages."""
+        element = Code(code="x", language=language)
+        element.line = 1
+
+        errors = check_code_language([element])
+        assert [error.code for error in errors] == ["CODE_BLOCK_UNSUPPORTED"]
+
+        html, warning = highlight("x", language)
+        assert html is None
+        assert warning is not None
+        assert warning.code == "CODE_HIGHLIGHT_UNSUPPORTED_LANGUAGE"

@@ -99,7 +99,7 @@ class TestBlockPositions:
 
     def test_heading_and_code_block_report_their_lines(self) -> None:
         """An empty heading and an unsupported fence report lines 1 and 5."""
-        source = "# \n\nSome text\n\n```rust\nfn main() {}\n```"
+        source = "# \n\nSome text\n\n```cobol\nDISPLAY 'hi'.\n```"
 
         errors = verify_markdown(source)
 

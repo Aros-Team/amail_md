@@ -145,14 +145,14 @@ class TestCodeBlockUnsupported:
 
     def test_verify_markdown_unsupported_language_returns_warning(self) -> None:
         """A fenced block with an unknown language must warn."""
-        source = "```rust\nfn main() {}\n```"
+        source = "```cobol\nDISPLAY 'hi'.\n```"
         errors = verify_markdown(source)
 
         assert len(errors) == 1
         error = errors[0]
         assert error.code == "CODE_BLOCK_UNSUPPORTED"
         assert error.severity == "warning"
-        assert error.message == "Code block language is not supported: rust"
+        assert error.message == "Code block language is not supported: cobol"
         assert error.line == 1
 
     def test_verify_markdown_supported_language_returns_no_errors(self) -> None:
