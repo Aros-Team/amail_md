@@ -13,29 +13,36 @@
 # limitations under the License.
 
 """
-Button builder: converts GenericToken to Button EmailStructure.
+Button builder: classifies a ``link_open`` token as Button or Link.
 
-Handles the markdown syntax::
+The ``attrs_plugin`` from ``mdit-py-plugins`` injects the IAL classes into the
+link token's ``class`` attribute. A link is a button only when one of its
+classes is ``button`` or starts with ``button-``::
 
-    [Click me](https://example.com){.button}
-    [Learn More](https://example.com){.button-secondary}
-    [Shop Sale](https://example.com){.button color="#dc2626"}
+    [Click me](https://example.com){.button}                 -> Button (primary)
+    [Learn More](https://example.com){.button-secondary}     -> Button (secondary)
+    [Shop Sale](https://example.com){.button color="#dc2626"} -> Button with color
 
-The ``attrs_plugin`` from ``mdit-py-plugins`` injects ``class`` attribute
-into the link token's attrs dictionary (e.g. ``class="button"``).
+Plain links and links carrying unrelated classes are delegated to
+:func:`amail_md.core.services.segmenter.builders.link.build_link` and become
+Link structures instead of Button structures.
 """
 
 from amail_md.core.models.email_structure.button import Button
+from amail_md.core.models.email_structure.link import Link
 from amail_md.core.ports.generic_token import GenericToken
 
 from ..registry import register_builder
+from .link import build_link
 
 
 def _is_button(attrs: dict[str, str]) -> bool:
     """
     Check if attrs indicate a button element.
 
-    The attrs_plugin produces ``class: button`` for ``{.button}`` syntax.
+    The attrs_plugin produces ``class: button`` for ``{.button}`` syntax and
+    ``class: button-secondary`` for variants. Any class equal to ``button`` or
+    starting with ``button-`` marks the token as a button.
 
     Args:
         attrs: The attrs dictionary from the GenericToken.
@@ -45,7 +52,9 @@ def _is_button(attrs: dict[str, str]) -> bool:
 
     """
     css_class = attrs.get("class", "")
-    return "button" in css_class.split()
+    return any(
+        part == "button" or part.startswith("button-") for part in css_class.split()
+    )
 
 
 def _parse_variant(attrs: dict[str, str]) -> str:
@@ -89,17 +98,25 @@ def _parse_color(attrs: dict[str, str]) -> str | None:
 
 
 @register_builder("link_open")
-def build_button(token: GenericToken) -> Button:
+def build_button(token: GenericToken) -> Button | Link:
     """
-    Build a Button from a link_open token.
+    Classify a link_open token and build a Button or a Link.
+
+    Tokens carrying a ``button`` or ``button-*`` class produce a Button.
+    All other tokens are delegated to
+    :func:`amail_md.core.services.segmenter.builders.link.build_link` and
+    produce a Link.
 
     Args:
         token: A GenericToken of type ``link_open``.
 
     Returns:
-        A Button EmailStructure instance.
+        A Button when the token has a button class, otherwise a Link.
 
     """
+    if not _is_button(token.attrs):
+        return build_link(token)
+
     href = token.attrs.get("href", token.tag)
     text = token.content
     variant = _parse_variant(token.attrs)

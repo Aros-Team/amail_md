@@ -13,11 +13,12 @@
 # limitations under the License.
 
 """
-Link builder: converts GenericToken to Link EmailStructure.
+Link builder: converts a GenericToken to a Link EmailStructure.
 
-Note: link_open tokens with button class are handled by the Button builder.
-This module provides build_link() for non-button links, but does NOT register
-in the registry — the Button builder delegates to this function when appropriate.
+Handles every ``link_open`` token that is not a button. The Button builder owns
+the ``link_open`` registry entry because it must classify the token first; it
+delegates to :func:`build_link` when the token has no ``button`` or
+``button-*`` class. This module deliberately does not register in the registry.
 """
 
 from amail_md.core.models.email_structure.link import Link
@@ -26,10 +27,10 @@ from amail_md.core.ports.generic_token import GenericToken
 
 def build_link(token: GenericToken) -> Link:
     """
-    Build a Link from a link_open token.
+    Build a Link from a non-button link_open token.
 
     Args:
-        token: A GenericToken of type ``link_open``.
+        token: A GenericToken of type ``link_open`` without a button class.
 
     Returns:
         A Link EmailStructure instance.

@@ -57,6 +57,37 @@ class TestLinkBuilder:
         assert result.href == ""
 
 
+class TestLinkBuilderClassification:
+    """Tests that build_link covers every non-button link token."""
+
+    def test_build_link_plain_link_returns_link(self) -> None:
+        """A plain link_open token must produce a Link."""
+        from amail_md.email_structure import Link
+
+        token = GenericToken(
+            type="link_open",
+            content="Plain",
+            attrs={"href": "https://example.com"},
+        )
+        result = build_link(token)
+
+        assert isinstance(result, Link)
+        assert result.href == "https://example.com"
+
+    def test_build_link_unrelated_class_returns_link(self) -> None:
+        """An unrelated class must not change the Link output."""
+        from amail_md.email_structure import Link
+
+        token = GenericToken(
+            type="link_open",
+            content="Styled",
+            attrs={"href": "https://example.com", "class": "highlight"},
+        )
+        result = build_link(token)
+
+        assert isinstance(result, Link)
+
+
 class TestLinkBuilderRegistry:
     """Tests that build_link is available (but not registered in BUILDER_REGISTRY)."""
 
