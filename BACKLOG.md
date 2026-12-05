@@ -219,7 +219,7 @@
 
 ## US-020 — Playground web (TypeScript vanilla) integrado con la documentación en GitHub Pages
 
-- status: active
+- status: done
 - value: cualquiera puede ver cómo renderiza `amail-md` sin instalar Python, y la demo y la documentación viven en un único sitio publicado en GitHub Pages; el playground es la puerta de entrada al proyecto.
 - acceptance:
   - Existe `web/` con una app **TypeScript vanilla** (sin framework UI) empaquetada con Vite; `npm run build` produce el sitio estático.

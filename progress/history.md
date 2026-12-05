@@ -330,3 +330,26 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Emoji shortcodes documented as not supported yet.
   - Mermaid/LaTeX moved out to US-019 (HTML-only approach).
   - User added US-020 (web playground) + mockup asset; committed separately.
+
+## US-020 — Playground web (TypeScript vanilla) integrado con la documentación en GitHub Pages
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: A TypeScript-vanilla playground is now the GitHub Pages home; it renders real amail-md output against a user-deployed Cloud Run API (fixtures as first paint/fallback), and the Zensical docs live under `/docs/` in the same artifact.
+- changes:
+  - `web/`: Vite + TS vanilla shell, teal design tokens, self-hosted Inter/JetBrains Mono, editor with highlighting, sandboxed email preview, HTML/text tabs, copy/download, light/dark theme.
+  - `samples/` + `scripts/export_playground_samples.py`: six real-library samples and a deterministic fixture with a `--check` drift gate.
+  - `playrun/app.py`: `{html,text,meta,warnings}` response, `create_app()` factory and `PLAYRUN_ALLOWED_ORIGINS` CORS.
+  - `web/src/api/`: browser client with timeout/abort and typed errors.
+  - `zensical.toml` + `docs/stylesheets/extra.css`: docs at `/docs/` with the teal palette and a Playground entry.
+  - `.github/workflows/docs.yml`: single Pages artifact (web then docs, link check, sample drift check).
+  - `.github/workflows/playrun.yml`: PR build-only, main push of `ghcr.io/aros-team/amail-md-playrun` (`latest` + SHA, `linux/amd64`, digest summary).
+  - ADR-013, `docs/hosting.md`, README/playrun/web docs.
+- evidence:
+  - 634 pytest passed; 99 Vitest passed; `npm run typecheck` clean.
+  - Zensical strict build: 39 pages, 0 broken links; both `/` and `/docs/` served 200 from the built artifact.
+  - Final captures: `progress/assets/us-020-final-playground.png`, `us-020-final-docs.png`.
+- notes:
+  - Deployment is user-owned: Cloud Run image from GHCR and `VITE_PLAYGROUND_API_BASE` at site build.
+  - US-021 records a real gap found while building samples: documented `::: spacer` / `::: columns` are not emitted by either parser.
+  - Local commits only; not pushed at the user's request.
