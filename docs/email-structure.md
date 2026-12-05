@@ -182,7 +182,13 @@ Espaciado vertical explícito. Control preciso de la separación entre elementos
 ```markdown
 ::: spacer
 :::
+
+::: spacer height="32px"
+:::
 ```
+
+El cuerpo de un `spacer` debe estar vacío (solo espacios en blanco). El
+atributo `height` es opcional y usa comillas: `height="32px"`.
 
 ### Campos
 
@@ -210,7 +216,21 @@ Contenido de la columna derecha.
 :::
 
 :::
+
+::: columns gap="24px"
+::: column width="50%"
+Contenido de la columna izquierda.
+:::
+::: column width="50%"
+Contenido de la columna derecha.
+:::
+:::
 ```
+
+El atributo `gap` es opcional y usa comillas: `gap="24px"`. Cada celda se
+declara con `::: column` y debe cerrarse con `:::`. Los contenedores anidados
+(`::: columns` dentro de una columna) no están soportados y quedan como texto
+literal.
 
 ### Campos
 
@@ -225,11 +245,20 @@ Contenido de la columna derecha.
 
 Una columna individual dentro de un bloque Columns.
 
+### Sintaxis
+
+```markdown
+::: column width="50%"
+**Contenido** de la columna.
+:::
+```
+
 ### Campos
 
-| Campo | Tipo | Descripción |
-|-------|------|-------------|
-| `children` | `list[EmailStructure]` | Elementos dentro de la columna |
+| Campo | Tipo | Default | Descripción |
+|-------|------|---------|-------------|
+| `children` | `list[EmailStructure]` | (requerido) | Elementos dentro de la columna |
+| `width` | `str?` | auto | Ancho de la columna (`width="50%"`) |
 
 ---
 

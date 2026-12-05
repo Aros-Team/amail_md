@@ -243,7 +243,7 @@
 
 ## US-021 — Renderizar contenedores personalizados (spacer/columns) y alinear lenguajes documentados
 
-- status: pending
+- status: active
 - value: los elementos propios de email que la documentación promete —`spacer` y `columns`— se renderizan de verdad en ambos parsers, y el resaltado acepta los lenguajes que la documentación declara.
 - acceptance:
   - `::: spacer` y `::: columns` / `::: column` producen elementos `Spacer` y `Columns` con el pipeline comrak y con el fallback markdown-it (no texto literal `:::`).

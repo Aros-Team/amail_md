@@ -41,9 +41,9 @@ Thresholds:
 - **Heading levels** must be integers in the inclusive range `1..6`.
 - **Button text length** is measured in characters; a text of exactly 40
   characters is valid, 41 or more produces `BUTTON_TEXT_LONG`.
-- **Supported code languages** (case-insensitive): `python`, `javascript`,
-  `js`, `typescript`, `ts`, `bash`, `sh`, `html`, `css`, `json`, `sql`,
-  `text`, `plaintext`. An unset `Code.language` is not a finding.
+- **Supported code languages** (case-insensitive): the canonical allowlist in
+  [Code highlighting policy](#code-highlighting-policy). `text` and `plaintext`
+  are not highlight languages. An unset `Code.language` is not a finding.
 - **Table empty** means both `headers` and `rows` are empty; a table with only
   headers or only rows is not reported.
 - **Relative URLs** allow the schemes `http://`, `https://`, `mailto:`, and
@@ -202,6 +202,132 @@ parser.
 - When Pygments is unavailable, or the language is not allowlisted, the block
   renders as plain `<pre><code>` and a warning is reported in the
   `warnings` output. Highlighting never turns a render into a hard failure.
+
+#### Supported highlight languages
+
+The allowlist is fixed and mirrors
+`amail_md.infrastructure.adapters.highlight.SUPPORTED_LANGUAGES`
+(case-insensitive). It lists canonical names plus their common Pygments
+aliases:
+
+<!-- BEGIN HIGHLIGHT_LANGUAGES -->
+```text
+python
+py
+javascript
+js
+typescript
+ts
+html
+xml
+css
+json
+yaml
+yml
+bash
+sh
+shell
+zsh
+ksh
+go
+rust
+java
+csharp
+cs
+c#
+php
+ruby
+rb
+sql
+diff
+```
+<!-- END HIGHLIGHT_LANGUAGES -->
+
+`text` and `plaintext` are **not** highlight languages and are not in the
+allowlist. A `text` or `plaintext` fence renders as plain `<pre><code>`.
+
+## Email directive containers (`:::`)
+
+This section is the authoritative token contract for the email-only block
+elements documented in `docs/email-structure.md`: `spacer`, `columns` and
+`column`. Both parsers (comrak and the markdown-it fallback) must emit these
+tokens with the same shape. ADR-014 records the decision.
+
+### Token contract
+
+Directives produce **atomic** tokens: `nesting = 0`, `tag = ""`, `info = ""`,
+and nested content in `children`. Directive tokens start at column 1.
+
+| Directive | `type` | `attrs` | `children` |
+|---|---|---|---|
+| `spacer` | `spacer` | optional `height` | `[]` |
+| `columns` | `columns` | optional `gap` | `column` tokens in source order |
+| `column` | `column` | optional `width` | normal block tokens of the body |
+
+- `line`/`column` point at the opening directive line (1-based, first `:`), so
+  directive tokens report `column = 1`.
+- `content` is empty for all three tokens.
+- `attrs` contains a key only when authored. The parser never injects defaults;
+  builders apply them: spacer height `24px`, columns gap `16px`, column width
+  auto.
+- `column.children` are the ordinary block tokens of the body (`paragraph_open`
+  / `inline` / `paragraph_close`, `heading_*`, lists, fences, tables, ...) with
+  their original positions. Inline children keep their normal shape.
+
+### Attribute syntax
+
+```markdown
+::: spacer height="32px"
+:::
+
+::: columns gap="24px"
+::: column width="50%"
+Contenido de la columna.
+:::
+:::
+```
+
+- Opener: `:::` + at least one space + directive name + zero or more
+  whitespace-separated `key=value` pairs + optional trailing whitespace.
+- Value: double-quoted or single-quoted (matching quotes stripped) or a bare
+  token without whitespace. Quoted values are recommended and required when the
+  value contains spaces.
+- Recognized keys: `height` (spacer), `gap` (columns), `width` (column). Unknown
+  keys are ignored and never reach `attrs`.
+- Closer: a line containing only `:::` and optional surrounding whitespace.
+
+### Recognition and fallback
+
+- Directives are recognized only at the document top level (column 1). Inside a
+  `columns` body, `::: column` openers delimit cells. Inside a `column` body,
+  directives are not recognized again: nested containers are out of scope and
+  stay literal.
+- A `columns` body may contain only whitespace and `column` directives. Anything
+  else makes the whole `columns` malformed and literal.
+- `:::` inside a fenced code block (``` or ~~~) is ignored; fence content is
+  preserved byte-for-byte.
+- Malformed, unclosed or unknown containers remain literal Markdown: no
+  exception, no dropped content. That includes a stray `:::`, an unknown name, a
+  top-level `::: column`, and a `spacer` with a non-whitespace body.
+
+### Executable test matrix
+
+ACT-02 implements these cases. The exact input, expected tokens and the parser
+dimension are the acceptance test; the table is the source of truth for the
+tests.
+
+| # | Case | Input | Expected tokens |
+|---|---|---|---|
+| 1 | Minimal spacer | `::: spacer` / `:::` | `[spacer]` at the opener line, `column=1`, `attrs={}`, `children=[]` |
+| 2 | Spacer height | `::: spacer height="32px"` / `:::` | `[spacer]` with `attrs["height"]=="32px"` |
+| 3 | Columns, two cells | `::: columns` / `::: column` / `Left` / `:::` / `::: column` / `Right` / `:::` / `:::` | `[columns]` at the opener line; `children` = `[column, column]`; each column wraps a `paragraph_open`/`inline`/`paragraph_close` with the body text |
+| 4 | Column width and gap | `::: columns gap="24px"`, cells `::: column width="50%"` | `columns.attrs["gap"]=="24px"`; each `column.attrs["width"]=="50%"` |
+| 5 | Nested blocks in a cell | a cell containing `### Title`, a bullet list and a fence | `column.children` contains `heading_open`/`inline`/`heading_close`, the list tokens and the `fence`, each at its original line |
+| 6 | Positions | a heading paragraph before the container | Directive tokens use the opener line with `column=1`; every nested block token keeps its authored 1-based line (and comrak's real column) |
+| 7 | Fence-safe | a fenced block whose content is `::: spacer` / `:::` | exactly one `fence` token containing both lines; no `spacer` token |
+| 8 | Unclosed fallback | `::: columns` / `::: column` / `Left` (no closers) | no directive tokens; ordinary paragraph tokens containing the literal `:::` lines; no content lost |
+| 9 | Unknown container | `::: callout` / `Body` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
+| 10 | Both parsers | cases 1–9 run with `AMAIL_PARSER=comrak` and `AMAIL_PARSER=markdown-it` | identical token types, nesting, attrs and `line`; directive `column` is `1` on both. Nested block `column` follows each parser's documented behavior (markdown-it reports `1`, comrak reports the real byte column) |
 
 ## Web playground ↔ render API (browser contract)
 

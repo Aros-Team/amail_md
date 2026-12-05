@@ -40,12 +40,16 @@ Try our new product today.
 
 ## Multi-Column Layout
 
+Two columns with `::: columns` and `::: column`. The `gap` attribute is
+optional (`16px` by default); this example uses `24px`.
+
 ```markdown
 ---
-subject: Monthly Digest
+accent_color: "#0F766E"
+font_family: "Arial, sans-serif"
 ---
 
-::: columns
+::: columns gap="24px"
 
 ::: column
 
