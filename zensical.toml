@@ -6,6 +6,7 @@ site_dir = "site/docs"
 repo_url = "https://github.com/Aros-Team/amail_md"
 repo_name = "Aros-Team/amail_md"
 exclude_docs = "harness/"
+extra_css = ["stylesheets/extra.css"]
 
 nav = [
     { "Home" = "index.md" },
@@ -43,16 +44,16 @@ features = [
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
-primary = "indigo"
-accent = "indigo"
+primary = "custom"
+accent = "custom"
 toggle.icon = "material/brightness-7"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
-primary = "indigo"
-accent = "indigo"
+primary = "custom"
+accent = "custom"
 toggle.icon = "material/brightness-4"
 toggle.name = "Switch to light mode"
 

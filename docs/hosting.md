@@ -12,6 +12,13 @@ the optional `playrun` API owned by the site operator.
 Both entry points cross-link: the playground navigation points at `docs/`, and
 the docs home has a **Try the playground** link back to `../`.
 
+## Theme
+
+The documentation shares the playground accent (`#0F766E`): links, the header and
+the rest of the theme chrome use the same teal in light and dark mode. The
+Material default blue-violet palette is not used, so the docs and the playground
+read as one product.
+
 ## Artifact layout
 
 Everything is written into a single `site/` directory:

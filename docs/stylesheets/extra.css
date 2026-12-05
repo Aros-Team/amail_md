@@ -1,0 +1,23 @@
+/*
+ * Align the documentation chrome with the playground accent (#0F766E).
+ * zensical.toml sets both palettes to "custom"; these variables supply the
+ * teal that Material would otherwise take from a named palette.
+ */
+:root {
+  --md-primary-fg-color: #0f766e;
+  --md-primary-fg-color--light: #14b8a6;
+  --md-primary-fg-color--dark: #115e59;
+  --md-accent-fg-color: #0f766e;
+  --md-accent-fg-color--transparent: #0f766e1a;
+}
+
+/*
+ * Darker surfaces need a lighter teal to keep links and focus states legible.
+ * The accent stays in the playground's teal family.
+ */
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color--light: #2dd4bf;
+  --md-accent-fg-color: #2dd4bf;
+  --md-accent-fg-color--transparent: #2dd4bf1a;
+  --md-typeset-a-color: #2dd4bf;
+}
