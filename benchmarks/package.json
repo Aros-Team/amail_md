@@ -1,0 +1,13 @@
+{
+  "name": "amail-md-benchmarks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Benchmark harness comparing amail-md (Python) with emailmd (Node)",
+  "scripts": {
+    "bench": "node bench_emailmd.mjs"
+  },
+  "dependencies": {
+    "emailmd": "^0.13.3"
+  }
+}

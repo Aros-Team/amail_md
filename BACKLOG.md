@@ -101,7 +101,7 @@
 
 ## US-008 — Benchmark de rendimiento vs `emailmd`
 
-- status: active
+- status: done
 - value: tener certeza de la rapidez de `amail-md` frente a una alternativa (`emailmd`) y detectar regresiones.
 - acceptance:
   - Existe un benchmark reproducible que compara `amail-md` vs `emailmd`.
@@ -123,6 +123,66 @@
   - El formateo no cambia el significado del contenido.
 - open questions:
   - ¿Qué reglas de formato mínimas (saltos de línea, espacios, estilo de listas, etc.)?
+
+---
+
+## US-010 — Soporte completo de Markdown + elementos personalizados
+
+- status: pending
+- value: `amail-md` cubre todo el Markdown que un autor espera y los elementos propios de email, con renderizado profesional y eficiente.
+- acceptance:
+  - Tablas GFM end-to-end (headers, filas, alineación, email-safe).
+  - Cobertura GFM base acordada (task lists, tachado, autolinks, footnotes, etc.).
+  - Bloques de código con resaltado de sintaxis compatible email.
+  - Diagramas Mermaid renderizados de forma email-safe.
+  - Matemáticas LaTeX renderizadas de forma email-safe.
+  - Elementos personalizados existentes (botones, columnas, spacer, etc.) siguen funcionando.
+  - Tests end-to-end por cada familia de elementos.
+  - Fallback/warning claro cuando un renderer opcional no esté disponible (nunca texto crudo).
+- open questions:
+  - ¿Mermaid/LaTeX como extras opcionales (recomendado) o parte del core?
+  - ¿Qué subconjunto exacto de GFM entra en el alcance inicial?
+  - ¿Salida de Mermaid/LaTeX en PNG, SVG o ambos?
+
+---
+
+## US-011 — Reutilizar el parser y propagar posiciones de origen
+
+- status: pending
+- value: eliminar el coste fijo de construir `MarkdownIt` en cada llamada y quitar el último regex de `verify_markdown`, reportando línea/columna reales desde los tokens.
+- acceptance:
+  - `MarkdownItParser` (o el parser subyacente) se reutiliza entre llamadas; no se instancia `MarkdownIt` por correo.
+  - `verify_markdown` y `markdown_to_email` usan el parser reutilizado sin cambios de comportamiento.
+  - `GenericToken` y/o `EmailStructure` propagan `line`/`column` desde markdown-it (`token.map`).
+  - Las reglas del linter reportan `line`/`column` reales; `verify_markdown` no usa regex ni búsqueda por substring para ubicar hallazgos.
+  - Tests de posiciones (varias URLs iguales, frontmatter, inline, bloques) y de múltiples llamadas consecutivas sin contaminación.
+  - Benchmark antes/después documentado; mejora objetivo ≥3x en `small`/`medium`.
+  - Se documenta la decisión de concurrencia (singleton vs thread-local vs lock).
+- open questions:
+  - ¿Singleton global, thread-local o instancia inyectada?
+  - ¿Propagar posición en `GenericToken` o solo en `EmailStructure`?
+  - ¿Cómo mapear posiciones de hijos inline (links/imágenes) a línea/columna exactas?
+
+---
+
+## US-012 — Migrar el parser a comrak + PyO3 con soporte attrs
+
+- status: pending
+- value: reemplazar `markdown-it-py` por un parser Rust (comrak) con soporte attrs, reduciendo el coste de parseo sin romper el contrato actual.
+- acceptance:
+  - Crate Rust con comrak + PyO3 (maturin) y módulo de extensión importable desde Python.
+  - Soporte attrs (`{.button}`, variantes y `color`) implementado en Rust (pre o post-proceso del AST).
+  - AST/tokens normalizados (bytes compactos o lista de nodos) expuestos a Python y consumibles por el segmenter actual.
+  - Fallback configurable a `markdown-it-py` o eliminación definitiva (decisión explícita).
+  - Paridad de comportamiento: CommonMark/GFM, tablas, links, imágenes, botones, listas, citas, código, headings y posiciones `line`/`column`.
+  - Benchmarks parse-only y end-to-end documentados; objetivo ≥10x en parseo y ≥2x en `verify_markdown`/render.
+  - CI y wheels para las plataformas soportadas.
+- open questions:
+  - ¿Mantener `markdown-it-py` como fallback o eliminarlo?
+  - ¿AST compacto en bytes o lista de nodos Python?
+  - ¿Mover segmenter/linter a Rust en esta historia o después?
+  - ¿Preprocesar attrs o post-procesar el AST?
+  - Requiere ADR (decisión estructural); no crear hasta aprobación del usuario.
 
 ---
 

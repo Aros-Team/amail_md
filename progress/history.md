@@ -210,3 +210,20 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 - notes:
   - GHCR push/workflow not exercised (no push).
   - `playrun/.dockerignore` is redundant for root-context CI (root .dockerignore authoritative).
+
+## US-008 — Benchmark de rendimiento vs `emailmd`
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Added a reproducible end-to-end benchmark comparing amail-md and emailmd; amail-md was 3.20x–3.47x faster on the three cases.
+- changes:
+  - `benchmarks/`: cases, Python/Node benchmark scripts, runner, package.json/lock.
+  - `benchmarks/results/2026-12-04-emailmd.md`: first-run snapshot.
+  - `.gitignore`: ignore benchmarks/node_modules.
+- evidence:
+  - small: amail 0.382 ms vs emailmd 1.224 ms (3.20x)
+  - medium: 0.857 vs 2.959 ms (3.46x)
+  - large: 8.775 vs 30.464 ms (3.47x)
+  - full suite 414 passed; `--activity ACT-01` green; `--story US-008` green + approved
+- notes:
+  - Node/emailmd side runs in a separate process; compare end-to-end conversion cost.

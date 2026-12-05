@@ -16,6 +16,9 @@ wheels/
 .venv
 venv/
 
+# Benchmark dependencies (npm)
+/benchmarks/node_modules/
+
 # Generated documentation (build output; never hand-edited)
 site/
 docs/api/
