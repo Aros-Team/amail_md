@@ -3,9 +3,12 @@
 **Markdown to email-safe HTML. No Node.js. No MJML to write. Just Markdown.**
 
 [![Tests](https://github.com/Aros-Team/amail_md/actions/workflows/tests.yml/badge.svg)](https://github.com/Aros-Team/amail_md/actions/workflows/tests.yml)
-[![Docs](https://github.com/Aros-Team/amail_md/actions/workflows/docs.yml/badge.svg)](https://aros-team.github.io/amail_md/)
+[![Docs](https://github.com/Aros-Team/amail_md/actions/workflows/docs.yml/badge.svg)](https://aros-team.github.io/amail_md/docs/)
 [![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
+
+**Try it:** [playground](https://aros-team.github.io/amail_md/) ·
+[docs](https://aros-team.github.io/amail_md/docs/)
 
 ---
 
@@ -335,9 +338,32 @@ Inspired by [emailmd](https://github.com/anypost/emailmd). We analyzed its
 pipeline and chose a structured intermediate model over regex-based HTML
 post-processing.
 
+## Web playground and docs
+
+The playground at <https://aros-team.github.io/amail_md/> and the docs at
+<https://aros-team.github.io/amail_md/docs/> ship as one static GitHub Pages
+artifact. Node is a build-time tool only; the Python package never imports it.
+
+```bash
+# Playground (Vite + TypeScript) at http://localhost:5173/
+cd web
+npm install
+npm run dev
+
+# Static production build into ../site/
+npm run build
+
+# Docs into ../site/docs/ (build the playground first)
+cd ..
+uv run --group docs zensical build --clean --strict
+```
+
+See [docs/hosting.md](docs/hosting.md) for the artifact layout, build order,
+Cloud Run environment variables and the link check.
+
 ## Contributing
 
-See the [Development Workflow](https://aros-team.github.io/amail_md/contributing/development/) for the full process.
+See the [Development Workflow](https://aros-team.github.io/amail_md/docs/contributing/development/) for the full process.
 
 The project enforces a **Docs, Test, Implement** workflow:
 

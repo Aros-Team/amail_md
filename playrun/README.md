@@ -208,4 +208,6 @@ An empty `VITE_PLAYGROUND_API_BASE` is valid and leaves the playground on the
 committed fixtures only.
 
 > These commands are documentation for the site owner. The repository and its
-> CI never run `gcloud` and store no Google Cloud credentials.
+> CI never run `gcloud` and store no Google Cloud credentials. The artifact
+> layout, build order and the full set of site-side variables are documented in
+> [`docs/hosting.md`](../docs/hosting.md).

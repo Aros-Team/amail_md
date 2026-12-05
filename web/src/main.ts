@@ -1,7 +1,11 @@
 import "./styles/tokens.css";
 import "./styles/app.css";
 
+import { apiBaseFromEnv } from "./api/client";
+import { samples } from "./data/samples";
+import { createLiveRenderHandler } from "./lib/live";
 import { THEME_STORAGE_KEY, applyTheme, nextTheme, resolveInitialTheme, themeToggleLabel, type Theme } from "./lib/theme";
+import { mountPlayground } from "./playground/playground";
 import { createFooter } from "./shell/footer";
 import { createHero } from "./shell/hero";
 import { createNav } from "./shell/nav";
@@ -63,24 +67,16 @@ function syncThemeToggle(): void {
 }
 
 /**
- * Create the main content landmark that later activities fill with the
- * playground editor and preview.
+ * Create the main content landmark where the playground mounts.
  *
- * @returns The empty workspace card.
+ * @returns The empty workspace root; {@link mountPlayground} replaces its
+ * children with the toolbar, editor and preview.
  */
 function createPlaygroundMount(): HTMLElement {
   const main = document.createElement("main");
   main.id = "playground";
   main.className = "workspace";
   main.setAttribute("aria-label", "Playground");
-  main.innerHTML = `
-    <!-- Playground mount point: ACT-03 attaches the editor and preview here. -->
-    <div class="workspace__placeholder">
-      <p class="workspace__label mono">Playground</p>
-      <p class="workspace__note">
-        The interactive editor and email preview arrive in the next activity.
-      </p>
-    </div>`;
   return main;
 }
 
@@ -99,7 +95,14 @@ if (app) {
     }),
   );
   app.append(createHero({ baseUrl }));
-  app.append(createPlaygroundMount());
+  const playground = createPlaygroundMount();
+  app.append(playground);
+  mountPlayground(playground, {
+    samples,
+    onRender: createLiveRenderHandler(
+      apiBaseFromEnv(import.meta.env.VITE_PLAYGROUND_API_BASE),
+    ),
+  });
   app.append(createFooter(baseUrl));
   syncThemeToggle();
 }

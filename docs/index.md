@@ -2,6 +2,9 @@
 
 Markdown to email-safe HTML. No Node.js. No MJML to write. Just Markdown.
 
+**[Try the playground](../)** — edit Markdown and preview the email-safe HTML
+without installing anything.
+
 ## Install
 
 ```bash

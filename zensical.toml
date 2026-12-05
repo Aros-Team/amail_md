@@ -1,19 +1,22 @@
 [project]
 site_name = "amail-md"
 site_description = "Markdown to email-safe HTML — Python library"
-site_url = "https://aros-team.github.io/amail_md/"
+site_url = "https://aros-team.github.io/amail_md/docs/"
+site_dir = "site/docs"
 repo_url = "https://github.com/Aros-Team/amail_md"
 repo_name = "Aros-Team/amail_md"
 exclude_docs = "harness/"
 
 nav = [
     { "Home" = "index.md" },
+    { "Playground" = "https://aros-team.github.io/amail_md/" },
     { "Getting Started" = "getting-started.md" },
     { "Email Structure" = "email-structure.md" },
     { "Linter" = "linter.md" },
     { "CLI" = "cli.md" },
     { "API Reference" = "api-reference.md" },
     { "Examples" = "examples.md" },
+    { "Hosting" = "hosting.md" },
     { "Changelog" = "changelog.md" },
     { "Contributing" = [
         "contributing/index.md",

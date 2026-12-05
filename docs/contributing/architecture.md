@@ -59,7 +59,7 @@ The orchestrators (`markdown_to_email()` and `verify_markdown()`) drive this pip
 
 ### Render Pipeline Sequence
 
-<img src="../../diagrams/svg/Sequence_Pipelines.svg" alt="Render Pipeline Sequence Diagram" width="100%">
+[Open the render pipeline sequence (PlantUML)](../planning/sequences/main-flow.puml)
 
 Rules:
 - Functions are **pure**: same input → same output, no hidden state.
@@ -389,22 +389,22 @@ This means:
 
 How amail-md fits into the bigger picture:
 
-<img src="../../diagrams/svg/C4_Context.svg" alt="System Context Diagram" width="100%">
+[Open the system context diagram (PlantUML)](../planning/c4/context.puml)
 
 ### Containers
 
 The main containers inside amail-md:
 
-<img src="../../diagrams/svg/C4_Container.svg" alt="Container Diagram" width="100%">
+[Open the container diagram (PlantUML)](../planning/c4/container.puml)
 
 ### Components
 
 Internal components of the core container:
 
-<img src="../../diagrams/svg/C4_Component.svg" alt="Component Diagram" width="100%">
+[Open the component diagram (PlantUML)](../planning/c4/component.puml)
 
 ### Render Pipeline
 
 Sequence diagram showing how `markdown_to_email()` and `verify_markdown()` drive the conversion pipeline:
 
-<img src="../../diagrams/svg/Sequence_Pipelines.svg" alt="Render Pipeline Sequence Diagram" width="100%">
+[Open the render pipeline sequence (PlantUML)](../planning/sequences/main-flow.puml)

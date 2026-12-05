@@ -21,12 +21,15 @@ npm install        # install dependencies (or `npm ci` with the lockfile)
 npm run dev        # local dev server at http://localhost:5173
 npm test           # Vitest, node environment (pure logic)
 npm run typecheck  # tsc --noEmit
-npm run build      # static production build into web/dist/
+npm run build      # static production build into ../site/
 npm run preview    # serve the production build locally
+npm run check:links # verify site/ has no broken internal links
 ```
 
 `npm run build` only bundles the app; run `npm test` and `npm run typecheck`
-separately (CI runs all three).
+separately (CI runs all three). Build the app before Zensical so Vite's
+`emptyOutDir` cannot wipe the docs; the full order is in
+[`docs/hosting.md`](../docs/hosting.md).
 
 ## Base path
 
@@ -46,27 +49,31 @@ Internal links are built from `import.meta.env.BASE_URL` through
 | Variable | Used by | Meaning |
 |---|---|---|
 | `SITE_BASE` | Vite build | Overrides the site base. Defaults to `/amail_md/` for builds and `/` for dev. |
-| `VITE_PLAYGROUND_API_BASE` | API client (ACT-04) | Absolute `https://` base URL of the deployed `playrun` service. Empty means fixtures only. |
+| `VITE_PLAYGROUND_API_BASE` | API client | Absolute `https://` base URL of the deployed `playrun` service. Empty means fixtures only. |
 
-`VITE_PLAYGROUND_API_BASE` is read by the API client introduced in ACT-04; the
-shell in this activity does not call it yet.
+`VITE_PLAYGROUND_API_BASE` is injected at build time by
+`src/lib/live.ts`; an empty value leaves the playground on the committed
+fixtures. The service must allow the site origin through
+`PLAYRUN_ALLOWED_ORIGINS` (see [`docs/hosting.md`](../docs/hosting.md)).
 
 ## Structure
 
 ```text
 web/
 ├── index.html            fonts, meta, theme bootstrap
+├── scripts/check-links.mjs  post-build internal link checker
 ├── src/
-│   ├── main.ts           mounts nav, hero, workspace card and footer
+│   ├── main.ts           mounts nav, hero, playground and footer
 │   ├── lib/paths.ts      base-path joining, docs and repo links
+│   ├── lib/live.ts       live RenderHandler factory from VITE_PLAYGROUND_API_BASE
 │   ├── lib/theme.ts      light/dark resolution and persistence
 │   ├── shell/            nav, hero and footer renderers
 │   └── styles/           Studio tokens + shell styles
 └── tests/                Vitest (node) tests for pure logic
 ```
 
-The playground editor and preview mount inside `<main id="playground">` in a
-later activity. Do not add a UI framework or CSS framework.
+The playground editor and preview mount inside `<main id="playground">`. Do not
+add a UI framework or CSS framework.
 
 ## Samples
 
@@ -125,8 +132,10 @@ is fixed by the following contract:
   render duration and state (`Reference output`, `Rendering…`, `Rendered in N ms`,
   or a failure notice). API warnings are listed above the status bar.
 - **Handler boundary** — `mountPlayground(container, { samples, onRender? })`
-  never imports the API client itself. ACT-05 supplies `onRender`, which receives
-  `(markdown, signal)` and resolves with `{ html, text, warnings }`.
+  never imports the API client itself. `src/main.ts` supplies the handler from
+  `src/lib/live.ts`, which receives `(markdown, signal)` and resolves with
+  `{ html, text, warnings }`. Without a configured base the shell mounts with
+  fixtures only.
 
 ## Design contract
 

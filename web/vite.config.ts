@@ -8,12 +8,12 @@ export default defineConfig(({ command, mode }) => {
   return {
     base,
     build: {
-      outDir: "dist",
+      outDir: "../site",
       emptyOutDir: true,
     },
     test: {
       environment: "node",
-      include: ["tests/**/*.test.ts"],
+      include: ["tests/**/*.test.ts", "tests/**/*.test.mjs"],
     },
   };
 });
