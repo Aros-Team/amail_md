@@ -5,24 +5,22 @@ actor "Host App" as Host
 participant "Public API\n(__init__)" as API
 participant "Orchestrator" as Orch
 participant "Parser Factory" as Factory
-participant "ComrakParser\n(native default)" as Native
-participant "MarkdownItParser\n(fallback)" as Fallback
+participant "Parser" as Parser
 participant "Segmenter" as Seg
 participant "MJML Compiler\n(mrml adapter)" as Mjml
 participant "Formatter Engine" as Fmt
 
+note right of Parser
+  engine: comrak (default) / markdown-it-py (fallback),
+  selected by AMAIL_PARSER
+end note
+
 Host -> API: markdown_to_email(source)
 API -> Orch: markdown_to_email_parts(source)
 Orch -> Factory: get_parser()
-alt native available (auto) or AMAIL_PARSER=native
-  Factory --> Orch: ComrakParser
-  Orch -> Native: parse(source)
-  Native --> Orch: list[GenericToken]
-else native missing or AMAIL_PARSER=markdown-it
-  Factory --> Orch: MarkdownItParser
-  Orch -> Fallback: parse(source)
-  Fallback --> Orch: list[GenericToken]
-end
+Factory --> Orch: parser
+Orch -> Parser: parse(source)
+Parser --> Orch: list[GenericToken]
 Orch -> Seg: segment(tokens)
 Seg --> Orch: list[EmailStructure]
 Orch -> Mjml: compile_mjml(elements)
