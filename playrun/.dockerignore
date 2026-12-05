@@ -1,0 +1,52 @@
+# Version control, CI and harness state
+.git
+.github
+.gitignore
+.harness
+.opencode
+progress
+activities.json
+BACKLOG.md
+AGENTS.md
+opencode.json
+
+# Python caches and local environments
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.ty_cache
+.cache
+
+# Build artifacts and generated docs
+build
+dist
+wheels
+*.egg-info
+site
+docs
+
+# Tests, scripts and local tooling
+tests
+scripts
+Taskfile.yml
+CHANGELOG.md
+LICENSE
+release-please-config.json
+.release-please-manifest.json
+zensical.toml
+
+# Playground documentation not needed inside the image
+playrun/README.md
+
+# Local noise and secrets
+*.log
+*.tmp
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
