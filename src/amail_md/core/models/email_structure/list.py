@@ -22,13 +22,21 @@ from .base import EmailStructure
 @dataclass
 class List(EmailStructure):
     """
-    Ordered or unordered list.
+    Ordered or unordered list, including GFM task items.
 
     Attributes:
-        items: List of text items.
+        items: List item text as email-safe inline HTML (ADR-012), one entry
+            per item. Normal and task items share this list; task state lives
+            beside it in ``task_states``.
         ordered: True if ordered list (1, 2, 3...).
+        task_states: Per-item checkbox state aligned with ``items``:
+            ``True`` for a checked task item, ``False`` for an unchecked task
+            item, and ``None`` for a normal item. An empty list means no task
+            items. The checkbox is rendered as a text glyph with accessible
+            text, never as ``<input>`` or an image.
 
     """
 
     items: list[str] = field(default_factory=list)
     ordered: bool = False
+    task_states: list[bool | None] = field(default_factory=list)

@@ -25,6 +25,14 @@ Content extraction follows markdown-it token shapes:
   flat token stream between the opening and closing tokens.
 - Inline elements (link/button, image): handled from inline children; link
   text is collected from text children between open/close markers.
+
+Footnotes are a two-part construct. Before building body elements the engine
+collects ``footnote_definition_open``/``..._close`` blocks and assigns a
+number to every ``footnote_ref`` in first-reference order (stored on the token
+as ``attrs["number"]``), so the inline serializer can emit safe numeric
+anchors. Definitions are skipped in the body walk and then emitted as a single
+:class:`~amail_md.core.models.email_structure.footnotes.Footnotes` element at
+the end of the document, ordered by number.
 """
 
 from __future__ import annotations
@@ -59,9 +67,14 @@ def segment(tokens: list[GenericToken]) -> list[EmailStructure]:
 
     """
     elements: list[EmailStructure] = []
+    footnotes = _prepare_footnotes(tokens)
     i = 0
     while i < len(tokens):
         i = _consume_token(tokens, i, elements)
+    if footnotes is not None:
+        element = _build_element(footnotes)
+        if getattr(element, "notes", None):
+            elements.append(element)
     return elements
 
 
@@ -84,6 +97,73 @@ def _build_element(token: GenericToken) -> EmailStructure:
     return element
 
 
+def _prepare_footnotes(tokens: list[GenericToken]) -> GenericToken | None:
+    """
+    Collect footnote definitions and number references in first-use order.
+
+    Definitions are located and their token ranges marked so the body walk can
+    skip them. Every ``footnote_ref`` outside a definition gets an
+    ``attrs["number"]`` (``"1"``, ``"2"``, ...) the first time its label is
+    seen; repeated references reuse that number. A synthetic ``footnotes``
+    token carrying the referenced definition blocks in number order is
+    returned for the builder, or ``None`` when no referenced definition
+    exists.
+
+    Args:
+        tokens: The full parsed token list, mutated in place (reference
+            numbers and definition numbers are written to ``attrs``).
+
+    Returns:
+        A synthetic ``footnotes`` token, or ``None``.
+
+    """
+    definitions: dict[str, tuple[int, int]] = {}
+    ranges: list[tuple[int, int]] = []
+    for index, token in enumerate(tokens):
+        if token.type != "footnote_definition_open":
+            continue
+        close = _find_close(tokens, index)
+        ranges.append((index, close))
+        label = token.attrs.get("label", "")
+        if label:
+            definitions[label] = (index, close)
+
+    if not definitions:
+        return None
+
+    skipped = {
+        position
+        for start, end in ranges
+        for position in range(start, min(end, len(tokens) - 1) + 1)
+    }
+
+    numbers: dict[str, int] = {}
+    for index, token in enumerate(tokens):
+        if index in skipped:
+            continue
+        for child in token.children:
+            if child.type != "footnote_ref":
+                continue
+            label = child.attrs.get("label", "")
+            if not label:
+                continue
+            number = numbers.setdefault(label, len(numbers) + 1)
+            child.attrs["number"] = str(number)
+
+    referenced = sorted(
+        (number, label) for label, number in numbers.items() if label in definitions
+    )
+    if not referenced:
+        return None
+
+    blocks: list[GenericToken] = []
+    for number, label in referenced:
+        start, end = definitions[label]
+        tokens[start].attrs["number"] = str(number)
+        blocks.extend(tokens[start : end + 1])
+    return GenericToken(type="footnotes", children=blocks)
+
+
 def _consume_token(
     tokens: list[GenericToken], index: int, elements: list[EmailStructure]
 ) -> int:
@@ -100,6 +180,10 @@ def _consume_token(
 
     """
     token = tokens[index]
+
+    if token.type == "footnote_definition_open":
+        # Definitions are rendered once in the Footnotes section, never inline.
+        return _find_close(tokens, index) + 1
 
     if token.type in BUILDER_REGISTRY:
         if token.nesting == 1:

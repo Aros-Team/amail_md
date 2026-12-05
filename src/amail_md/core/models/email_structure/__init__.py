@@ -20,6 +20,7 @@ from .code import Code
 from .column_cell import ColumnCell
 from .columns import Columns
 from .divider import Divider
+from .footnotes import Footnote, Footnotes
 from .heading import Heading
 from .image import Image
 from .link import Link
@@ -36,6 +37,8 @@ __all__ = [
     "ColumnCell",
     "Columns",
     "Divider",
+    "Footnote",
+    "Footnotes",
     "Heading",
     "Image",
     "Link",

@@ -28,7 +28,15 @@ Allowed output (the complete subset):
   parsers may emit ``del_open``/``del_close``; both map to ``del``);
 - ``<code>`` for inline code spans;
 - ``<a href="...">`` for links and autolinks (email autolinks use ``mailto:``);
+- ``<sup><a href="#fn-N" id="fnref-N">N</a></sup>`` for footnote references,
+  where ``N`` is the number assigned by the segmenter in first-reference
+  order (never the authored label);
 - ``<br>`` for hard line breaks; soft breaks become a newline.
+
+Footnote references only render when the segmenter has attached a numeric
+``number`` attr to the ``footnote_ref`` token; direct serialization of a raw
+parser stream therefore leaves them out rather than emitting an unsafe id
+derived from the author's label.
 
 Escaping policy: every piece of text content (including raw ``html_inline``
 tokens and code spans) is HTML-escaped for ``&``, ``<`` and ``>``. Attribute
@@ -125,6 +133,15 @@ def _serialize_token(token: GenericToken, parts: list[str]) -> None:
 
     if token_type == "hardbreak":
         parts.append("<br>")
+        return
+
+    if token_type == "footnote_ref":
+        number = token.attrs.get("number")
+        if number:
+            parts.append(
+                f'<sup><a href="#fn-{number}" '
+                f'id="fnref-{number}">{escape(number, quote=False)}</a></sup>'
+            )
         return
 
     if token_type == "image":
