@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "amail-md-native"
+name = "amail_md_comrak"
 version = "0.1.0"
 dependencies = [
  "comrak",

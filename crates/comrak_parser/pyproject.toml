@@ -3,12 +3,12 @@ requires = ["maturin>=1.16,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "amail-md-native"
+name = "amail-md-comrak"
 version = "0.1.0"
-description = "Native comrak Markdown parser for amail-md"
+description = "comrak Markdown parser for amail-md"
 readme = "README.md"
 requires-python = ">=3.13"
 license = { text = "Apache-2.0" }
 
 [tool.maturin]
-module-name = "amail_md_native"
+module-name = "amail_md_comrak"

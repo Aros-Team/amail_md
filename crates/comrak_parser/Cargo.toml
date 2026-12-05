@@ -1,5 +1,5 @@
 [package]
-name = "amail-md-native"
+name = "amail_md_comrak"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
@@ -8,7 +8,7 @@ license = "Apache-2.0"
 readme = "README.md"
 
 [lib]
-name = "amail_md_native"
+name = "amail_md_comrak"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

@@ -227,13 +227,13 @@ class TestLineMapping:
         assert len(errors) == 1
         assert errors[0].line == 5
 
-    def test_multiline_link_maps_to_link_start_line_with_native(
+    def test_multiline_link_maps_to_link_start_line_with_comrak(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Native comrak reports the link start line for a multiline link."""
+        """Comrak reports the link start line for a multiline link."""
         from amail_md import verify_markdown
 
-        monkeypatch.setenv("AMAIL_PARSER", "native")
+        monkeypatch.setenv("AMAIL_PARSER", "comrak")
         source = "[Click](\n  /page\n)"
         errors = verify_markdown(source)
 

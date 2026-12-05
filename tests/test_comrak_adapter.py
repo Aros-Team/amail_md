@@ -1,4 +1,4 @@
-"""Tests for the native comrak adapter and the parser factory."""
+"""Tests for the comrak comrak adapter and the parser factory."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from amail_md.infrastructure.adapters.parser import (
     get_parser,
 )
 
-NATIVE_MODULE = "amail_md_native"
+COMRAK_MODULE = "amail_md_comrak"
 
 
 def _token(
@@ -37,7 +37,7 @@ def _token(
     column: int = 1,
     children: list[dict] | None = None,
 ) -> dict:
-    """Build one native token dict with the documented keys."""
+    """Build one comrak token dict with the documented keys."""
     return {
         "type": token_type,
         "tag": tag,
@@ -51,26 +51,26 @@ def _token(
     }
 
 
-def _install_fake_native(
+def _install_fake_comrak(
     monkeypatch: pytest.MonkeyPatch,
     tokens: list[dict] | None = None,
 ) -> dict[str, list[str]]:
-    """Install a fake ``amail_md_native`` module and record parsed sources."""
+    """Install a fake ``amail_md_comrak`` module and record parsed sources."""
     calls: dict[str, list[str]] = {"sources": []}
-    module = ModuleType(NATIVE_MODULE)
+    module = ModuleType(COMRAK_MODULE)
 
     def parse_tokens(text: str) -> list[dict]:
         calls["sources"].append(text)
         return list(tokens or [])
 
     module.parse_tokens = parse_tokens  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, NATIVE_MODULE, module)
+    monkeypatch.setitem(sys.modules, COMRAK_MODULE, module)
     return calls
 
 
-def _drop_native(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make importing ``amail_md_native`` fail deterministically."""
-    monkeypatch.setitem(sys.modules, NATIVE_MODULE, None)
+def _drop_comrak(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make importing ``amail_md_comrak`` fail deterministically."""
+    monkeypatch.setitem(sys.modules, COMRAK_MODULE, None)
 
 
 def test_comrak_parser_parse_converts_nested_tokens_exactly(
@@ -99,9 +99,9 @@ def test_comrak_parser_parse_converts_nested_tokens_exactly(
         ),
         _token("heading_close", tag="h1", nesting=-1, line=3, column=31),
     ]
-    _install_fake_native(monkeypatch, tokens)
+    _install_fake_comrak(monkeypatch, tokens)
 
-    parsed = ComrakParser().parse("# ignored by the fake native module\n")
+    parsed = ComrakParser().parse("# ignored by the fake comrak module\n")
 
     assert parsed == [
         GenericToken(type="heading_open", tag="h1", nesting=1, line=3, column=1),
@@ -127,11 +127,11 @@ def test_comrak_parser_parse_converts_nested_tokens_exactly(
     ]
 
 
-def test_comrak_parser_parse_passes_exact_source_to_native(
+def test_comrak_parser_parse_passes_exact_source_to_comrak(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The adapter must forward the source unchanged to parse_tokens."""
-    calls = _install_fake_native(monkeypatch)
+    calls = _install_fake_comrak(monkeypatch)
     source = "# Topic\n\nBody with `code`\n"
 
     ComrakParser().parse(source)
@@ -142,7 +142,7 @@ def test_comrak_parser_parse_passes_exact_source_to_native(
 def test_comrak_parser_parse_preserves_button_color_attrs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A native link_open with button attrs keeps class and color."""
+    """A comrak link_open with button attrs keeps class and color."""
     tokens = [
         _token(
             "paragraph_open",
@@ -169,7 +169,7 @@ def test_comrak_parser_parse_preserves_button_color_attrs(
         ),
         _token("paragraph_close", tag="p", nesting=-1),
     ]
-    _install_fake_native(monkeypatch, tokens)
+    _install_fake_comrak(monkeypatch, tokens)
 
     parsed = ComrakParser().parse("ignored\n")
     link = parsed[1].children[0]
@@ -181,21 +181,21 @@ def test_comrak_parser_parse_preserves_button_color_attrs(
     }
 
 
-def test_get_parser_auto_selects_native_when_available(
+def test_get_parser_auto_selects_comrak_when_available(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``auto`` must pick the native adapter when the extension imports."""
-    _install_fake_native(monkeypatch)
+    """``auto`` must pick the comrak adapter when the extension imports."""
+    _install_fake_comrak(monkeypatch)
     monkeypatch.setenv("AMAIL_PARSER", "auto")
 
     assert isinstance(get_parser(), ComrakParser)
 
 
-def test_get_parser_auto_falls_back_when_native_missing(
+def test_get_parser_auto_falls_back_when_comrak_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """``auto`` must fall back to markdown-it when the extension is missing."""
-    _drop_native(monkeypatch)
+    _drop_comrak(monkeypatch)
     monkeypatch.setenv("AMAIL_PARSER", "auto")
 
     assert isinstance(get_parser(), MarkdownItParser)
@@ -205,30 +205,30 @@ def test_get_parser_defaults_to_auto_when_env_is_unset(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An unset ``AMAIL_PARSER`` behaves as ``auto`` and can fall back."""
-    _drop_native(monkeypatch)
+    _drop_comrak(monkeypatch)
     monkeypatch.delenv("AMAIL_PARSER", raising=False)
 
     assert isinstance(get_parser(), MarkdownItParser)
 
 
-def test_get_parser_markdown_it_selection_ignores_native(
+def test_get_parser_markdown_it_selection_ignores_comrak(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``markdown-it`` must win even when the native extension is importable."""
-    _install_fake_native(monkeypatch)
+    """``markdown-it`` must win even when the comrak extension is importable."""
+    _install_fake_comrak(monkeypatch)
     monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
 
     assert isinstance(get_parser(), MarkdownItParser)
 
 
-def test_get_parser_native_selection_raises_when_missing(
+def test_get_parser_comrak_selection_raises_when_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An explicit ``native`` request must not silently fall back."""
-    _drop_native(monkeypatch)
-    monkeypatch.setenv("AMAIL_PARSER", "native")
+    """An explicit ``comrak`` request must not silently fall back."""
+    _drop_comrak(monkeypatch)
+    monkeypatch.setenv("AMAIL_PARSER", "comrak")
 
-    with pytest.raises(ParserUnavailableError, match=NATIVE_MODULE):
+    with pytest.raises(ParserUnavailableError, match=COMRAK_MODULE):
         get_parser()
 
 
@@ -246,8 +246,8 @@ def test_get_parser_explicit_selection_overrides_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An explicit selection argument takes precedence over the environment."""
-    _install_fake_native(monkeypatch)
-    monkeypatch.setenv("AMAIL_PARSER", "native")
+    _install_fake_comrak(monkeypatch)
+    monkeypatch.setenv("AMAIL_PARSER", "comrak")
 
     assert isinstance(get_parser("markdown-it"), MarkdownItParser)
 
@@ -293,7 +293,7 @@ def test_verify_markdown_works_with_fallback_parser(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The public verifier must run through the selected markdown-it fallback."""
-    _drop_native(monkeypatch)
+    _drop_comrak(monkeypatch)
     monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
     captured: dict[str, object] = {}
     real_get_parser = amail_md.get_parser
@@ -309,9 +309,9 @@ def test_verify_markdown_works_with_fallback_parser(
     assert isinstance(captured["parser"], MarkdownItParser)
 
 
-def test_comrak_parser_real_native_converts_tokens() -> None:
+def test_comrak_parser_real_comrak_converts_tokens() -> None:
     """Real extension: heading tokens convert into GenericToken objects."""
-    pytest.importorskip(NATIVE_MODULE)
+    pytest.importorskip(COMRAK_MODULE)
 
     parsed = ComrakParser().parse("# Hello\n")
 
@@ -324,9 +324,9 @@ def test_comrak_parser_real_native_converts_tokens() -> None:
     assert (parsed[0].line, parsed[0].column) == (1, 1)
 
 
-def test_comrak_parser_real_native_preserves_button_attrs() -> None:
+def test_comrak_parser_real_comrak_preserves_button_attrs() -> None:
     """Real extension: ``{.button color=...}`` survives into the Button model."""
-    pytest.importorskip(NATIVE_MODULE)
+    pytest.importorskip(COMRAK_MODULE)
 
     parsed = ComrakParser().parse(
         '[Shop](https://example.com){.button color="#dc2626"}\n'
@@ -349,21 +349,21 @@ def test_comrak_parser_real_native_preserves_button_attrs() -> None:
     assert elements[0].text == "Shop"
 
 
-def test_project_venv_auto_selects_real_native(
+def test_project_venv_auto_selects_real_comrak(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The default dependency must make ``auto`` resolve to the real native parser."""
+    """The default dependency must make ``auto`` resolve to the real comrak parser."""
     monkeypatch.delenv("AMAIL_PARSER", raising=False)
 
-    assert comrak_parser.native_available()
+    assert comrak_parser.comrak_available()
     assert isinstance(get_parser(), ComrakParser)
 
 
 def test_project_venv_markdown_it_remains_explicit_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Explicit ``markdown-it`` must win even with the real native wheel installed."""
-    assert comrak_parser.native_available()
+    """Explicit ``markdown-it`` must win even with the real comrak wheel installed."""
+    assert comrak_parser.comrak_available()
     monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
 
     assert isinstance(get_parser(), MarkdownItParser)

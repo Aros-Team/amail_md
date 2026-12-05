@@ -13,15 +13,15 @@
 # limitations under the License.
 
 """
-ComrakParser adapter: converts the native token stream to GenericToken list.
+ComrakParser adapter: converts the comrak token stream to GenericToken list.
 
-The ``amail_md_native`` PyO3 extension (ADR-011) parses Markdown with comrak
+The ``amail_md_comrak`` PyO3 extension (ADR-011) parses Markdown with comrak
 and returns a list of plain dicts shaped like markdown-it tokens. This adapter
 is the only place that knows that boundary: it imports the extension lazily,
 then recursively converts each dict into a :class:`GenericToken` so the Python
 segmenter and linter keep working unchanged.
 
-Token contract (produced by the native crate):
+Token contract (produced by the comrak crate):
 
 - ``type``: markdown-it-compatible token type (``heading_open``, ``inline``,
   ``text``, ``link_open``, ``image``, ``fence``, ...).
@@ -34,7 +34,7 @@ Token contract (produced by the native crate):
 - ``line``/``column``: one-based source position; ``column`` counts UTF-8 bytes.
 - ``children``: nested inline children, only populated for ``inline`` tokens.
 
-The extension is optional: importing this module never fails when the native
+The extension is optional: importing this module never fails when the comrak
 module is missing. Only :meth:`ComrakParser.parse` imports it, and the parser
 factory in :mod:`amail_md.infrastructure.adapters.parser` checks availability
 before selecting this adapter.
@@ -47,12 +47,12 @@ from typing import Protocol, TypedDict, cast
 
 from amail_md.core.ports.generic_token import GenericToken
 
-NATIVE_MODULE_NAME = "amail_md_native"
-_NATIVE_MODULE = NATIVE_MODULE_NAME
+COMRAK_MODULE_NAME = "amail_md_comrak"
+_COMRAK_MODULE = COMRAK_MODULE_NAME
 
 
-class _NativeToken(TypedDict):
-    """One token dict returned by ``amail_md_native.parse_tokens``."""
+class _ComrakToken(TypedDict):
+    """One token dict returned by ``amail_md_comrak.parse_tokens``."""
 
     type: str
     tag: str
@@ -62,31 +62,31 @@ class _NativeToken(TypedDict):
     info: str
     line: int
     column: int
-    children: list[_NativeToken]
+    children: list[_ComrakToken]
 
 
-class _NativeParserModule(Protocol):
-    """Minimal surface of the ``amail_md_native`` extension used here."""
+class _ComrakParserModule(Protocol):
+    """Minimal surface of the ``amail_md_comrak`` extension used here."""
 
-    def parse_tokens(self, text: str) -> list[_NativeToken]:
+    def parse_tokens(self, text: str) -> list[_ComrakToken]:
         """Return the token dicts for ``text``."""
         ...
 
 
-def native_available() -> bool:
+def comrak_available() -> bool:
     """
-    Report whether the native comrak extension can be imported.
+    Report whether the comrak PyO3 extension can be imported.
 
-    Used by the parser factory to decide between the native adapter and the
+    Used by the parser factory to decide between the comrak adapter and the
     markdown-it fallback. Import failures (missing wheel, ABI mismatch) are
     treated as "not available" so callers can fall back safely.
 
     Returns:
-        ``True`` when ``amail_md_native`` imports, ``False`` otherwise.
+        ``True`` when ``amail_md_comrak`` imports, ``False`` otherwise.
 
     """
     try:
-        import_module(_NATIVE_MODULE)
+        import_module(_COMRAK_MODULE)
     except ImportError:
         return False
     return True
@@ -94,9 +94,9 @@ def native_available() -> bool:
 
 class ComrakParser:
     """
-    Markdown parser adapter backed by the native comrak extension.
+    Markdown parser adapter backed by the comrak PyO3 extension.
 
-    :meth:`parse` imports ``amail_md_native`` lazily and converts its token
+    :meth:`parse` imports ``amail_md_comrak`` lazily and converts its token
     dicts into the same :class:`GenericToken` tree that
     :class:`~amail_md.infrastructure.adapters.markdown_parser.MarkdownItParser`
     produces, so builders and linters are parser-agnostic.
@@ -114,22 +114,22 @@ class ComrakParser:
 
         Returns:
             List of GenericToken with nested inline children, attributes and
-            one-based source positions from the native extension.
+            one-based source positions from the comrak extension.
 
         Raises:
-            ImportError: If ``amail_md_native`` is not installed.
+            ImportError: If ``amail_md_comrak`` is not installed.
 
         """
-        native = cast(_NativeParserModule, import_module(_NATIVE_MODULE))
-        return [self._convert(token) for token in native.parse_tokens(source)]
+        comrak = cast(_ComrakParserModule, import_module(_COMRAK_MODULE))
+        return [self._convert(token) for token in comrak.parse_tokens(source)]
 
     @staticmethod
-    def _convert(token: _NativeToken) -> GenericToken:
+    def _convert(token: _ComrakToken) -> GenericToken:
         """
-        Convert one native token dict and its descendants to GenericToken.
+        Convert one comrak token dict and its descendants to GenericToken.
 
         Args:
-            token: A native token mapping with the documented keys.
+            token: A comrak token mapping with the documented keys.
 
         Returns:
             The equivalent GenericToken, with recursively converted children.

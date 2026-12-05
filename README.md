@@ -19,7 +19,7 @@ Most developers end up either hand-crafting fragile HTML strings or pulling in h
 
 amail-md takes a different approach: you write Markdown, and get email-safe HTML back. The library handles the hard parts internally:
 
-- **Markdown parsing** via a native [comrak](https://github.com/kivikakk/comrak) parser (PyO3) by default, with [markdown-it-py](https://github.com/executablebooks/markdown-it-py) as a Python fallback
+- **Markdown parsing** via the [comrak](https://github.com/kivikakk/comrak) parser (a PyO3 extension) by default, with [markdown-it-py](https://github.com/executablebooks/markdown-it-py) as a Python fallback
 - **MJML compilation** via [mrml](https://github.com/jolim/mrml) (Rust, no Node.js required)
 - **Dual output** -- HTML + text/plain in a single call
 - **Deterministic** -- same input always produces the same output
@@ -56,7 +56,7 @@ print(result.text)   # text/plain fallback
 | **Themeable** | YAML frontmatter plus a customizable `Theme` dataclass |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
-| **Native by default** | Ships the native comrak parser wheel; markdown-it-py remains the fallback |
+| **comrak by default** | Ships the compiled comrak parser wheel; markdown-it-py remains the fallback |
 
 ## Installation
 
@@ -72,19 +72,19 @@ uv add amail-md
 
 Requires Python 3.13+.
 
-## Native parser (default)
+## comrak parser (default)
 
-The Markdown parsing stage uses a native [comrak](https://github.com/kivikakk/comrak)
-extension built with [PyO3](https://pyo3.rs/), selected by
-[ADR-011](docs/adrs/011-comrak-pyo3-parser.md). It lives in
+The Markdown parsing stage uses the [comrak](https://github.com/kivikakk/comrak)
+parser, exposed as a PyO3 extension built with [PyO3](https://pyo3.rs/) and
+selected by [ADR-011](docs/adrs/011-comrak-pyo3-parser.md). It lives in
 [`crates/comrak_parser`](crates/comrak_parser), is published as the
-`amail-md-native` wheel and is imported as `amail_md_native`. It only parses;
+`amail-md-comrak` wheel and is imported as `amail_md_comrak`. It only parses;
 the segmenter and linter stay in Python.
 
-`amail-md-native` is a regular dependency, so a normal install builds or
-fetches the native wheel and the pipeline uses it automatically. The
-markdown-it-py parser is kept as a fallback and is only used when the native
-extension is unavailable (for example an unsupported platform) or when it is
+`amail-md-comrak` is a regular dependency, so a normal install builds or
+fetches the compiled wheel and the pipeline uses it automatically. The
+markdown-it-py parser is kept as a fallback and is only used when the compiled
+wheel is unavailable (for example an unsupported platform) or when it is
 explicitly selected with `AMAIL_PARSER=markdown-it`.
 
 ### Build the wheel locally
@@ -112,8 +112,8 @@ On an activated virtualenv that already has the project installed,
 
 | Value | Behavior |
 |---|---|
-| `auto` (default) | Use the native extension when it imports; otherwise fall back to markdown-it-py. With the default dependency installed this is the native parser. |
-| `native` | Require the extension; raise `ParserUnavailableError` if it is missing. |
+| `auto` (default) | Use the comrak extension when it imports; otherwise fall back to markdown-it-py. With the default dependency installed this is the comrak parser. |
+| `comrak` | Require the comrak extension; raise `ParserUnavailableError` if it is missing. |
 | `markdown-it` | Always use markdown-it-py (useful for baseline tests and debugging). |
 
 An unset or empty `AMAIL_PARSER` behaves like `auto`. Selection is resolved on

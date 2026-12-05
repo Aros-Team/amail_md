@@ -11,7 +11,7 @@
 │   └── state.json               (tracked)
 ├── .github/
 │   └── workflows/
-│       └── native-parser.yml    (cargo + maturin wheel matrix)
+│       └── comrak-parser.yml    (cargo + maturin wheel matrix)
 ├── benchmarks/
 │   ├── bench_*.py
 │   ├── cases/
@@ -37,12 +37,12 @@
 │   ├── harness_lib.py
 │   └── build_harness.py
 ├── crates/
-│   └── comrak_parser/           (native comrak parser; optional PyO3 wheel)
+│   └── comrak_parser/           (comrak parser; PyO3 compiled wheel)
 │       ├── Cargo.toml
 │       ├── pyproject.toml       (maturin)
 │       ├── README.md
 │       └── src/
-│           ├── lib.rs           (PyO3 boundary: amail_md_native)
+│           ├── lib.rs           (PyO3 boundary: amail_md_comrak)
 │           └── parser.rs        (comrak parsing logic + Rust tests)
 ├── src/amail_md/
 │   ├── __init__.py              (public API)
@@ -61,7 +61,7 @@
 │   └── infrastructure/
 │       └── adapters/
 │           ├── markdown_parser.py   (markdown-it fallback)
-│           ├── comrak_parser.py     (native adapter: token dicts -> GenericToken)
+│           ├── comrak_parser.py     (comrak adapter: token dicts -> GenericToken)
 │           ├── parser.py            (factory: AMAIL_PARSER selection)
 │           └── mjml/
 └── tests/                       (pytest; mirrors element/feature units)
@@ -79,11 +79,11 @@
   rules; reuses the Parser Factory, no new dependency). Tested by
   `tests/test_formatter.py` and the CLI path in `tests/test_cli.py`.
 - **Adapters (external libs):** `src/amail_md/infrastructure/adapters/`.
-- **Native parser:** `crates/comrak_parser/` builds the optional
-  `amail_md_native` PyO3 extension. `infrastructure/adapters/comrak_parser.py`
+- **comrak parser:** `crates/comrak_parser/` builds the
+  `amail_md_comrak` PyO3 extension. `infrastructure/adapters/comrak_parser.py`
   turns its token dicts into `GenericToken`; `infrastructure/adapters/parser.py`
-  selects native or markdown-it via `AMAIL_PARSER`.
-- **CI:** `.github/workflows/native-parser.yml` runs cargo fmt/clippy/test and
+  selects comrak or markdown-it via `AMAIL_PARSER`.
+- **CI:** `.github/workflows/comrak-parser.yml` runs cargo fmt/clippy/test and
   builds platform wheels (Linux, macOS, Windows) on Python 3.13.
 - **Benchmarks:** `benchmarks/` holds the scripts, cases and tracked result
   reports.

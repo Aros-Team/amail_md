@@ -1,4 +1,4 @@
-# ADR-011: Adopt comrak + PyO3 as the native Markdown parser
+# ADR-011: Adopt comrak + PyO3 as the Markdown parser
 
 ## Status
 
@@ -33,10 +33,10 @@ positions close to what the segmenter/linter need.
 
 ## Decision
 
-Adopt `comrak` through a PyO3 native extension:
+Adopt `comrak` through a PyO3 extension:
 
 - Build the extension with `maturin`.
-- Keep the **segmenter and linter in Python**; the native layer parses only.
+- Keep the **segmenter and linter in Python**; the compiled layer parses only.
 - Expose a compact token/AST stream with source positions (`line`/`column`).
 - Implement `attrs` support (`{.button}`, variants, `color`) in Rust by
   post-processing the AST.
@@ -50,11 +50,11 @@ Positive:
 - Removes the dominant Python parsing cost.
 - Preserves a Python-first integration and public API.
 - Keeps the existing segmenter/linter and their tests.
-- Source positions come from the native AST instead of regex/substring mapping.
+- Source positions come from the comrak AST instead of regex/substring mapping.
 
 Negative / risks:
 
-- Native build and wheel matrix complexity (maturin, PyO3, platforms).
+- Compiled build and wheel matrix complexity (maturin, PyO3, platforms).
 - Behaviour parity must be proven for CommonMark/GFM, tables, attrs, and the
   custom elements.
 - The PyO3 boundary adds a small fixed cost; compact representations (bytes or
@@ -69,18 +69,29 @@ Negative / risks:
 - **`pulldown-cmark`**: faster, but no AST; we would need to build and maintain
   our own tree/positions.
 
-## Follow-up (2026-12-05): the native wheel is the default
+## Follow-up (2026-12-05): renamed to the engine, and installed by default
 
-The native extension is now a regular dependency instead of an optional extra:
+The parser is a regular dependency instead of an optional extra, and its names
+now say **which engine** it wraps instead of **how** it is built:
 
-- `amail-md-native>=0.1.0` is listed in `[project.dependencies]` and resolved
-  from `crates/comrak_parser` through `[tool.uv.sources]`, so `uv sync` builds
-  and installs `amail_md_native` in the project venv.
-- `AMAIL_PARSER=auto` (the default) therefore resolves to `ComrakParser` in a
-  normal install.
-- `markdown-it-py` stays as the fallback and is only used when the native wheel
-  is unavailable or when `AMAIL_PARSER=markdown-it` is set explicitly.
+- Python distribution: `amail-md-comrak`, imported as `amail_md_comrak`.
+- Rust crate: `[package] name` and `[lib] name` are both `amail_md_comrak`.
+- `AMAIL_PARSER` accepts `auto` (default), `comrak` and `markdown-it`. The old
+  `native` value is removed with no alias; it never had production users.
+
+Why the rename: "native" described the packaging mechanism, not the parser, and
+read as if the crate were a from-scratch native parser. The code wraps the
+`comrak` crate in a PyO3 extension, so naming it for the engine is honest and
+keeps the option self-explanatory in configuration. "PyO3 extension" and
+"compiled wheel" are used where the mechanism matters.
+
+`amail-md-comrak>=0.1.0` is listed in `[project.dependencies]` and resolved from
+`crates/comrak_parser` through `[tool.uv.sources]`, so `uv sync` builds and
+installs `amail_md_comrak` in the project venv. `AMAIL_PARSER=auto` therefore
+resolves to `ComrakParser` in a normal install. `markdown-it-py` stays as the
+fallback and is only used when the compiled wheel is unavailable or when
+`AMAIL_PARSER=markdown-it` is set explicitly.
 
 The decision to adopt comrak + PyO3, and the parity/build risks listed above,
-are unchanged; only the packaging default moved from opt-in to installed.
+are unchanged; only the names and the packaging default moved.
 

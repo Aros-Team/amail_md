@@ -1,7 +1,7 @@
-# comrak_parser — native Markdown parser for amail-md
+# comrak_parser — comrak Markdown parser for amail-md
 
 Standalone PyO3 extension crate that exposes a [comrak](https://crates.io/crates/comrak)
-CommonMark + GFM parse to Python. It is the native parser selected by
+CommonMark + GFM parse to Python. It is the comrak parser selected by
 [ADR-011](../../docs/adrs/011-comrak-pyo3-parser.md).
 
 > Status: standalone crate. It is **not wired into `amail_md` yet**. The Python
@@ -9,7 +9,7 @@ CommonMark + GFM parse to Python. It is the native parser selected by
 
 ## Module contract
 
-- Module name: `amail_md_native`
+- Module name: `amail_md_comrak`
 - Built with: `maturin`
 - Parser: `comrak 1.3.0`
 - Python: `>= 3.13`
@@ -100,19 +100,19 @@ crates/comrak_parser/
 ├── pyproject.toml      # maturin build configuration
 ├── README.md           # this contract
 └── src/
-    ├── lib.rs          # PyO3 boundary (`amail_md_native`)
+    ├── lib.rs          # PyO3 boundary (`amail_md_comrak`)
     └── parser.rs       # pure parsing logic + Rust tests
 ```
 
 ## Build
 
 ```bash
-uv venv --python 3.13 /tmp/amail-native-venv
-uv pip install --python /tmp/amail-native-venv/bin/python maturin markdown-it-py mdit-py-plugins
+uv venv --python 3.13 /tmp/amail-comrak-venv
+uv pip install --python /tmp/amail-comrak-venv/bin/python maturin markdown-it-py mdit-py-plugins
 
 cd crates/comrak_parser
-VIRTUAL_ENV=/tmp/amail-native-venv \
-  /tmp/amail-native-venv/bin/maturin develop --release
+VIRTUAL_ENV=/tmp/amail-comrak-venv \
+  /tmp/amail-comrak-venv/bin/maturin develop --release
 ```
 
 ## Rust tests
@@ -128,13 +128,13 @@ cargo test --no-default-features
 
 ## Benchmark
 
-The benchmark compares the native helpers and `parse_tokens` with the current
+The benchmark compares the comrak helpers and `parse_tokens` with the current
 Python `MarkdownItParser` on the cases under `benchmarks/cases/`. The `gfm` case
 is not committed because `benchmarks/cases/` is outside this activity's scope:
 
 ```bash
 cd /home/jorge/Projects/aros/amail-md
-PYTHONPATH=src /tmp/amail-native-venv/bin/python benchmarks/bench_native_parser.py \
+PYTHONPATH=src /tmp/amail-comrak-venv/bin/python benchmarks/bench_native_parser.py \
   --warmup 5 --runs 30 \
   --json-out benchmarks/results/2026-12-05-native-token-stream.json \
   --markdown-out benchmarks/results/2026-12-05-native-token-stream.md

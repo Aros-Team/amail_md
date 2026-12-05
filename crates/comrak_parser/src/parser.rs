@@ -69,7 +69,7 @@ fn gfm_options() -> Options<'static> {
 /// # Examples
 ///
 /// ```
-/// # use amail_md_native::parse_count;
+/// # use amail_md_comrak::parse_count;
 /// assert_eq!(parse_count(""), 1);
 /// ```
 pub fn parse_count(text: &str) -> usize {
@@ -114,7 +114,7 @@ fn collect_positions(text: &str) -> Vec<Position> {
 /// # Examples
 ///
 /// ```
-/// # use amail_md_native::parse_positions;
+/// # use amail_md_comrak::parse_positions;
 /// assert_eq!(parse_positions(""), vec![(1, 1, 0, 0)]);
 /// ```
 pub fn parse_positions(text: &str) -> Vec<Position> {
@@ -138,7 +138,7 @@ pub fn parse_positions(text: &str) -> Vec<Position> {
 /// # Examples
 ///
 /// ```
-/// # use amail_md_native::parse_flat;
+/// # use amail_md_comrak::parse_flat;
 /// let records = parse_flat("");
 /// assert_eq!(records, vec![1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 /// ```
@@ -156,7 +156,7 @@ pub fn parse_flat(text: &str) -> Vec<u8> {
     bytes
 }
 
-/// One token in the native, markdown-it-compatible stream.
+/// One token in the comrak, markdown-it-compatible stream.
 ///
 /// The `token_type`, `tag` and `nesting` values mirror `markdown-it-py`, so a
 /// token list can be fed to the Python segmenter. Positions are richer than
@@ -811,7 +811,7 @@ fn unquote(value: &str) -> String {
 /// # Examples
 ///
 /// ```
-/// # use amail_md_native::parse_tokens;
+/// # use amail_md_comrak::parse_tokens;
 /// let tokens = parse_tokens("# Hello\n");
 /// assert_eq!(tokens[0].token_type, "heading_open");
 /// assert_eq!(tokens[1].content, "Hello");

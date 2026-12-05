@@ -1,17 +1,17 @@
-name: native-parser
+name: comrak-parser
 
 on:
   push:
     paths:
       - "crates/comrak_parser/**"
-      - ".github/workflows/native-parser.yml"
+      - ".github/workflows/comrak-parser.yml"
       - "src/amail_md/infrastructure/adapters/comrak_parser.py"
       - "src/amail_md/infrastructure/adapters/parser.py"
       - "tests/test_comrak_adapter.py"
   pull_request:
     paths:
       - "crates/comrak_parser/**"
-      - ".github/workflows/native-parser.yml"
+      - ".github/workflows/comrak-parser.yml"
       - "src/amail_md/infrastructure/adapters/comrak_parser.py"
       - "src/amail_md/infrastructure/adapters/parser.py"
       - "tests/test_comrak_adapter.py"
@@ -67,8 +67,8 @@ jobs:
           path: crates/comrak_parser/dist/*.whl
           if-no-files-found: error
 
-  native-python:
-    name: Native Python integration (ubuntu)
+  comrak-python:
+    name: comrak Python integration (ubuntu)
     needs: wheels
     runs-on: ubuntu-latest
     steps:
@@ -81,12 +81,12 @@ jobs:
         with:
           name: wheels-ubuntu-latest
           path: crates/comrak_parser/dist
-      - name: Install project and native wheel
+      - name: Install project and comrak wheel
         run: |
           uv sync --group dev --frozen
           uv pip install --python .venv/bin/python crates/comrak_parser/dist/*.whl
-      - name: Run real-native adapter tests
+      - name: Run real-comrak adapter tests
         env:
           PYTHONPATH: src
-          AMAIL_PARSER: native
-        run: uv run --no-sync pytest tests/test_comrak_adapter.py -k real_native
+          AMAIL_PARSER: comrak
+        run: uv run --no-sync pytest tests/test_comrak_adapter.py -k real_comrak

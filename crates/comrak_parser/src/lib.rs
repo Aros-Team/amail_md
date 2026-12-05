@@ -12,10 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Native comrak Markdown parser for amail-md.
+//! comrak Markdown parser for amail-md.
 //!
 //! This crate is the PyO3 boundary selected by ADR-011. It exposes four
-//! parse-only functions to Python in the `amail_md_native` extension module:
+//! parse-only functions to Python in the `amail_md_comrak` extension module:
 //!
 //! - `parse_count(text)` — number of AST nodes.
 //! - `parse_positions(text)` — one `(start_line, start_col, end_line, end_col)`
@@ -65,7 +65,7 @@ mod python {
         PyBytes::new(py, &bytes).unbind()
     }
 
-    /// Convert one native token to a Python `dict`.
+    /// Convert one comrak token to a Python `dict`.
     fn token_to_py<'py>(
         py: Python<'py>,
         token: &crate::parser::Token,
@@ -108,9 +108,9 @@ mod python {
         Ok(list.unbind())
     }
 
-    /// Register the `amail_md_native` extension module.
+    /// Register the `amail_md_comrak` extension module.
     #[pymodule]
-    fn amail_md_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    fn amail_md_comrak(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(parse_count, m)?)?;
         m.add_function(wrap_pyfunction!(parse_positions, m)?)?;
         m.add_function(wrap_pyfunction!(parse_flat, m)?)?;

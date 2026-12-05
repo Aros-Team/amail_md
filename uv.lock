@@ -11,7 +11,7 @@ name = "amail-md"
 version = "0.2.1"
 source = { editable = "." }
 dependencies = [
-    { name = "amail-md-native" },
+    { name = "amail-md-comrak" },
     { name = "markdown-it-py" },
     { name = "mdit-py-plugins" },
     { name = "mrml" },
@@ -43,7 +43,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "amail-md-native", directory = "crates/comrak_parser" },
+    { name = "amail-md-comrak", directory = "crates/comrak_parser" },
     { name = "fastapi", marker = "extra == 'playrun'", specifier = ">=0.115.0" },
     { name = "markdown-it-py", specifier = ">=4.2.0" },
     { name = "mdit-py-plugins", specifier = ">=0.6.1" },
@@ -69,7 +69,7 @@ docs = [
 ]
 
 [[package]]
-name = "amail-md-native"
+name = "amail-md-comrak"
 version = "0.1.0"
 source = { directory = "crates/comrak_parser" }
 
