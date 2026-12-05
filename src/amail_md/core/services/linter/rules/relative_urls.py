@@ -41,21 +41,28 @@ def _is_relative(url: str) -> bool:
     return bool(url) and not url.startswith(_ABSOLUTE_PREFIXES)
 
 
-def _relative_error(code: str, message: str) -> ValidationError:
+def _relative_error(
+    code: str,
+    message: str,
+    line: int,
+    column: int,
+) -> ValidationError:
     """
-    Build a relative-URL warning.
+    Build a relative-URL warning at the element's source position.
 
     Args:
         code: The lint error code.
         message: Human-readable description including the offending URL.
+        line: One-based source line of the offending element.
+        column: One-based source column of the offending element.
 
     Returns:
-        A warning-severity ValidationError with no source position.
+        A warning-severity ValidationError with the element's position.
 
     """
     return ValidationError(
-        line=0,
-        column=0,
+        line=line,
+        column=column or 1,
         code=code,
         message=message,
         suggestion="Use an absolute URL: https://example.com/page",
@@ -69,8 +76,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
 
     Email clients do not resolve relative URLs. All link and button hrefs and
     all image srcs must start with ``http://``, ``https://``, ``mailto:``, or
-    ``tel:``. The rule emits one error per offending element so the caller can
-    map each finding back to its source line.
+    ``tel:``. The rule emits one finding per offending element and carries the
+    element's source line and column.
 
     Args:
         elements: List of EmailStructure instances to validate.
@@ -87,6 +94,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
                 _relative_error(
                     "LINK_RELATIVE_URL",
                     f"Link '{elem.text}' uses relative URL: {elem.href}",
+                    elem.line,
+                    elem.column,
                 )
             )
         elif isinstance(elem, Button) and _is_relative(elem.href):
@@ -94,6 +103,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
                 _relative_error(
                     "BUTTON_RELATIVE_URL",
                     f"Button '{elem.text}' uses relative URL: {elem.href}",
+                    elem.line,
+                    elem.column,
                 )
             )
         elif isinstance(elem, Image) and _is_relative(elem.src):
@@ -101,6 +112,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
                 _relative_error(
                     "IMAGE_RELATIVE_URL",
                     f"Image uses relative URL: {elem.src}",
+                    elem.line,
+                    elem.column,
                 )
             )
 

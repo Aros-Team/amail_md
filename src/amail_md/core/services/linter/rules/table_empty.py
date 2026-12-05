@@ -42,8 +42,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if isinstance(elem, Table) and not elem.headers and not elem.rows:
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="TABLE_EMPTY",
                     message="Table has no headers or rows",
                     suggestion="Add at least one header or data row",

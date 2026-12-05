@@ -36,5 +36,8 @@ def build_columns(token: GenericToken) -> Columns:
     columns = []
     for child in token.children:
         if child.type == "column":
-            columns.append(ColumnCell(width=child.attrs.get("width")))
+            cell = ColumnCell(width=child.attrs.get("width"))
+            cell.line = child.line
+            cell.column = child.column
+            columns.append(cell)
     return Columns(columns=columns, gap=token.attrs.get("gap", "16px"))

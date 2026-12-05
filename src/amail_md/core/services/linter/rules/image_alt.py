@@ -27,8 +27,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
     Check that Image elements have non-empty alt text.
 
     Missing alt text harms accessibility, so each image without a description
-    produces one warning. The message includes the image src so the caller can
-    map the finding back to its source line.
+    produces one warning. The finding carries the image's source line and
+    column.
 
     Args:
         elements: List of EmailStructure instances to validate.
@@ -44,8 +44,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if isinstance(elem, Image) and not elem.alt.strip():
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="IMAGE_MISSING_ALT",
                     message=f"Image is missing alt text: {elem.src}",
                     suggestion="Add description for accessibility",

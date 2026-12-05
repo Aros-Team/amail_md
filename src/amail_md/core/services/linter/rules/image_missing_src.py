@@ -42,8 +42,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if isinstance(elem, Image) and not elem.src.strip():
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="IMAGE_MISSING_SRC",
                     message="Image is missing a src",
                     suggestion="Add a src: ![alt](https://example.com/image.jpg)",

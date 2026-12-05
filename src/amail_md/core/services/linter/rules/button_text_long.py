@@ -45,8 +45,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if isinstance(elem, Button) and len(elem.text) > _MAX_BUTTON_TEXT_LENGTH:
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="BUTTON_TEXT_LONG",
                     message=(
                         f"Button text is too long: {len(elem.text)} characters "

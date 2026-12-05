@@ -37,6 +37,11 @@ class GenericToken:
         children: Nested tokens.
         tag: HTML tag name (e.g. 'h1', 'a').
         nesting: Nesting level (-1 open, 0 self-closing, 1 close).
+        info: Fence info string (language) for code tokens.
+        line: One-based source line where the token starts, or ``0`` when the
+            parser provides no position.
+        column: One-based source column where the token starts, or ``0`` when
+            the parser provides no position.
 
     """
 
@@ -47,3 +52,5 @@ class GenericToken:
     tag: str = ""
     nesting: int = 0
     info: str = ""
+    line: int = 0
+    column: int = 0

@@ -42,8 +42,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if isinstance(elem, Paragraph) and not elem.text.strip():
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="PARAGRAPH_EMPTY",
                     message="Paragraph has empty text",
                     suggestion="Remove the empty paragraph or add text",

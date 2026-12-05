@@ -227,3 +227,20 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - full suite 414 passed; `--activity ACT-01` green; `--story US-008` green + approved
 - notes:
   - Node/emailmd side runs in a separate process; compare end-to-end conversion cost.
+
+## US-011 — Reutilizar el parser y propagar posiciones de origen
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Reused the MarkdownIt parser per thread and propagated real line/column from token.map; verify_markdown no longer uses regex/substring line mapping.
+- changes:
+  - `src/amail_md/infrastructure/adapters/markdown_parser.py`: thread-local reusable parser + token.map positions.
+  - `src/amail_md/core/ports/generic_token.py`, `core/models/email_structure/base.py`: line/column contract.
+  - `src/amail_md/core/services/segmenter/`: stamp positions on elements.
+  - `src/amail_md/core/services/linter/rules/`: rules emit real positions.
+  - `src/amail_md/__init__.py`: removed `_error_needle`/`_map_line`.
+  - `tests/test_markdown_parser.py`, `tests/test_verify_positions.py`.
+  - `benchmarks/bench_pipeline.py`, cases, results snapshots.
+- evidence:
+  - verify small 1.104 -> 0.160 ms (6.9x); medium 2.341 -> 0.563 (4.2x); large 29.385 -> 8.105 (3.6x); stress 72.093 -> 20.699 (3.5x); many-errors 52.437 -> 9.973 (5.3x).
+  - tests 426 passed; `--activity` and `--story` green.

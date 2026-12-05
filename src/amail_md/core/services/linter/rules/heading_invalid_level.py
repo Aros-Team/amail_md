@@ -43,8 +43,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if isinstance(elem, Heading) and not 1 <= elem.level <= 6:
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="HEADING_INVALID_LEVEL",
                     message=(f"Heading level {elem.level} is invalid; must be 1-6"),
                     suggestion="Use a heading level between 1 and 6",

@@ -24,8 +24,7 @@ Public API:
 
 from __future__ import annotations
 
-import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
 from amail_md.core.models.email_structure.base import EmailStructure
@@ -62,51 +61,26 @@ def _strip_frontmatter(source: str) -> tuple[str, int]:
     return source, 0
 
 
-def _error_needle(error: ValidationError) -> str:
+def _offset_findings(
+    findings: list[ValidationError], line_offset: int
+) -> list[ValidationError]:
     """
-    Extract the source value that identifies an error's location.
-
-    Relative-URL and missing-alt messages end with the offending URL or src.
-    The missing-href rule identifies the button by its text.
+    Shift body-relative finding lines by the frontmatter line offset.
 
     Args:
-        error: A ValidationError produced by the linter rules.
+        findings: Linter findings with body-relative one-based lines.
+        line_offset: Number of source lines occupied by the frontmatter.
 
     Returns:
-        The ``href``, ``src``, or text to search for in the source, or an empty
-        string when the message exposes no locatable value.
+        The same findings with source-relative lines when an offset applies.
 
     """
-    if error.code == "BUTTON_MISSING_HREF":
-        match = re.search(r"'([^']*)'", error.message)
-        return match.group(1) if match else ""
-
-    match = re.search(r": (\S+)$", error.message)
-    return match.group(1) if match else ""
-
-
-def _map_line(body: str, offset: int, needle: str) -> int:
-    """
-    Map a finding back to its one-based source line.
-
-    Args:
-        body: Markdown body after frontmatter was removed.
-        offset: Number of source lines occupied by the frontmatter.
-        needle: ``href``, ``src``, or text to locate in the body.
-
-    Returns:
-        The one-based source line containing the needle, or ``1`` when the
-        needle is empty or cannot be found.
-
-    """
-    if not needle:
-        return 1
-
-    for index, line in enumerate(body.splitlines(), start=1):
-        if needle in line:
-            return index + offset
-
-    return 1
+    if not line_offset:
+        return findings
+    return [
+        replace(finding, line=finding.line + line_offset) if finding.line else finding
+        for finding in findings
+    ]
 
 
 def verify_markdown(source: str) -> list[ValidationError]:
@@ -118,11 +92,10 @@ def verify_markdown(source: str) -> list[ValidationError]:
     segments the tokens into ``EmailStructure`` elements, and runs the
     :class:`~amail_md.core.services.linter.engine.Linter` rules over them.
 
-    Rules report line ``0`` because ``EmailStructure`` elements carry no
-    source position. This function maps each finding back to the original
-    source by searching for the offending ``href``/``src``/text and adding the
-    frontmatter line offset. When the value cannot be found, the error falls
-    back to line ``1`` so the contract always reports a positive line number.
+    Findings carry the one-based ``line``/``column`` propagated from the
+    markdown token that produced each element. When frontmatter was removed,
+    its line offset is added so reported positions refer to the original
+    source.
 
     Args:
         source: Markdown source with optional YAML frontmatter.
@@ -134,22 +107,7 @@ def verify_markdown(source: str) -> list[ValidationError]:
     body, offset = _strip_frontmatter(source)
     parser = MarkdownItParser()
     elements = segment(parser.parse(body))
-    findings = Linter().run(elements)
-
-    errors: list[ValidationError] = []
-    for finding in findings:
-        errors.append(
-            ValidationError(
-                line=_map_line(body, offset, _error_needle(finding)),
-                column=finding.column,
-                code=finding.code,
-                message=finding.message,
-                suggestion=finding.suggestion,
-                severity=finding.severity,
-            )
-        )
-
-    return errors
+    return _offset_findings(Linter().run(elements), offset)
 
 
 def markdown_to_email(
@@ -204,9 +162,7 @@ def markdown_to_email(
         "html": result["html"],
         "text": source,
         "meta": asdict(theme),
-        "warnings": _lint_warnings(
-            result["elements"], frontmatter.body, frontmatter.line_offset
-        ),
+        "warnings": _lint_warnings(result["elements"], frontmatter.line_offset),
     }
 
 
@@ -237,32 +193,20 @@ def _effective_config(
 
 
 def _lint_warnings(
-    elements: list[EmailStructure], body: str, line_offset: int
+    elements: list[EmailStructure], line_offset: int
 ) -> list[ValidationError]:
     """
-    Run the linter and map findings to their source lines.
+    Run the linter and shift findings to source-relative lines.
 
     Args:
         elements: Typed EmailStructure objects produced by the segmenter.
-        body: Markdown body after frontmatter was removed.
         line_offset: Number of source lines occupied by the frontmatter.
 
     Returns:
         Linter findings with one-based source line numbers.
 
     """
-    findings = Linter().run(elements)
-    return [
-        ValidationError(
-            line=_map_line(body, line_offset, _error_needle(finding)),
-            column=finding.column,
-            code=finding.code,
-            message=finding.message,
-            suggestion=finding.suggestion,
-            severity=finding.severity,
-        )
-        for finding in findings
-    ]
+    return _offset_findings(Linter().run(elements), line_offset)
 
 
 def main() -> None:

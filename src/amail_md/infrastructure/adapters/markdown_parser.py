@@ -23,6 +23,14 @@ contract. This adapter therefore keeps one lazily built, configured
 ``MarkdownIt`` per thread in module-level thread-local storage. Every adapter
 instance in a thread shares that parser, so the pipeline does not construct a
 ``MarkdownIt`` per call, while concurrent threads never share parser state.
+
+Source positions: markdown-it exposes a one-based ``token.map`` start line for
+block tokens; this adapter copies it into ``GenericToken.line`` (``column`` is
+``1`` because markdown-it does not expose columns). Inline children have no
+``map`` of their own, so they inherit the parent line and column, then inline
+``link_open``/``image`` children are refined to the line where their
+``href``/``src`` marker appears inside the parent's raw content. That keeps
+repeated URLs on their own line instead of collapsing to the first occurrence.
 """
 
 from __future__ import annotations
@@ -86,22 +94,36 @@ class MarkdownItParser:
         tokens = _thread_parser().parse(source)
         return [self._convert_token(t) for t in tokens]
 
-    def _convert_token(self, token: Token) -> GenericToken:
+    def _convert_token(
+        self,
+        token: Token,
+        line: int = 0,
+        column: int = 0,
+    ) -> GenericToken:
         """
         Convert a markdown-it token to GenericToken.
 
         Args:
             token: A markdown-it Token object.
+            line: One-based line inherited from the parent token when this
+                token has no ``map`` of its own.
+            column: One-based column inherited from the parent token when this
+                token has no ``map`` of its own.
 
         Returns:
-            A GenericToken representation.
+            A GenericToken representation carrying its source position.
 
         """
+        token_line, token_column = self._position(token, line, column)
         attrs = {k: str(v) for k, v in token.attrs.items()} if token.attrs else {}
 
         children: list[GenericToken] = []
         if token.children:
-            children = [self._convert_token(c) for c in token.children]
+            children = [
+                self._convert_token(child, token_line, token_column)
+                for child in token.children
+            ]
+            self._refine_inline_children(token, children, token_line)
 
         return GenericToken(
             type=token.type,
@@ -111,4 +133,84 @@ class MarkdownItParser:
             tag=token.tag or "",
             nesting=token.nesting,
             info=token.info or "",
+            line=token_line,
+            column=token_column,
         )
+
+    @staticmethod
+    def _position(
+        token: Token, inherited_line: int, inherited_column: int
+    ) -> tuple[int, int]:
+        """
+        Resolve a token's one-based source position.
+
+        markdown-it sets ``map`` only on block tokens, as a zero-based
+        ``[start_line, end_line)`` span with no column information. Tokens
+        without a map inherit the parent position.
+
+        Args:
+            token: A markdown-it Token object.
+            inherited_line: Parent line to use when ``token.map`` is unset.
+            inherited_column: Parent column to use when ``token.map`` is unset.
+
+        Returns:
+            A ``(line, column)`` pair with one-based values.
+
+        """
+        if token.map:
+            return int(token.map[0]) + 1, 1
+        return inherited_line, inherited_column or 1
+
+    def _refine_inline_children(
+        self,
+        token: Token,
+        children: list[GenericToken],
+        start_line: int,
+    ) -> None:
+        """
+        Refine inline link and image lines from the parent's raw content.
+
+        Inline children carry no ``map``. They first inherit the line of the
+        enclosing inline token; then each ``link_open``/``image`` child moves
+        to the line where its ``href``/``src`` marker starts. A moving cursor
+        keeps repeated URLs on their own lines.
+
+        Args:
+            token: The inline markdown-it token that owns the children.
+            children: Converted children, mutated in place.
+            start_line: One-based line where the inline content starts.
+
+        """
+        if token.type != "inline" or not token.map or not token.content:
+            return
+
+        source = token.content
+        cursor = 0
+        for child in children:
+            marker = self._inline_marker(child)
+            if not marker:
+                continue
+            index = source.find(marker, cursor)
+            if index < 0:
+                continue
+            child.line = start_line + source.count("\n", 0, index)
+            cursor = index + len(marker)
+
+    @staticmethod
+    def _inline_marker(token: GenericToken) -> str:
+        """
+        Return the raw-content marker that locates an inline child.
+
+        Args:
+            token: A converted GenericToken child.
+
+        Returns:
+            The ``href`` for links and buttons, the ``src`` for images, or an
+            empty string for tokens without a locatable marker.
+
+        """
+        if token.type == "image":
+            return token.attrs.get("src", "")
+        if token.type == "link_open":
+            return token.attrs.get("href", "")
+        return ""

@@ -65,8 +65,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if normalized and normalized not in _SUPPORTED_LANGUAGES:
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="CODE_BLOCK_UNSUPPORTED",
                     message=f"Code block language is not supported: {elem.language}",
                     suggestion=(

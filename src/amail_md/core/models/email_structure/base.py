@@ -23,4 +23,18 @@ class EmailStructure:
     this class. The segmenter produces EmailStructure instances from
     the markdown-it-py AST, and the MJML adapter renders them to
     markup via the registry pattern.
+
+    Attributes:
+        line: One-based source line where the element starts, or ``0`` when
+            the source position is unknown.
+        column: One-based source column where the element starts, or ``0``
+            when the source position is unknown.
+
+    The segmenter stamps these attributes on each instance it builds. They are
+    class attributes rather than dataclass fields so subclasses keep their own
+    field order and existing constructors remain compatible.
+
     """
+
+    line: int = 0
+    column: int = 0

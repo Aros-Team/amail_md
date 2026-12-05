@@ -42,8 +42,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if isinstance(elem, Heading) and not elem.text.strip():
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="HEADING_EMPTY",
                     message="Heading has empty text",
                     suggestion="Add text to the heading",

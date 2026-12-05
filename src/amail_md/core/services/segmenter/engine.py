@@ -46,11 +46,14 @@ def segment(tokens: list[GenericToken]) -> list[EmailStructure]:
     builders.  For block tokens (nesting == 1) the matching close token is
     consumed and the inner tokens are used to extract content before building.
 
+    Every built element is stamped with the source ``line``/``column`` of the
+    token it came from, so linter findings can report real positions.
+
     Args:
         tokens: List of GenericToken from the parser.
 
     Returns:
-        List of EmailStructure objects.
+        List of EmailStructure objects with source positions.
 
     """
     elements: list[EmailStructure] = []
@@ -58,6 +61,25 @@ def segment(tokens: list[GenericToken]) -> list[EmailStructure]:
     while i < len(tokens):
         i = _consume_token(tokens, i, elements)
     return elements
+
+
+def _build_element(token: GenericToken) -> EmailStructure:
+    """
+    Run the registered builder for a token and stamp its source position.
+
+    Args:
+        token: A GenericToken whose type is registered in BUILDER_REGISTRY.
+
+    Returns:
+        The built EmailStructure with ``line``/``column`` set from the token.
+
+    """
+    element = BUILDER_REGISTRY[token.type](token)
+    if token.line:
+        element.line = token.line
+    if token.column:
+        element.column = token.column
+    return element
 
 
 def _consume_token(
@@ -81,7 +103,7 @@ def _consume_token(
         if token.nesting == 1:
             return _consume_block(tokens, index, elements)
         # Self-closing / atomic registered token (hr, fence, image, spacer, columns).
-        element = BUILDER_REGISTRY[token.type](token)
+        element = _build_element(token)
         elements.append(element)
         if token.children:
             _process_inline_children(token.children, elements)
@@ -125,7 +147,7 @@ def _consume_block(
         # Container block: expose inner flat tokens as children for the builder.
         if not open_token.children:
             open_token.children = list(inner)
-        element = BUILDER_REGISTRY[open_token.type](open_token)
+        element = _build_element(open_token)
         elements.append(element)
 
     return close_index + 1
@@ -152,7 +174,7 @@ def _build_text_block(
     """
     inline = next((t for t in inner if t.type == "inline"), None)
     if inline is None:
-        element = BUILDER_REGISTRY[open_token.type](open_token)
+        element = _build_element(open_token)
         elements.append(element)
         return
 
@@ -164,7 +186,7 @@ def _build_text_block(
 
     if not open_token.content:
         open_token.content = _inline_text(inline)
-    element = BUILDER_REGISTRY[open_token.type](open_token)
+    element = _build_element(open_token)
     elements.append(element)
 
 
@@ -251,8 +273,7 @@ def _process_token(token: GenericToken, elements: list[EmailStructure]) -> None:
 
     """
     if token.type in BUILDER_REGISTRY:
-        builder = BUILDER_REGISTRY[token.type]
-        element = builder(token)
+        element = _build_element(token)
         elements.append(element)
 
     if token.children:
@@ -294,8 +315,7 @@ def _process_inline_children(
             if text_parts and not child.content:
                 child.content = "".join(text_parts)
 
-            builder = BUILDER_REGISTRY[child.type]
-            element = builder(child)
+            element = _build_element(child)
             elements.append(element)
             i = j + 1  # Skip past the close token.
         else:

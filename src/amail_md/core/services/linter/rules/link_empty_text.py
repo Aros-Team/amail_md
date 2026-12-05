@@ -42,8 +42,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
         if isinstance(elem, Link) and not elem.text.strip():
             errors.append(
                 ValidationError(
-                    line=0,
-                    column=0,
+                    line=elem.line,
+                    column=elem.column or 1,
                     code="LINK_EMPTY_TEXT",
                     message="Link has empty text",
                     suggestion="Add text: [text](https://example.com)",
