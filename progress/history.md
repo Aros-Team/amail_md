@@ -287,3 +287,24 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Remaining Python work (segment + lint + render + compile) bounds the native gain.
   - No push; CI workflows not exercised locally.
   - Next candidate stories: US-009 (formatter), US-010 (full Markdown + custom elements).
+
+## US-009 — Formatter, renombre a comrak y diagramas generalizados
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Added a canonical Markdown formatter (`format_markdown` + `amail-md format`), renamed the comrak wheel/module away from the misleading "native" name, and corrected/generalized the C4 and sequence diagrams.
+- changes:
+  - `src/amail_md/core/services/formatter/{__init__,engine,rules}.py`: block-aware formatter (frontmatter and fenced code byte-preserved, block re-emit, inline rules, tables).
+  - `src/amail_md/__init__.py` (`format_markdown`, lazy import), `cli.py` (`format`: stdout, `--write`, `--check` 0/1/2, stdin).
+  - `tests/test_formatter.py` (26), `tests/test_cli.py` (+6): TDD RED first, implementation without touching tests.
+  - Rename: crate/dist `amail-md-comrak`, module `amail_md_comrak`, `AMAIL_PARSER=auto|comrak|markdown-it`, workflow `comrak-parser.yml`, ADR-011 + docs.
+  - Diagrams: single `Markdown Parser` role with comrak/markdown-it note; linter connected to segmenter and public API; formatter topology corrected; legacy `docs/diagrams/` deleted; bundled C4 stdlib (no deprecation banner).
+  - Contract in `docs/planning/contracts.md`; user docs (`api-reference`, `cli.md`, `examples`, changelog, README).
+- evidence:
+  - Full suite 476 passed; `AMAIL_PARSER=comrak` 17 adapter tests; Rust 20 unit + 4 doctests.
+  - All activity gates green (ACT-01..09); story gate green after approval.
+  - 5 diagrams render with plantuml 1.2026.10, OCR confirms no deprecation banner.
+- notes:
+  - Formatter is block-aware over raw Markdown (not a parser-token round-trip); documented in the contract.
+  - `--write` with stdin `-` is an intentional no-op.
+  - "native" wording remains only for mrml and historical rename notes.

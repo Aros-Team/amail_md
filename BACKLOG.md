@@ -112,17 +112,19 @@
 
 ---
 
-## US-009 — Agregar formatter de Markdown de email
+## US-009 — Formatter, renombre a comrak y diagramas generalizados
 
-- status: active
+- status: done
 - value: los usuarios/agentes pueden normalizar el formato de sus correos Markdown de forma consistente antes de validarlos/enviarlos.
 - acceptance:
   - Existe un formatter para el Markdown soportado por la librería.
   - Se puede usar desde la API de la librería (sin depender del CLI).
   - El CLI puede exponer el formatter como comando opcional.
   - El formateo no cambia el significado del contenido.
+  - El wheel y el módulo se nombran por su motor (`amail-md-comrak` / `amail_md_comrak`), no por ser una extensión compilada; `AMAIL_PARSER` acepta `auto`, `comrak` y `markdown-it`.
+  - Los diagramas describen un único rol de parser (comrak por defecto, markdown-it-py como fallback) y reflejan las relaciones reales de los componentes.
 - open questions:
-  - ¿Qué reglas de formato mínimas (saltos de línea, espacios, estilo de listas, etc.)?
+  - Ninguna (resueltas: reglas estructurales + inline; motor block-aware; `format_markdown` + `amail-md format`).
 
 ---
 
