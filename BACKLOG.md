@@ -101,7 +101,7 @@
 
 ## US-008 — Benchmark de rendimiento vs `emailmd`
 
-- status: pending
+- status: active
 - value: tener certeza de la rapidez de `amail-md` frente a una alternativa (`emailmd`) y detectar regresiones.
 - acceptance:
   - Existe un benchmark reproducible que compara `amail-md` vs `emailmd`.
