@@ -24,6 +24,10 @@ def render_heading(element: Heading) -> str:
     """
     Render a Heading to an MJML ``<mj-text>`` element.
 
+    ``element.text`` already holds escaped, email-safe inline HTML (ADR-012),
+    so it is inserted verbatim: re-escaping here would corrupt the allowed
+    tags and turn ``&lt;`` into ``&amp;lt;``.
+
     Args:
         element: The Heading EmailStructure to render.
 

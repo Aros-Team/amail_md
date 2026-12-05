@@ -19,7 +19,8 @@ Uses BUILDER_REGISTRY to dispatch token types to registered builders.
 
 Content extraction follows markdown-it token shapes:
 - Simple blocks (heading, paragraph): text lives in the sibling ``inline``
-  token's ``content`` (and its children), not on the opening token.
+  token's children, not on the opening token. Those children are serialized
+  into email-safe inline HTML (see :mod:`.inline` and ADR-012).
 - Container blocks (blockquote, list, table): meaningful content lives in the
   flat token stream between the opening and closing tokens.
 - Inline elements (link/button, image): handled from inline children; link
@@ -32,6 +33,7 @@ from amail_md.core.models.email_structure.base import EmailStructure
 from amail_md.core.ports.generic_token import GenericToken
 
 from . import builders  # noqa: F401 — forces decorator execution
+from .inline import serialize_inline
 from .registry import BUILDER_REGISTRY
 
 # Block open tokens whose visible content is carried by a sibling inline token.
@@ -161,10 +163,10 @@ def _build_text_block(
     """
     Build a heading/paragraph block from its opening token and inner tokens.
 
-    The inline token between open/close carries the text content.  If the
-    inline children contain standalone elements (image, link_open) those are
-    emitted as their own structures; otherwise the text block is emitted with
-    the extracted content.
+    The inline token between open/close carries the content.  If the inline
+    children contain standalone elements (image, link_open) those are emitted
+    as their own structures; otherwise the text block is emitted with its
+    inline children serialized to email-safe inline HTML.
 
     Args:
         open_token: The opening token (heading_open or paragraph_open).
@@ -185,7 +187,7 @@ def _build_text_block(
         return
 
     if not open_token.content:
-        open_token.content = _inline_text(inline)
+        open_token.content = serialize_inline(inline.children)
     element = _build_element(open_token)
     elements.append(element)
 
@@ -207,34 +209,6 @@ def _has_standalone_inline_elements(children: list[GenericToken]) -> bool:
         if child.type == "link_open" and child.type in BUILDER_REGISTRY:
             return True
     return False
-
-
-def _inline_text(inline: GenericToken) -> str:
-    """
-    Extract plain text content from an inline token.
-
-    Prefers the inline token's own ``content`` (markdown-it sets it to the
-    raw inline source text, which preserves formatting markers).  Falls back
-    to joining text children when ``content`` is empty.
-
-    Args:
-        inline: An inline GenericToken.
-
-    Returns:
-        The extracted text.
-
-    """
-    if inline.content:
-        return inline.content
-    parts: list[str] = []
-    for child in inline.children:
-        if child.type == "text" and child.content:
-            parts.append(child.content)
-        elif child.type in {"softbreak", "hardbreak"}:
-            parts.append("\n")
-        elif child.type == "code_inline" and child.content:
-            parts.append(child.content)
-    return "".join(parts)
 
 
 def _find_close(tokens: list[GenericToken], open_index: int) -> int:

@@ -22,10 +22,13 @@ from .base import EmailStructure
 @dataclass
 class Paragraph(EmailStructure):
     """
-    Plain text block. Fallback when no specific element matches.
+    Text block. Fallback when no specific element matches.
 
     Attributes:
-        text: Content of the paragraph (supports inline Markdown).
+        text: Content of the paragraph as email-safe inline HTML (ADR-012).
+            It may contain only ``strong``, ``em``, ``del``, ``code``, ``a``
+            and ``br`` tags; all other text is HTML-escaped. Raw Markdown
+            markers and arbitrary user HTML are never stored here.
 
     """
 

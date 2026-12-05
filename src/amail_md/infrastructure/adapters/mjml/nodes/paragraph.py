@@ -24,6 +24,10 @@ def render_paragraph(element: Paragraph) -> str:
     """
     Render a Paragraph to an MJML ``<mj-text>`` element.
 
+    ``element.text`` already holds escaped, email-safe inline HTML (ADR-012),
+    so it is inserted verbatim: re-escaping here would corrupt the allowed
+    tags and turn ``&lt;`` into ``&amp;lt;``.
+
     Args:
         element: The Paragraph EmailStructure to render.
 
