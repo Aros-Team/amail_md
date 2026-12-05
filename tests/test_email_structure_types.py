@@ -628,3 +628,58 @@ class TestLink:
 
         link = Link(href="https://example.com", text="Test content")
         assert link.text == "Test content"
+
+
+# ─── Footnote ─────────────────────────────────────────────────────────────────
+
+
+class TestFootnote:
+    """Tests for Footnote email structure type."""
+
+    def test_footnote_can_be_imported(self) -> None:
+        """Footnote must be importable from email_structure."""
+        from amail_md.email_structure import Footnote
+
+        assert callable(Footnote)
+
+    def test_footnote_has_number_and_paragraphs(self) -> None:
+        """Footnote must accept number and paragraphs fields."""
+        from amail_md.email_structure import Footnote
+
+        note = Footnote(number=1, paragraphs=["<p>note</p>"])
+        assert note.number == 1
+        assert note.paragraphs == ["<p>note</p>"]
+
+
+# ─── Footnotes ────────────────────────────────────────────────────────────────
+
+
+class TestFootnotes:
+    """Tests for Footnotes email structure type."""
+
+    def test_footnotes_can_be_imported(self) -> None:
+        """Footnotes must be importable from email_structure."""
+        from amail_md.email_structure import Footnotes
+
+        assert callable(Footnotes)
+
+    def test_footnotes_inherits_from_email_structure(self) -> None:
+        """Footnotes must inherit from EmailStructure base class."""
+        from amail_md.email_structure import EmailStructure, Footnotes
+
+        assert issubclass(Footnotes, EmailStructure)
+
+    def test_footnotes_has_notes_in_order(self) -> None:
+        """Footnotes must accept notes and preserve reference order."""
+        from amail_md.email_structure import Footnote, Footnotes
+
+        section = Footnotes(notes=[Footnote(number=1, paragraphs=["<p>a</p>"])])
+        assert len(section.notes) == 1
+        assert section.notes[0].number == 1
+
+    def test_footnotes_notes_default_to_empty(self) -> None:
+        """Footnotes.notes must default to an empty list."""
+        from amail_md.email_structure import Footnotes
+
+        section = Footnotes()
+        assert section.notes == []
