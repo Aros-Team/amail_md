@@ -95,14 +95,49 @@ result = markdown_to_email(md)
 
 ## With Plaintext Fallback
 
+`markdown_to_email` returns both parts of a multipart email in one call. The
+`text` value is real plaintext rendered from the email structure (ADR-016), not
+a copy of the Markdown source: prose wraps at 72 columns, links become
+`text (URL)`, tables are tab-separated and frontmatter is excluded.
+
 ```python
 from amail_md import markdown_to_email
 
-result = markdown_to_email("# Hello\n\nWorld")
+md = """
+# Hello
+
+Read the [guide](https://example.com/guide) before you start.
+
+- First item
+- Second item
+
+[Get started](https://example.com/start)
+"""
+
+result = markdown_to_email(md)
 
 # Use both in your email client
 email_body = result["html"]
 email_text = result["text"]
+```
+
+`result["text"]`:
+
+```text
+Hello
+
+Read the guide (https://example.com/guide) before you start.
+
+- First item
+- Second item
+
+Get started (https://example.com/start)
+```
+
+Render just the plaintext from the CLI:
+
+```bash
+amail-md render --text email.md
 ```
 
 ## GFM Email
@@ -166,10 +201,34 @@ trimmed for readability):
 <section class="footnotes"><h4>Footnotes</h4><ol><li id="fn-1"><p>The footnote text.</p> <a href="#fnref-1" aria-label="Back to reference 1">↩</a></li></ol></section>
 ```
 
+The same document as `result["text"]` (rendered plaintext, ADR-016; the table
+cells are separated by literal tabs):
+
+```text
+GFM Demo
+
+This is bold, italic, struck, and inline code.
+
+https://example.com
+
+- ☑ Write the doc
+- ☐ Run the tests
+
+Feature	Status
+Tables	Done
+
+A note here.[1]
+
+    print("hi")
+
+[1] The footnote text.
+```
+
 The same document from the CLI:
 
 ```bash
 amail-md render email.md -o email.html
+amail-md render --text email.md
 ```
 
 Highlighting requires the optional extra; without it the code block renders as

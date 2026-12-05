@@ -22,6 +22,7 @@ and consequences.
 | [013](013-web-playground.md) | Static playground, live `playrun` API and build-time fixtures |
 | [014](014-directive-containers.md) | `:::` directive containers parsed by comrak into one token contract |
 | [015](015-single-comrak-parser.md) | comrak is the only Markdown parser |
+| [016](016-plaintext-policy.md) | Rendered `text/plain` from the email structure |
 
 ## Format
 

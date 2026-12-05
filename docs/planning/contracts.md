@@ -59,7 +59,8 @@ Thresholds:
   - Si el documento **sí** tiene frontmatter y `config_override=False`: se ignora `config` (se respeta el frontmatter).
 - **Output:** dict con claves:
   - `html` (str): HTML seguro para email.
-  - `text` (str): actualmente la fuente original (texto plano es tema futuro).
+  - `text` (str): texto plano renderizado desde el `EmailStructure` (ADR-016), **no** la fuente original.
+    Ver [Plaintext (`text`) contract](#plaintext-text-contract) para el formato exacto.
   - `meta` (dict): configuración de tema resuelta (incluye defaults cuando el documento no declara frontmatter).
   - `warnings` (list): hallazgos de lint/parseo; vacía cuando no hay hallazgos.
 - **Frontmatter/config:** solo configuración del correo (tema/layout/estilos/componentes/variables de plantilla).
@@ -71,6 +72,109 @@ Thresholds:
   (`fonts/worksans.woff2`, URL absoluta o relativa). Las rutas relativas se resuelven con `resources-origin`.
 - **Defaults de estilo:** los encabezados (`h1`-`h6`) se renderizan en negrita por defecto.
 - **Stability:** nombres de claves = contrato público; valores pueden enriquecerse.
+
+## Plaintext (`text`) contract
+
+`markdown_to_email(...)["text"]` is rendered from the typed `EmailStructure`
+elements produced by the segmenter, never from the source and never by stripping
+tags from the HTML (ADR-016). Frontmatter is configuration only and is excluded;
+only the body is rendered. The output is deterministic byte-for-byte: `\n` line
+endings, no leading or trailing blank lines, exactly one trailing `\n`.
+
+- **Prose** (headings, paragraphs, lists, quotes, images, buttons) wraps at
+  **72 columns**. Long words and URLs are not broken.
+- **Links and buttons** render as `text (URL)`; an autolink whose text already
+  equals the URL renders as the URL once.
+- **Lists**: `- ` for unordered, `1. `, `2. `, ... for ordered, and `☑` / `☐`
+  for checked / unchecked task items.
+- **Quotes** prefix every line with `> `. **Dividers** render as `---`.
+  **Spacers** add a blank line.
+- **Tables** render header cells first, then rows, as cells joined by literal
+  tabs on one line; no alignment row, no wrapping.
+- **Code** is indented four spaces, without a fence, language label,
+  highlighting or wrapping.
+- **Columns** are flattened in reading (source) order, one blank line between
+  columns.
+- **Images** render `alt (src)`, or just `src` when `alt` is blank.
+- **Footnotes**: references render `[n]` in the body and the notes are listed at
+  the end as `[n] <note text>`, in number order.
+- The output never contains HTML tags, Markdown control syntax (`#`, `**`, `_`,
+  backticks, `[text](url)`, pipes, `:::`) or frontmatter.
+
+### Input → expected `text`
+
+````markdown
+---
+accent_color: "#0F766E"
+---
+
+# Welcome
+
+Read the [guide](https://example.com/guide) before you start, then check the
+[FAQ](https://example.com/faq) for the details you need.
+
+- First item
+- Second item
+
+> Ship small, ship often.
+
+| Plan | Price |
+|:-----|------:|
+| Pro  | $12   |
+
+```python
+print("hi")
+```
+
+---
+
+::: columns
+::: column
+Left column.
+:::
+::: column
+Right column.
+:::
+:::
+
+![Logo](https://example.com/logo.png)
+
+A note.[^1]
+
+[^1]: The footnote text.
+````
+
+Expected `text` (blank lines shown as blank; the table cells are separated by
+literal tabs):
+
+```text
+Welcome
+
+Read the guide (https://example.com/guide) before you start, then check
+the FAQ (https://example.com/faq) for the details you need.
+
+- First item
+- Second item
+
+> Ship small, ship often.
+
+Plan	Price
+Pro	$12
+
+    print("hi")
+
+---
+
+Left column.
+
+Right column.
+
+Logo (https://example.com/logo.png)
+
+A note.[1]
+
+[1] The footnote text.
+```
 
 ### `format_markdown(source: str) -> str`
 
@@ -371,7 +475,7 @@ compatible.
 ```json
 {
   "html": "<!doctype html>...",
-  "text": "source-or-plain-text",
+  "text": "Welcome\n\nRead the guide (https://example.com/guide) ...",
   "meta": { "accent_color": "#0F766E" },
   "warnings": [
     {
@@ -389,7 +493,7 @@ compatible.
 | Field | Type | Meaning |
 |---|---|---|
 | `html` | `string` | Email-safe HTML document; **required**. |
-| `text` | `string` | `markdown_to_email(...)["text"]`; defaults to `""`. |
+| `text` | `string` | Rendered plaintext from `markdown_to_email(...)["text"]` (ADR-016); defaults to `""`. |
 | `meta` | `object` | Resolved theme mapping; defaults to `{}`. |
 | `warnings` | `array` | Lint/highlight findings as plain JSON objects; defaults to `[]`. |
 
@@ -479,7 +583,7 @@ source, the generated artifact and the drift gate.
       "description": "Human-readable summary shown in the selector.",
       "markdown": "---\\n...\\n---\\n\\n# ...",
       "html": "<!doctype html>...",
-      "text": "---\\n... (current public API text value)",
+      "text": "Welcome\\n\\nRead the guide (https://example.com/guide) ...",
       "warnings": [],
       "meta": { "font_family": "...", "accent_color": "#0F766E" }
     }
@@ -496,7 +600,7 @@ source, the generated artifact and the drift gate.
 | `samples[].description` | `string` | One-sentence summary of what the sample demonstrates. |
 | `samples[].markdown` | `string` | Exact UTF-8 source, including frontmatter. |
 | `samples[].html` | `string` | `markdown_to_email(...)["html"]`, the email-safe document. |
-| `samples[].text` | `string` | `markdown_to_email(...)["text"]` (currently the original source). |
+| `samples[].text` | `string` | Rendered plaintext from `markdown_to_email(...)["text"]` (ADR-016). |
 | `samples[].warnings` | `array` | Linter/highlight findings as objects with `line`, `column`, `code`, `message`, `suggestion`, `severity`. Curated samples must be empty. |
 | `samples[].meta` | `object` | Resolved theme mapping from `markdown_to_email`. |
 
@@ -537,6 +641,16 @@ source, the generated artifact and the drift gate.
 - Current implementation uses `argparse` (migration to `typer` is planned,
   US-004). Commands/flags should remain user-compatible unless a story changes
   them explicitly.
+
+### `amail-md render [--text] [--html] [-o PATH] FILE`
+
+- `FILE` is a path; `-` reads Markdown from stdin.
+- Default output is email HTML. `--html` selects HTML explicitly and wins when
+  both flags are given.
+- `--text` prints the **rendered plaintext** (`markdown_to_email(...)["text"]`,
+  see [Plaintext (`text`) contract](#plaintext-text-contract)), not the original
+  Markdown source. Frontmatter is excluded.
+- `-o/--output PATH` writes the selected output to a file instead of stdout.
 
 ### `amail-md format [--write] [--check] FILE` (optional, typer)
 

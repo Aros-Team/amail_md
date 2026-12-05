@@ -44,8 +44,20 @@ This is **bold** and this is *italic*.
 """
 
 result = markdown_to_email(md)
-print(result.html)   # email-safe HTML
-print(result.text)   # text/plain fallback
+print(result["html"])   # email-safe HTML
+print(result["text"])   # rendered text/plain (frontmatter excluded)
+```
+
+`result["text"]` for that document (prose wraps at 72 columns, links render as
+`text (URL)`):
+
+```text
+Hello World
+
+This is bold and this is italic.
+
+- Item 1
+- Item 2
 ```
 
 ## Features
@@ -54,7 +66,7 @@ print(result.text)   # text/plain fallback
 |---------|-------------|
 | **Deterministic** | Pure functions, same input always yields the same output |
 | **Email-first** | Inline styles, table-based layout, responsive via MJML |
-| **Dual output** | HTML and text/plain generated in one pass |
+| **Dual output** | HTML plus a real text/plain part rendered in one pass |
 | **Formatting** | `format_markdown` normalizes Markdown to a canonical, idempotent style |
 | **GFM** | Inline formatting, strikethrough, autolinks, task lists, tables, and footnotes |
 | **Highlighting (optional)** | Inline-styled code highlighting through the `highlight` extra |
@@ -220,9 +232,14 @@ The `markdown_to_email` function returns a `RenderResult`:
 | Field | Type | Description |
 |-------|------|-------------|
 | `html` | `str` | Email-safe HTML (responsive, inline styles) |
-| `text` | `str` | text/plain fallback |
+| `text` | `str` | Rendered text/plain: 72-column prose, `text (URL)` links, tab-separated tables, flattened columns, numbered footnotes; frontmatter excluded (ADR-016) |
 | `meta` | `dict` | Extracted metadata (subject, preheader...) |
 | `warnings` | `list[str]?` | Optional lint and highlighting warnings |
+
+The `text` part is derived from the same `EmailStructure` tree as the HTML, not
+copied from the Markdown source: there is no YAML frontmatter, no `#`/`**`/`[]()`
+syntax and no `:::` directives in it. From the CLI, `amail-md render --text
+email.md` prints this rendered plaintext rather than the source.
 
 ## GFM Support
 
