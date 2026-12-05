@@ -91,3 +91,8 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 - Button/Link share `link_open` token type — Button builder handles all
 - `mrml.to_html()` returns Output object, must use `.content` attribute
 - `attrs_plugin` produces `class` attribute, not `button` key
+
+## Stage transition — planning -> development
+
+- at: 2026-12-05T00:35:22.399739+00:00
+- approved by: Jorge
