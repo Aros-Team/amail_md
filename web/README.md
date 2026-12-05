@@ -56,11 +56,40 @@ Internal links are built from `import.meta.env.BASE_URL` through
 fixtures. The service must allow the site origin through
 `PLAYRUN_ALLOWED_ORIGINS` (see [`docs/hosting.md`](../docs/hosting.md)).
 
+## Typography
+
+The Studio design uses two **self-hosted** typefaces, declared with `@font-face`
+at the top of `src/styles/tokens.css`:
+
+| Family | File | Weights |
+|---|---|---|
+| Inter | `src/assets/fonts/InterVariable.woff2` | variable, `100 900` |
+| JetBrains Mono | `src/assets/fonts/JetBrainsMono-Regular.woff2` | `400` |
+| JetBrains Mono | `src/assets/fonts/JetBrainsMono-Medium.woff2` | `500` |
+
+Every face uses `font-display: swap`, so text paints immediately with the
+fallback stack and swaps in once the font loads. The `--font-sans` and
+`--font-mono` tokens keep their fallbacks for exactly that first paint.
+
+The fonts ship from this repository, not from Google Fonts:
+
+- **Deterministic builds** — the same woff2 bytes are used offline and in CI, with
+  no third-party fetch that can fail or change.
+- **Privacy** — a self-hosted site makes no request to `fonts.googleapis.com` or
+  `fonts.gstatic.com`, so no visitor IP is handed to a third party.
+- **Reproducible screenshots** — headless captures always get the approved
+  Inter/JetBrains Mono pair instead of a substituted serif.
+
+Vite fingerprints each woff2 and prefixes it with the configured base
+(`/amail_md/` in production, `/` in dev), so the CSS uses plain relative URLs and
+never hard-codes the base path. The SIL Open Font License texts are committed
+next to the fonts as `OFL-Inter.txt` and `OFL-JetBrainsMono.txt`.
+
 ## Structure
 
 ```text
 web/
-├── index.html            fonts, meta, theme bootstrap
+├── index.html            meta, theme bootstrap
 ├── scripts/check-links.mjs  post-build internal link checker
 ├── src/
 │   ├── main.ts           mounts nav, hero, playground and footer
