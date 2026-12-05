@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.2](https://github.com/Aros-Team/amail_md/compare/v0.2.1...v0.2.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **segmenter:** classify plain links as Link, keep {.button} as Button (US-001) ([658fe4a](https://github.com/Aros-Team/amail_md/commit/658fe4ad60ea91dd66d9651d552c18ba3b447eaa))
+* **segmenter:** extract inline content for supported elements (US-006) ([79fd0e3](https://github.com/Aros-Team/amail_md/commit/79fd0e3d9556a42c6a45762e3408f024b0181eba))
+
+
+### Documentation
+
+* fix outdated refs and align ADR location ([93e9983](https://github.com/Aros-Team/amail_md/commit/93e998312129da561bd747a12a6984931de78a0b))
+* **planning:** refine backlog and frontmatter/config contracts ([1add939](https://github.com/Aros-Team/amail_md/commit/1add939c5a2fbf5b4f2b47b28ddfc54965ffe911))
+* use mermaid diagram in README and activate US-006 ([9766db6](https://github.com/Aros-Team/amail_md/commit/9766db693fd1682015efda926a71a3f2f2523557))
+
 ## [0.2.1](https://github.com/Aros-Team/amail_md/compare/v0.2.0...v0.2.1) (2026-09-15)
 
 
