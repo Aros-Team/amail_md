@@ -17,6 +17,7 @@ and consequences.
 | [008](008-linter-rule-engine.md) | Linter Rule Engine Pattern |
 | [009](009-segmenter-registry.md) | Segmenter Registry Pattern |
 | [010](010-generic-token.md) | Generic Token for Parser Independence |
+| [011](011-comrak-pyo3-parser.md) | comrak + PyO3 native parser |
 
 ## Format
 
