@@ -90,6 +90,44 @@ Never edit `src/data/samples.generated.json` by hand. The field schema,
 determinism rules and drift gate are defined in
 `docs/planning/contracts.md` (Sample fixture contract).
 
+## Playground interaction contract
+
+The playground mounts into `<main id="playground">` and is composed from
+DOM-free state/highlight/preview modules plus thin DOM renderers. Its behaviour
+is fixed by the following contract:
+
+- **Sample selector** — a native `<select>` lists the curated samples in fixture
+  order. Choosing one replaces the editor with that sample's Markdown, resets the
+  active tab to **Markdown**, clears the dirty flag and repaints the preview from
+  the fixture. The selected device width is preserved.
+- **Editable Markdown** — the left pane is a line-numbered editor. A transparent
+  `<textarea>` sits over an escaped, highlighted `<pre>`; both share font metrics
+  and scroll position so the caret and the highlight stay aligned. Editing marks
+  the document dirty when it differs from the sample source.
+- **Device toggle** — a segmented **Desktop / Mobile** control switches the
+  preview frame between fluid width (`100%`) and a `375px` mobile width.
+- **Tabs** — **Markdown**, **HTML** and **Text** share one tab list. Markdown is
+  editable; HTML and Text are read-only views of the current render result.
+  The filename label follows the active tab (`.md`, `.html`, `.txt`).
+- **Render** — the Render button, or `Ctrl`/`Cmd` + `Enter` from the editor,
+  invokes the injected `RenderHandler`. Each run aborts the previous request
+  through an `AbortController`, shows a busy state, and then updates the HTML,
+  Text and warning views. Without a handler the action keeps the fixture and the
+  status reads **Reference output**.
+- **Copy / download** — the toolbar copies or downloads the active tab's content
+  as `sampleId.md`, `sampleId.html` or `sampleId.txt`.
+- **Sandboxed preview** — rendered email HTML is shown in an
+  `<iframe sandbox="">` with **no** `allow-scripts` permission, plus
+  `referrerpolicy="no-referrer"` and a descriptive `title`. The sandbox attribute
+  is the security boundary: untrusted Markdown cannot run script in the site
+  origin.
+- **Status and warnings** — the status bar reports line count, UTF-8 byte size,
+  render duration and state (`Reference output`, `Rendering…`, `Rendered in N ms`,
+  or a failure notice). API warnings are listed above the status bar.
+- **Handler boundary** — `mountPlayground(container, { samples, onRender? })`
+  never imports the API client itself. ACT-05 supplies `onRender`, which receives
+  `(markdown, signal)` and resolves with `{ html, text, warnings }`.
+
 ## Design contract
 
 - Warm paper `#FAFAF8`, surface `#FFFFFF`, ink `#151A1A`, muted `#64706F`,
