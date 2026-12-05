@@ -8,17 +8,19 @@ Person(dev, "Developer / Host App", "Uses the library")
 System_Boundary(amail, "amail-md (Python package)") {
   Container(api, "Public API", "Python", "verify_markdown(), markdown_to_email(), CLI")
   Container(core, "Core", "Python", "Models, ports, orchestrator, segmenter, linter")
-  Container(adapters, "Infrastructure Adapters", "Python", "MarkdownItParser, MJML node renderers, mrml compiler")
+  Container(adapters, "Infrastructure Adapters", "Python", "Parser factory (native comrak default, markdown-it fallback), MJML node renderers, mrml compiler")
 }
 
-System_Ext(markdownit, "markdown-it-py", "Parser")
+System_Ext(native, "amail_md_native", "Rust/PyO3 comrak parser (default)")
+System_Ext(markdownit, "markdown-it-py", "Python parser fallback")
 System_Ext(mrml, "mrml", "MJML compiler")
 
 Rel(dev, api, "Calls", "Python")
 Rel(api, core, "Uses")
 Rel(api, adapters, "Wires for convenience")
 Rel(core, adapters, "Ports implemented by", "Protocols / registry")
-Rel(adapters, markdownit, "Parses with")
+Rel(adapters, native, "Parses with (default)")
+Rel(adapters, markdownit, "Falls back to")
 Rel(adapters, mrml, "Compiles with")
 
 @enduml

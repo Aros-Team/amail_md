@@ -18,12 +18,15 @@ Parser factory: select the native comrak adapter or the markdown-it fallback.
 Selection is controlled by the ``AMAIL_PARSER`` environment variable:
 
 - ``auto`` (default): use :class:`ComrakParser` when ``amail_md_native``
-  imports, otherwise fall back to :class:`MarkdownItParser`.
+  imports, otherwise fall back to :class:`MarkdownItParser`. Because
+  ``amail-md-native`` is a default dependency, a regular install resolves to
+  the native parser; the fallback only applies on platforms where the wheel is
+  unavailable.
 - ``native``: require the native adapter and raise
   :class:`ParserUnavailableError` when the extension is missing. An explicit
   request never silently changes parser.
 - ``markdown-it``: always use :class:`MarkdownItParser` (tests, debugging and
-  the pre-wheel fallback path).
+  the fallback path when the native wheel cannot be installed).
 
 Any other value raises :class:`ValueError`. Selection is resolved on every
 call, so switching the environment variable takes effect immediately; this

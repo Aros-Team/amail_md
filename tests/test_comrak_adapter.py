@@ -14,6 +14,7 @@ from amail_md.core.models.email_structure.button import Button
 from amail_md.core.orchestrator import markdown_to_email_parts
 from amail_md.core.ports.generic_token import GenericToken
 from amail_md.core.services.segmenter.engine import segment
+from amail_md.infrastructure.adapters import comrak_parser
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
 from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 from amail_md.infrastructure.adapters.parser import (
@@ -346,3 +347,23 @@ def test_comrak_parser_real_native_preserves_button_attrs() -> None:
     assert isinstance(elements[0], Button)
     assert elements[0].color == "#dc2626"
     assert elements[0].text == "Shop"
+
+
+def test_project_venv_auto_selects_real_native(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The default dependency must make ``auto`` resolve to the real native parser."""
+    monkeypatch.delenv("AMAIL_PARSER", raising=False)
+
+    assert comrak_parser.native_available()
+    assert isinstance(get_parser(), ComrakParser)
+
+
+def test_project_venv_markdown_it_remains_explicit_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Explicit ``markdown-it`` must win even with the real native wheel installed."""
+    assert comrak_parser.native_available()
+    monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
+
+    assert isinstance(get_parser(), MarkdownItParser)

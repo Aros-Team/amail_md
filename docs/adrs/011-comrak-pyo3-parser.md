@@ -68,3 +68,19 @@ Negative / risks:
   full Markdown semantics.
 - **`pulldown-cmark`**: faster, but no AST; we would need to build and maintain
   our own tree/positions.
+
+## Follow-up (2026-12-05): the native wheel is the default
+
+The native extension is now a regular dependency instead of an optional extra:
+
+- `amail-md-native>=0.1.0` is listed in `[project.dependencies]` and resolved
+  from `crates/comrak_parser` through `[tool.uv.sources]`, so `uv sync` builds
+  and installs `amail_md_native` in the project venv.
+- `AMAIL_PARSER=auto` (the default) therefore resolves to `ComrakParser` in a
+  normal install.
+- `markdown-it-py` stays as the fallback and is only used when the native wheel
+  is unavailable or when `AMAIL_PARSER=markdown-it` is set explicitly.
+
+The decision to adopt comrak + PyO3, and the parity/build risks listed above,
+are unchanged; only the packaging default moved from opt-in to installed.
+

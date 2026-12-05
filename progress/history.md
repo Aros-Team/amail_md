@@ -265,3 +265,25 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 - notes:
   - Native parser is optional; fallback to markdown-it-py remains.
   - CI matrix not executed locally (no push).
+
+## US-013 — Usar el wheel nativo por defecto
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Made `amail-md-native` a default dependency (local path source) so `AMAIL_PARSER=auto` uses the comrak parser out of the box, keeping markdown-it as explicit fallback; documented and re-benchmarked the default mode.
+- changes:
+  - `pyproject.toml`, `uv.lock`: `amail-md-native` as default dependency via local path source.
+  - `src/amail_md/infrastructure/adapters/parser.py`: native default resolution in `auto`.
+  - `docs/adrs/011-comrak-pyo3-parser.md`, `README.md`, `docs/planning/stack.md`: native default, fallback policy.
+  - `docs/planning/architecture.md`, `docs/planning/c4/component.puml`, `docs/planning/c4/container.puml`, `docs/planning/sequences/main-flow.puml`: native-default flow.
+  - `tests/test_comrak_adapter.py`, `tests/test_linter.py`: native default + fallback coverage.
+  - `benchmarks/results/2026-12-05-emailmd-native-default.{md,json}`, `2026-12-05-emailmd-fallback.json`.
+- evidence:
+  - Native default vs emailmd: small 9.17x, medium 8.32x, large 7.73x.
+  - Fallback control vs emailmd: small 4.84x, medium 4.28x, large 3.17x.
+  - Native vs fallback end-to-end: 1.80x / 1.93x / 2.45x.
+  - Full suite 444 passed; `--activity ACT-01` green; `--story US-013` green + approved by Jorge.
+- notes:
+  - Remaining Python work (segment + lint + render + compile) bounds the native gain.
+  - No push; CI workflows not exercised locally.
+  - Next candidate stories: US-009 (formatter), US-010 (full Markdown + custom elements).

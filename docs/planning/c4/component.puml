@@ -5,15 +5,25 @@ title amail-md - Core Components
 
 Container_Boundary(core, "Core / Adapters") {
   Component(orchestrator, "Orchestrator", "Python", "markdown_to_email_parts() pipeline")
-  Component(parser, "MarkdownItParser", "Adapter", "Markdown -> GenericToken[]")
+  Component(factory, "Parser Factory", "Adapter", "get_parser() selects from AMAIL_PARSER")
+  Component(comrak, "ComrakParser", "Adapter", "Native comrak (PyO3) -> GenericToken[] (default)")
+  Component(markdownit, "MarkdownItParser", "Adapter", "markdown-it-py -> GenericToken[] (fallback)")
+  Component(tokens, "GenericToken Stream", "Port model", "Parser-agnostic tokens for segmenter/linter")
   Component(segmenter, "Segmenter Engine", "Service", "GenericToken[] -> EmailStructure[]")
   Component(builders, "Element Builders", "Registry", "Per-element token-to-model builders")
-  Component(linter, "Linter Engine", "Service", "Rules over source/structure (WIP)")
+  Component(linter, "Linter Engine", "Service", "Rules over source/structure")
   Component(mjml, "MJML Compiler", "Adapter", "EmailStructure[] -> MJML -> HTML")
   Component(nodes, "MJML Node Renderers", "Registry", "Per-element MJML fragments")
 }
 
-Rel(orchestrator, parser, "parse()")
+System_Ext(native, "amail_md_native", "Rust/PyO3 comrak parser")
+
+Rel(orchestrator, factory, "get_parser()")
+Rel(factory, comrak, "auto/native (default)")
+Rel(factory, markdownit, "auto unavailable / markdown-it")
+Rel(comrak, native, "calls parse_tokens()")
+Rel(comrak, tokens, "converts to")
+Rel(markdownit, tokens, "produces")
 Rel(orchestrator, segmenter, "segment()")
 Rel(segmenter, builders, "dispatches to")
 Rel(orchestrator, mjml, "compile_mjml()")

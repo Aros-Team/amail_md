@@ -19,7 +19,7 @@ Most developers end up either hand-crafting fragile HTML strings or pulling in h
 
 amail-md takes a different approach: you write Markdown, and get email-safe HTML back. The library handles the hard parts internally:
 
-- **Markdown parsing** via [markdown-it-py](https://github.com/executablebooks/markdown-it-py) (Python), with an optional native [comrak](https://github.com/kivikakk/comrak) parser (PyO3)
+- **Markdown parsing** via a native [comrak](https://github.com/kivikakk/comrak) parser (PyO3) by default, with [markdown-it-py](https://github.com/executablebooks/markdown-it-py) as a Python fallback
 - **MJML compilation** via [mrml](https://github.com/jolim/mrml) (Rust, no Node.js required)
 - **Dual output** -- HTML + text/plain in a single call
 - **Deterministic** -- same input always produces the same output
@@ -55,7 +55,7 @@ print(result.text)   # text/plain fallback
 | **Themeable** | YAML frontmatter plus a customizable `Theme` dataclass |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
-| **Minimal deps** | Only two runtime dependencies: markdown-it-py, mrml |
+| **Native by default** | Ships the native comrak parser wheel; markdown-it-py remains the fallback |
 
 ## Installation
 
@@ -71,18 +71,26 @@ uv add amail-md
 
 Requires Python 3.13+.
 
-## Native parser (optional)
+## Native parser (default)
 
-The Markdown parsing stage can use a native [comrak](https://github.com/kivikakk/comrak)
+The Markdown parsing stage uses a native [comrak](https://github.com/kivikakk/comrak)
 extension built with [PyO3](https://pyo3.rs/), selected by
 [ADR-011](docs/adrs/011-comrak-pyo3-parser.md). It lives in
-[`crates/comrak_parser`](crates/comrak_parser) and is imported as
-`amail_md_native`. It only parses; the segmenter and linter stay in Python.
+[`crates/comrak_parser`](crates/comrak_parser), is published as the
+`amail-md-native` wheel and is imported as `amail_md_native`. It only parses;
+the segmenter and linter stay in Python.
 
-Installing the extension is optional. Without it the pipeline uses the
-markdown-it-py parser.
+`amail-md-native` is a regular dependency, so a normal install builds or
+fetches the native wheel and the pipeline uses it automatically. The
+markdown-it-py parser is kept as a fallback and is only used when the native
+extension is unavailable (for example an unsupported platform) or when it is
+explicitly selected with `AMAIL_PARSER=markdown-it`.
 
-### Build and install the wheel
+### Build the wheel locally
+
+`uv sync` resolves the crate from
+[`crates/comrak_parser`](crates/comrak_parser) and builds it with maturin. To
+build it by hand instead:
 
 ```bash
 uv venv --python 3.13
@@ -103,7 +111,7 @@ On an activated virtualenv that already has the project installed,
 
 | Value | Behavior |
 |---|---|
-| `auto` (default) | Use the native extension when it imports; otherwise fall back to markdown-it-py. |
+| `auto` (default) | Use the native extension when it imports; otherwise fall back to markdown-it-py. With the default dependency installed this is the native parser. |
 | `native` | Require the extension; raise `ParserUnavailableError` if it is missing. |
 | `markdown-it` | Always use markdown-it-py (useful for baseline tests and debugging). |
 
