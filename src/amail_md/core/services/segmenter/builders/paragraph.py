@@ -25,6 +25,11 @@ def build_paragraph(token: GenericToken) -> Paragraph:
     """
     Build a Paragraph from a paragraph_open token.
 
+    The segmenter engine injects the inline token's text content into the
+    opening token before calling this builder, so ``token.content`` holds the
+    paragraph text (markdown-it places the text in an inline sibling, not on
+    the opening token).
+
     Args:
         token: A GenericToken of type ``paragraph_open``.
 

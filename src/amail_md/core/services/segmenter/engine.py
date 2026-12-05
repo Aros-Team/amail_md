@@ -16,6 +16,14 @@
 Segmenter engine: walks GenericToken list and builds EmailStructure objects.
 
 Uses BUILDER_REGISTRY to dispatch token types to registered builders.
+
+Content extraction follows markdown-it token shapes:
+- Simple blocks (heading, paragraph): text lives in the sibling ``inline``
+  token's ``content`` (and its children), not on the opening token.
+- Container blocks (blockquote, list, table): meaningful content lives in the
+  flat token stream between the opening and closing tokens.
+- Inline elements (link/button, image): handled from inline children; link
+  text is collected from text children between open/close markers.
 """
 
 from __future__ import annotations
@@ -26,18 +34,17 @@ from amail_md.core.ports.generic_token import GenericToken
 from . import builders  # noqa: F401 — forces decorator execution
 from .registry import BUILDER_REGISTRY
 
+# Block open tokens whose visible content is carried by a sibling inline token.
+_TEXT_BLOCK_TYPES = {"heading_open", "paragraph_open"}
+
 
 def segment(tokens: list[GenericToken]) -> list[EmailStructure]:
     """
     Walk tokens and build EmailStructure objects.
 
-    Iterates through the token list (including children), looking up
-    each token type in BUILDER_REGISTRY.  If a builder exists, it is
-    called to produce an EmailStructure instance.
-
-    For inline elements like links/buttons, the text content is in a
-    sibling token.  The segmenter collects text between open/close
-    pairs and injects it into the open token's content field.
+    Iterates through the token list, dispatching registered token types to
+    builders.  For block tokens (nesting == 1) the matching close token is
+    consumed and the inner tokens are used to extract content before building.
 
     Args:
         tokens: List of GenericToken from the parser.
@@ -47,11 +54,191 @@ def segment(tokens: list[GenericToken]) -> list[EmailStructure]:
 
     """
     elements: list[EmailStructure] = []
-
-    for token in tokens:
-        _process_token(token, elements)
-
+    i = 0
+    while i < len(tokens):
+        i = _consume_token(tokens, i, elements)
     return elements
+
+
+def _consume_token(
+    tokens: list[GenericToken], index: int, elements: list[EmailStructure]
+) -> int:
+    """
+    Consume one token (or one block) starting at index.
+
+    Args:
+        tokens: Full token list.
+        index: Current position.
+        elements: Accumulator for produced EmailStructure objects.
+
+    Returns:
+        Next index to process.
+
+    """
+    token = tokens[index]
+
+    if token.type in BUILDER_REGISTRY:
+        if token.nesting == 1:
+            return _consume_block(tokens, index, elements)
+        # Self-closing / atomic registered token (hr, fence, image, spacer, columns).
+        element = BUILDER_REGISTRY[token.type](token)
+        elements.append(element)
+        if token.children:
+            _process_inline_children(token.children, elements)
+        return index + 1
+
+    # Non-registered token: surface any inline children (links, images, buttons).
+    if token.type == "inline" and token.children:
+        _process_inline_children(token.children, elements)
+    elif token.children:
+        for child in token.children:
+            _process_token(child, elements)
+    return index + 1
+
+
+def _consume_block(
+    tokens: list[GenericToken], index: int, elements: list[EmailStructure]
+) -> int:
+    """
+    Consume a nesting block (open .. close) and emit its EmailStructure.
+
+    For simple text blocks (heading/paragraph) the inline sibling's content is
+    injected into the opening token.  For container blocks (list, quote, table)
+    the inner tokens are attached as ``children`` so builders can walk them.
+
+    Args:
+        tokens: Full token list.
+        index: Index of the opening token.
+        elements: Accumulator for produced EmailStructure objects.
+
+    Returns:
+        Index of the token after the matching close token.
+
+    """
+    open_token = tokens[index]
+    close_index = _find_close(tokens, index)
+    inner = tokens[index + 1 : close_index]
+
+    if open_token.type in _TEXT_BLOCK_TYPES:
+        _build_text_block(open_token, inner, elements)
+    else:
+        # Container block: expose inner flat tokens as children for the builder.
+        if not open_token.children:
+            open_token.children = list(inner)
+        element = BUILDER_REGISTRY[open_token.type](open_token)
+        elements.append(element)
+
+    return close_index + 1
+
+
+def _build_text_block(
+    open_token: GenericToken,
+    inner: list[GenericToken],
+    elements: list[EmailStructure],
+) -> None:
+    """
+    Build a heading/paragraph block from its opening token and inner tokens.
+
+    The inline token between open/close carries the text content.  If the
+    inline children contain standalone elements (image, link_open) those are
+    emitted as their own structures; otherwise the text block is emitted with
+    the extracted content.
+
+    Args:
+        open_token: The opening token (heading_open or paragraph_open).
+        inner: Tokens between open and close (typically a single inline token).
+        elements: Accumulator for produced EmailStructure objects.
+
+    """
+    inline = next((t for t in inner if t.type == "inline"), None)
+    if inline is None:
+        element = BUILDER_REGISTRY[open_token.type](open_token)
+        elements.append(element)
+        return
+
+    if _has_standalone_inline_elements(inline.children):
+        # Emit standalone inline elements (image/button/link) instead of an
+        # empty text wrapper. This preserves image/button extraction.
+        _process_inline_children(inline.children, elements)
+        return
+
+    if not open_token.content:
+        open_token.content = _inline_text(inline)
+    element = BUILDER_REGISTRY[open_token.type](open_token)
+    elements.append(element)
+
+
+def _has_standalone_inline_elements(children: list[GenericToken]) -> bool:
+    """
+    Return True if inline children contain elements emitted as own structures.
+
+    Args:
+        children: Inline token children.
+
+    Returns:
+        True when an image or a registered opening link is present.
+
+    """
+    for child in children:
+        if child.type == "image":
+            return True
+        if child.type == "link_open" and child.type in BUILDER_REGISTRY:
+            return True
+    return False
+
+
+def _inline_text(inline: GenericToken) -> str:
+    """
+    Extract plain text content from an inline token.
+
+    Prefers the inline token's own ``content`` (markdown-it sets it to the
+    raw inline source text, which preserves formatting markers).  Falls back
+    to joining text children when ``content`` is empty.
+
+    Args:
+        inline: An inline GenericToken.
+
+    Returns:
+        The extracted text.
+
+    """
+    if inline.content:
+        return inline.content
+    parts: list[str] = []
+    for child in inline.children:
+        if child.type == "text" and child.content:
+            parts.append(child.content)
+        elif child.type in {"softbreak", "hardbreak"}:
+            parts.append("\n")
+        elif child.type == "code_inline" and child.content:
+            parts.append(child.content)
+    return "".join(parts)
+
+
+def _find_close(tokens: list[GenericToken], open_index: int) -> int:
+    """
+    Find the matching close token index for a block opening token.
+
+    Args:
+        tokens: Full token list.
+        open_index: Index of the opening token.
+
+    Returns:
+        Index of the matching closing token, or the last index if not found.
+
+    """
+    open_type = tokens[open_index].type
+    close_type = open_type.replace("_open", "_close")
+    depth = 0
+    for i in range(open_index, len(tokens)):
+        tok = tokens[i]
+        if tok.type == open_type and tok.nesting == 1:
+            depth += 1
+        elif tok.type == close_type and tok.nesting == -1:
+            depth -= 1
+            if depth == 0:
+                return i
+    return len(tokens) - 1
 
 
 def _process_token(token: GenericToken, elements: list[EmailStructure]) -> None:
@@ -78,9 +265,9 @@ def _process_inline_children(
     """
     Process inline children, collecting text for open/close pairs.
 
-    When a token with nesting=+1 (open) is followed by text tokens and
-    a matching close token, the text content is injected into the open
-    token's content field before building.
+    When a token with nesting == 1 (open) is followed by text tokens and a
+    matching close token, the text content is injected into the open token's
+    ``content`` field before building.
 
     Args:
         children: List of child tokens from an inline token.
@@ -92,7 +279,7 @@ def _process_inline_children(
         child = children[i]
 
         if child.nesting == 1 and child.type in BUILDER_REGISTRY:
-            # Collect text from subsequent tokens until close
+            # Collect text from subsequent tokens until close.
             text_parts: list[str] = []
             j = i + 1
             while j < len(children):
@@ -103,14 +290,14 @@ def _process_inline_children(
                     text_parts.append(next_child.content)
                 j += 1
 
-            # Inject collected text into the open token
-            if text_parts:
+            # Inject collected text into the open token.
+            if text_parts and not child.content:
                 child.content = "".join(text_parts)
 
             builder = BUILDER_REGISTRY[child.type]
             element = builder(child)
             elements.append(element)
-            i = j + 1  # Skip past the close token
+            i = j + 1  # Skip past the close token.
         else:
             _process_token(child, elements)
             i += 1

@@ -20,12 +20,40 @@ from amail_md.core.ports.generic_token import GenericToken
 from ..registry import register_builder
 
 
+def _cell_text(children: list[GenericToken], index: int, cell_type: str) -> str:
+    """
+    Extract text for a table cell token.
+
+    Prefers content carried by the cell token itself; falls back to the next
+    inline token's content (markdown-it puts cell text in an inline sibling).
+
+    Args:
+        children: Flat table child token list.
+        index: Index of the th_open/td_open token.
+        cell_type: Token type name (``th_open`` or ``td_open``).
+
+    Returns:
+        The cell text content.
+
+    """
+    token = children[index]
+    if token.content:
+        return token.content
+    for j in range(index + 1, len(children)):
+        nxt = children[j]
+        if nxt.type == cell_type.replace("_open", "_close"):
+            break
+        if nxt.type == "inline" and nxt.content:
+            return nxt.content
+    return ""
+
+
 def _extract_headers(token: GenericToken) -> list[str]:
     """
     Extract header cells from table token children.
 
-    Walks flat children:
-    thead_open -> tr_open -> th_open(content) -> th_close -> tr_close -> thead_close.
+    Walks flat children between ``thead_open`` and ``thead_close`` and reads
+    each ``th_open`` cell's text.
 
     Args:
         token: A GenericToken of type table_open.
@@ -37,7 +65,8 @@ def _extract_headers(token: GenericToken) -> list[str]:
     headers: list[str] = []
     in_thead = False
     in_row = False
-    for child in token.children:
+    children = token.children
+    for i, child in enumerate(children):
         if child.type == "thead_open":
             in_thead = True
         elif child.type == "thead_close":
@@ -47,8 +76,8 @@ def _extract_headers(token: GenericToken) -> list[str]:
                 in_row = True
             elif child.type == "tr_close":
                 in_row = False
-            elif in_row and child.type == "th_open" and child.content:
-                headers.append(child.content)
+            elif in_row and child.type == "th_open":
+                headers.append(_cell_text(children, i, "th_open"))
     return headers
 
 
@@ -56,8 +85,8 @@ def _extract_rows(token: GenericToken) -> list[list[str]]:
     """
     Extract data rows from table token children.
 
-    Walks flat children:
-    tbody_open -> tr_open -> td_open(content) -> td_close -> tr_close -> tbody_close.
+    Walks flat children between ``tbody_open`` and ``tbody_close`` and reads
+    each ``td_open`` cell's text.
 
     Args:
         token: A GenericToken of type table_open.
@@ -70,7 +99,8 @@ def _extract_rows(token: GenericToken) -> list[list[str]]:
     in_tbody = False
     in_row = False
     current_row: list[str] = []
-    for child in token.children:
+    children = token.children
+    for i, child in enumerate(children):
         if child.type == "tbody_open":
             in_tbody = True
         elif child.type == "tbody_close":
@@ -82,8 +112,8 @@ def _extract_rows(token: GenericToken) -> list[list[str]]:
             elif child.type == "tr_close":
                 in_row = False
                 rows.append(current_row)
-            elif in_row and child.type == "td_open" and child.content:
-                current_row.append(child.content)
+            elif in_row and child.type == "td_open":
+                current_row.append(_cell_text(children, i, "td_open"))
     return rows
 
 
@@ -91,6 +121,9 @@ def _extract_rows(token: GenericToken) -> list[list[str]]:
 def build_table(token: GenericToken) -> Table:
     """
     Build a Table from a table_open token.
+
+    Reads header/row cell text from inline tokens inside th/td cells when the
+    cell tokens themselves carry no content (markdown-it table shape).
 
     Args:
         token: A GenericToken of type ``table_open``.

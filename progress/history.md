@@ -96,3 +96,23 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 
 - at: 2026-12-05T00:35:22.399739+00:00
 - approved by: Jorge
+
+## US-006 — Renderizar correctamente el contenido Markdown en el HTML de email
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Fixed content extraction in segmenter/builders. markdown-it stores text in inline child tokens, not opening token.content.
+- changes:
+  - `src/amail_md/core/services/segmenter/engine.py`: index-wise token consumption; inject inline content for heading/paragraph; attach inner tokens for container blocks.
+  - `src/amail_md/core/services/segmenter/builders/heading.py`: docstring/behavior aligned with injected inline content.
+  - `src/amail_md/core/services/segmenter/builders/paragraph.py`: docstring/behavior aligned with injected inline content.
+  - `src/amail_md/core/services/segmenter/builders/table.py`: read cell text from inline token inside th/td.
+  - `tests/test_content_extraction.py`: 23 tests covering all supported elements.
+- evidence:
+  - RED: 11 failed, 12 passed (before fix)
+  - GREEN: 106 passed (targeted) / 321 passed (full suite)
+  - `uv run python scripts/harness.py --activity ACT-01` green
+  - `uv run python scripts/harness.py --story US-006` green + approved
+- notes:
+  - Table end-to-end via markdown_to_email depends on parser table extension (not enabled). Segmenter/table builder verified with markdown-it table tokens.
+  - Mixed inline text + link in same paragraph remains a pre-existing model limitation.
