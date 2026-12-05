@@ -17,8 +17,9 @@ MarkdownItParser adapter: converts markdown to GenericToken list.
 
 Uses markdown-it-py with attrs_plugin for extended syntax support.
 
-GFM parity: the parser enables the ``tasklists`` and ``footnote`` plugins so
-the fallback emits the same GFM state as the comrak adapter. Because those
+GFM parity: the parser enables the ``tasklists`` and ``footnote`` plugins and
+the ``table`` rule so the fallback emits the same GFM state as the comrak
+adapter. Because those
 plugins shape their tokens differently from comrak, :meth:`parse` normalizes
 them into one contract:
 
@@ -70,14 +71,21 @@ def _thread_parser() -> MarkdownIt:
     reused for every subsequent parse in that thread.
 
     Returns:
-        A thread-local ``MarkdownIt`` with ``attrs_plugin``, ``tasklists`` and
-        ``footnote`` enabled.
+        A thread-local ``MarkdownIt`` with ``attrs_plugin``, ``tasklists``,
+        ``footnote`` and the GFM ``table`` rule enabled.
 
     """
     parser: MarkdownIt | None = getattr(_PARSER_LOCAL, "parser", None)
     if parser is None:
         parser = (
-            MarkdownIt().use(attrs_plugin).use(tasklists_plugin).use(footnote_plugin)
+            MarkdownIt()
+            .use(attrs_plugin)
+            .use(tasklists_plugin)
+            .use(footnote_plugin)
+            # The fallback must mirror comrak's GFM support: the commonmark
+            # preset leaves the table rule disabled, which would silently drop
+            # every GFM table on the markdown-it path.
+            .enable("table")
         )
         _PARSER_LOCAL.parser = parser
     return parser
