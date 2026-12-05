@@ -186,6 +186,22 @@
 
 ---
 
+## US-013 — Usar el wheel nativo por defecto
+
+- status: active
+- value: `pip install amail-md` instala el parser nativo y lo usa por defecto, manteniendo el fallback solo cuando el wheel no esté disponible.
+- acceptance:
+  - `amail-md-native` es dependencia por defecto del paquete (path source en desarrollo) y queda en `uv.lock`.
+  - `AMAIL_PARSER=auto` usa el parser nativo cuando está instalado.
+  - `uv sync` y los tests usan el wheel nativo por defecto.
+  - El fallback `markdown-it` sigue funcionando de forma explícita.
+  - README, stack y ADR-011 actualizados.
+  - Benchmark por defecto y CI reflejan el modo nativo.
+- open questions:
+  - Decisión: wheel separado como dependencia (elegido) vs wheel único mixto.
+
+---
+
 ## How to add a story
 
 1. Append a `## US-00N — Title` section.
