@@ -69,6 +69,7 @@ This is bold and this is italic.
 | **Dual output** | HTML plus a real text/plain part rendered in one pass |
 | **Formatting** | `format_markdown` normalizes Markdown to a canonical, idempotent style |
 | **GFM** | Inline formatting, strikethrough, autolinks, task lists, tables, and footnotes |
+| **Math & diagrams** | `$...$`, `$$...$$` and `mermaid` flowcharts as email-safe HTML — no images, SVG or Node |
 | **Highlighting (optional)** | Inline-styled code highlighting through the `highlight` extra |
 | **Themeable** | YAML frontmatter plus a customizable `Theme` dataclass |
 | **Safe** | Input is escaped; no raw HTML injection |
@@ -266,6 +267,27 @@ amail-md renders GitHub-Flavored Markdown end to end with the comrak parser:
 > **Not yet supported:** emoji shortcodes such as `:smile:` are rendered as
 > literal text for now.
 
+## Math and diagrams
+
+Math and simple flowcharts stay inside the email-safe HTML envelope:
+
+````markdown
+The area is $x^2$ and the ratio is $\frac{a}{b}$.
+
+```mermaid
+flowchart LR
+  A[Pedido] --> B{¿Pagado?}
+  B -->|Sí| C[Enviar]
+```
+````
+
+Math renders with `<sup>`/`<sub>`, Unicode and inline-table fractions; diagrams
+render as nested tables with box cells and arrow glyphs. There is no image, SVG,
+MathML, data URI, external asset or Node process. The `text/plain` part degrades
+to readable forms such as `x²`, `a/b`, `√x` and `Pedido → Enviar (Sí)`. See the
+[Math and Diagrams guide](docs/math-and-diagrams.md) for the supported TeX and
+Mermaid subsets, delimiter rules and fallbacks.
+
 ## How It Works
 
 The library follows a **Ports & Adapters** (hexagonal) architecture. The pipeline is a sequence of pure functions, each feeding the next:
@@ -334,6 +356,8 @@ The intermediate representation between parser and compiler:
 | `ColumnCell` | One column within a Columns block |
 | `Table` | GFM table with column alignment |
 | `Code` | Code block with syntax highlighting |
+| `MathBlock` | Display math (`$$...$$`) rendered as email-safe HTML |
+| `Diagram` | Simple `mermaid` flowchart rendered as tables and glyphs |
 | `Link` | Hyperlink to external resources |
 
 ## Configuration

@@ -100,8 +100,15 @@ endings, no leading or trailing blank lines, exactly one trailing `\n`.
 - **Images** render `alt (src)`, or just `src` when `alt` is blank.
 - **Footnotes**: references render `[n]` in the body and the notes are listed at
   the end as `[n] <note text>`, in number order.
+- **Math**: inline and display math render from the source TeX as Unicode text:
+  `x²`, `x₁` (or `x_i` when no Unicode form exists), `a/b`, `√x`, Greek letters
+  and operators. See [Math and diagrams](#math-and-diagrams).
+- **Diagrams**: one line per edge in source order, `From → To` (or
+  `From — To`), with ` (label)` for a labelled edge. A node with no edges
+  renders its label on its own line.
 - The output never contains HTML tags, Markdown control syntax (`#`, `**`, `_`,
-  backticks, `[text](url)`, pipes, `:::`) or frontmatter.
+  backticks, `[text](url)`, pipes, `:::`, `$`, `$$`, `\command` or Mermaid
+  syntax) or frontmatter.
 
 ### Input → expected `text`
 
@@ -238,8 +245,9 @@ the only parser (ADR-015).
 - `Paragraph.text` and `Heading.text` carry **email-safe inline HTML**, not raw
   Markdown (see ADR-012).
 - The only tags the serializer may emit are `strong`, `em`, `del`, `code`,
-  `a` (with `href`) and `<br>`. Text content is HTML-escaped; attribute values
-  are escaped including quotes.
+  `a` (with `href`) and `<br>`, plus the inline math wrapper and its inner
+  email-safe tags described in [Math and diagrams](#math-and-diagrams).
+  Text content is HTML-escaped; attribute values are escaped including quotes.
 - Supported inline constructs: strong emphasis, emphasis, strikethrough
   (GFM `~~...~~` via `del`), inline code spans, links, autolinks (rendered as
   `a` with `mailto:` for email addresses), and soft/hard line breaks.
@@ -442,6 +450,139 @@ acceptance test; the table is the source of truth for the tests.
 | 11 | `spacer` body fallback | `::: spacer` / `Left` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
 | 12 | Same-length nesting | `:::: spacer` / `::::` | `[spacer]`; a `::::` opener is not closed by `:::` |
 | 13 | Fence inside a cell | a `column` whose body is a fence containing `:::` | the cell contains exactly one `fence` token; the `:::` line does not close the cell |
+
+## Math and diagrams
+
+This section extends the content contract with the inline math wrapper and the
+two new `EmailStructure` elements. ADR-017 records the decision and the user
+guide is [Math and Diagrams](../math-and-diagrams.md). Everything here renders
+as email-safe HTML and never produces images, SVG, MathML, data URIs, external
+assets, stylesheets, scripts or Node/browser work.
+
+### Elements
+
+| Element | Fields | Source |
+|---|---|---|
+| `MathBlock` | `tex: str` | a paragraph containing only `$$...$$` |
+| `Diagram` | `source: str` | a fence whose info string is `mermaid` |
+
+- `MathBlock.tex` is the exact authored TeX without the surrounding `$$`.
+- `Diagram.source` is the exact fence body; the parser strips the fence lines.
+- Both are registered in the segmenter builder registry and the MJML render
+  registry like every other element. A missing renderer is a hard error.
+- The segmenter dispatches `mermaid` fences to `Diagram` before the generic
+  `Code` builder, and `$$`-only paragraphs to `MathBlock` before the generic
+  `Paragraph` builder.
+
+### Inline math
+
+- Math is recognized in `text` content of a paragraph or heading, before HTML
+  escaping. It is never recognized inside `code_inline`, code fences, link
+  destinations or raw HTML.
+- The tokenizer reads the `inline` token's raw `content` because comrak
+  preserves `\$` there; the unescaped `text` children alone cannot distinguish
+  an escaped dollar.
+- Required wrapper:
+
+  ```html
+  <span class="math" role="math" data-tex="x^2">x<sup>2</sup></span>
+  ```
+
+- `data-tex` is the authored TeX, HTML-escaped (`&`, `<`, `>`, `"`, `'`), and
+  is the source the plaintext renderer uses to recover readable math.
+- Inner content may use only `sup`, `sub`, `table`/`tbody`/`tr`/`td`, `span`
+  and text, with inline styles. No `img`, `svg`, `math`, `style`, `script` or
+  external URL may appear.
+- `$` is a delimiter only when: the opening `$` is unescaped and followed by a
+  non-whitespace character other than `$`; the closing `$` is unescaped and
+  preceded by a non-whitespace character; the closing `$` is not followed by a
+  digit; and both are on one source line. Anything else is literal text.
+- `\$` renders a literal `$` and never delimits. `\(...\)` and `\[...\]` are
+  not supported and stay literal.
+
+Supported TeX subset (whitespace between tokens is insignificant;
+`\text{...}` preserves its content):
+
+| Construct | Syntax | Rendering |
+|---|---|---|
+| Superscript | `x^2`, `x^{2n}` | `x<sup>2</sup>`, `x<sup>2n</sup>` |
+| Subscript | `x_i`, `x_{i+1}` | `x<sub>i</sub>`, `x<sub>i+1</sub>` |
+| Fraction | `\frac{a}{b}` | inline table, numerator over denominator |
+| Square root | `\sqrt{x}` | `√x`; compound radicand `√(x+1)` |
+| Text | `\text{...}` | escaped literal text |
+| Greek | `\alpha` … `\Omega` | Unicode Greek letters |
+| Operators | `\times \pm \le \ge \ne \infty` | `× ± ≤ ≥ ≠ ∞` |
+| Arrows | `\to \rightarrow \leftarrow \leftrightarrow \Rightarrow \Leftarrow \uparrow \downarrow` | `→ ← ↔ ⇒ ⇐ ↑ ↓` |
+
+Aliases: `\leq` = `\le`, `\geq` = `\ge`, `\neq` = `\ne`. The exact Greek set
+is listed in ADR-017 and the user guide.
+
+Invalid input:
+
+- An unknown command is emitted literally (HTML-escaped) and parsing continues;
+  `$\sum x$` shows `\sum x`.
+- Unbalanced braces or another structural error render the whole expression as
+  escaped literal source inside the wrapper, keeping `data-tex`.
+- An empty `$$` block is not recognized and stays literal.
+- Math problems never raise and never produce a lint warning.
+
+### Display math
+
+- A paragraph becomes `MathBlock` when its trimmed inline content consists only
+  of a `$$`-delimited sequence, on one line (`$$x^2$$`) or across lines.
+- A `$$` sequence that shares a paragraph with other text is literal text.
+- Rendering uses a block wrapper:
+
+  ```html
+  <div class="math math-display" role="math" data-tex="\frac{a}{b}">…</div>
+  ```
+
+  The inner content follows the same subset and rules as inline math.
+
+### Diagrams
+
+- Source: a fenced code block with info string `mermaid`. `Diagram.source` is
+  the fence body verbatim.
+- Header: the first non-empty line is `flowchart TD` or `flowchart LR`.
+- Process node: `ID[Label]`; decision node: `ID{Label}`; `ID` matches
+  `[A-Za-z][A-Za-z0-9_]*`.
+- Edges: `A --> B` (arrow) or `A --- B` (plain connector), with an optional
+  label `|texto|` between the connector and the target: `A -->|Sí| B`.
+- A node referenced only by id uses the id as its label. Nodes may be declared
+  on their own line or inline in an edge.
+- Linear chains and simple branches only. Subgraphs, `classDef`/`class`/
+  `style`, `click`, comments, dotted/thick/bidirectional links, other shapes and
+  multiple diagrams per fence are unsupported.
+- Rendering: a `role="presentation"` table grid with inline styles. `TD` flows
+  top-to-bottom with `↓` arrows; `LR` flows left-to-right with `→` arrows. Node
+  boxes are table cells; decision labels are prefixed with `◇`; edge labels sit
+  next to the arrow glyph (`Sí →`). Node ids are never visible.
+- No `img`, `svg`, `math`, `style`, `script`, data URI or external asset is
+  emitted. `role="presentation"` keeps the grid out of the accessibility tree;
+  the `text/plain` part is the accessible alternative.
+- Invalid or unsupported Mermaid falls back to a plain `Code` block with the
+  original source, `language` cleared so no highlighting is attempted, and no
+  warning.
+
+### Plaintext
+
+- Inline and display math are rendered from `data-tex` / `MathBlock.tex`, not
+  from the HTML: superscripts/subscripts use Unicode when every character has a
+  mapping (`x²`, `x₁`), otherwise `^(...)` / `_(...)`; fractions use `a/b` with
+  parentheses around compound sides (`(a+1)/(b-1)`); square roots use `√x` /
+  `√(x+1)`; Greek and operators use their Unicode characters; `\text{...}`
+  renders its content verbatim.
+- A diagram renders one line per edge in source order: `From → To` or
+  `From — To`, with ` (label)` appended for a labelled edge. A node with no
+  edges renders its label on its own line.
+- Plaintext never contains HTML tags, `$`, `$$`, `\command` or Mermaid syntax.
+
+### Guarantee
+
+For math and diagrams the pipeline must never emit `<img>`, `<svg>`, `<math>`,
+`<object>`, `<embed>`, `<iframe>`, `<style>`, `<link>` or `<script>`, a `data:`
+URI, an external `src`, or CSS `url()`, `@import`, `position`, `flex` or `grid`.
+All visual structure is text, Unicode and nested tables with inline styles.
 
 ## Web playground ↔ render API (browser contract)
 

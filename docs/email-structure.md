@@ -308,6 +308,86 @@ def hello():
 
 ---
 
+## Math (inline)
+
+Expresiones matemáticas dentro de un párrafo o encabezado. Se renderizan con
+`<sup>`, `<sub>`, Unicode y tablas con estilos inline; nunca con imágenes, SVG
+ni MathML. Guía completa: [Math and Diagrams](math-and-diagrams.md).
+
+### Sintaxis
+
+```markdown
+La energía es $E = mc^2$ y la raíz es $\sqrt{x+1}$.
+
+El precio es \$5 (dólar literal).
+```
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| — | — | No es un elemento de bloque: forma parte del texto inline de Paragraph/Heading |
+
+El HTML usa un wrapper `<span class="math" role="math" data-tex="...">` con el
+contenido renderizado dentro. `\$` escapa un dólar literal; `\(...\)` y
+`\[...\]` no están soportados. El subconjunto TeX aceptado está en la
+[guía](math-and-diagrams.md#supported-tex).
+
+---
+
+## MathBlock
+
+Ecuación en bloque. Se escribe como un párrafo que contiene únicamente
+`$$...$$`.
+
+### Sintaxis
+
+```markdown
+$$
+\frac{a}{b}
+$$
+```
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `tex` | `str` | Expresión TeX sin los delimitadores `$$` |
+
+El HTML usa un wrapper de bloque `<div class="math math-display" role="math"
+data-tex="...">`. Un `$$` mezclado con otro texto no se reconoce como bloque.
+
+---
+
+## Diagram
+
+Diagrama de flujo simple. Se escribe en un fence `mermaid` con `flowchart TD`
+o `flowchart LR`.
+
+### Sintaxis
+
+````markdown
+```mermaid
+flowchart TD
+  A[Inicio] --> B{¿Válido?}
+  B -->|Sí| C[Enviar]
+  B -->|No| D[Corregir]
+```
+````
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `source` | `str` | Cuerpo del fence Mermaid, sin las líneas de apertura y cierre |
+
+Se renderiza como una tabla `role="presentation"` con cajas y flechas de
+glifos, estilos inline y sin imágenes ni SVG. Subgrafos, `classDef` y estilos no
+están soportados; si el Mermaid no es válido, el fence cae a un bloque de código
+plano sin warning.
+
+---
+
 ## Link
 
 Enlaces. Referencias a recursos externos.

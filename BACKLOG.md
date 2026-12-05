@@ -205,7 +205,7 @@
 
 ## US-019 — Diagramas y fórmulas como HTML, sin imágenes
 
-- status: pending
+- status: active
 - value: un correo puede incluir matemáticas y diagramas simples que se renderizan en todos los clientes, sin buckets, data URIs ni SVG.
 - acceptance:
   - Subconjunto matemático TeX (`x^2`, `x_i`, `\frac{a}{b}`, `\sqrt{x}`, griego y operadores) renderizado con `<sup>`/`<sub>`, Unicode y tablas con estilos inline.
@@ -214,8 +214,8 @@
   - Sin dependencias de Node, navegadores, imágenes o assets externos.
   - Tests end-to-end y documentación del subconjunto soportado.
 - open questions:
-  - ¿Qué subconjunto exacto de TeX y de Mermaid es suficiente?
-  - ¿Sintaxis de entrada: `$...$`/`$$...$$` y un bloque `::: diagram`?
+  - Resuelto: `$...$` inline y `$$...$$` display; `\$` escapa. Subconjunto TeX de la aceptación + operadores (`\times`, `\pm`, `\le`, `\ge`, `\ne`, `\infty`, flechas, `\text{}`); sin matrices, integrales ni ecuaciones alineadas.
+  - Resuelto: diagramas en fenced ```mermaid (flowchart TD/LR, nodos `A[Texto]`/`A{Decisión}`, aristas `-->`, `---`, etiquetas `|Sí|`); cadenas y ramas simples, sin subgrafos ni estilos.
 
 ## US-020 — Playground web (TypeScript vanilla) integrado con la documentación en GitHub Pages
 
