@@ -82,9 +82,11 @@ only the body is rendered. The output is deterministic byte-for-byte: `\n` line
 endings, no leading or trailing blank lines, exactly one trailing `\n`.
 
 - **Prose** (headings, paragraphs, lists, quotes, images, buttons) wraps at
-  **72 columns**. Long words and URLs are not broken.
+  **72 columns**. Long words and URLs are not broken. A hard break (`<br>`) or
+  soft break collapses to a single space during wrapping.
 - **Links and buttons** render as `text (URL)`; an autolink whose text already
-  equals the URL renders as the URL once.
+  equals the URL renders as the URL once. A `mailto:` autolink whose text is
+  the address also renders once, without the scheme.
 - **Lists**: `- ` for unordered, `1. `, `2. `, ... for ordered, and `☑` / `☐`
   for checked / unchecked task items.
 - **Quotes** prefix every line with `> `. **Dividers** render as `---`.

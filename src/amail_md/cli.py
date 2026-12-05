@@ -26,8 +26,9 @@ Contract:
 - ``lint FILE`` validates markdown and exits ``0`` when clean, ``1`` when the
   linter reports findings, and ``2`` when the input file is missing.
 - ``render FILE`` writes email HTML to stdout by default. ``--text`` emits the
-  plain Markdown source instead, ``--html`` selects HTML explicitly, and
-  ``-o/--output PATH`` writes the result to a file.
+  rendered ``text/plain`` document (ADR-016), never the Markdown source;
+  ``--html`` selects HTML explicitly, and ``-o/--output PATH`` writes the result
+  to a file.
 - ``format FILE`` prints canonical Markdown to stdout. ``--write`` rewrites the
   file in place and ``--check`` only reports whether it would change (exit
   ``0`` already canonical, ``1`` would change, ``2`` missing).
@@ -128,7 +129,10 @@ def render(
     ] = None,
     text: Annotated[
         bool,
-        typer.Option("--text", help="Output text/plain only."),
+        typer.Option(
+            "--text",
+            help="Output rendered text/plain (72-column prose, no Markdown).",
+        ),
     ] = False,
     html: Annotated[
         bool,
@@ -136,16 +140,17 @@ def render(
     ] = False,
 ) -> None:
     """
-    Convert Markdown to email HTML.
+    Convert Markdown to email HTML or plaintext.
 
-    HTML is the default output. ``--text`` selects the plain Markdown source
-    instead, and ``--html`` selects HTML explicitly (it wins when both flags
-    are given).
+    HTML is the default output. ``--text`` selects the rendered ``text/plain``
+    document derived from the email structure (ADR-016), not the Markdown
+    source. ``--html`` selects HTML explicitly and wins when both flags are
+    given. Frontmatter is excluded from both outputs.
 
     Args:
         file: Markdown file path, or ``-`` for stdin.
         output: Destination file; stdout when omitted.
-        text: Emit the plain Markdown source instead of HTML.
+        text: Emit rendered plaintext instead of HTML.
         html: Emit HTML explicitly.
 
     """

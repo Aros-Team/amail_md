@@ -146,12 +146,15 @@ def test_directive_samples_render_without_warnings() -> None:
         assert _sample_by_id(sample_id)["warnings"] == [], sample_id
 
 
-def test_directive_samples_text_field_is_the_authored_source() -> None:
-    """Keep ``text`` as the raw source while directives never reach HTML."""
+def test_directive_samples_text_field_is_rendered_plaintext() -> None:
+    """The text field is rendered plaintext, never the authored source."""
     for sample_id in DIRECTIVE_SAMPLE_IDS:
         sample = _sample_by_id(sample_id)
-        assert sample["text"] == sample["markdown"], sample_id
-        assert ":::" not in sample["html"], sample_id
+        assert sample["text"] != sample["markdown"], sample_id
+        assert ":::" not in sample["text"], sample_id
+        assert "<p>" not in sample["text"], sample_id
+        assert "<a " not in sample["text"], sample_id
+        assert sample["text"].strip(), sample_id
 
 
 def test_every_sample_markdown_has_theme_only_frontmatter() -> None:

@@ -19,7 +19,8 @@ Public API:
     - ``verify_markdown(source)`` — validate markdown through the
       segmenter and linter pipeline.
     - ``markdown_to_email(source, config=None, config_override=False)`` —
-      convert markdown to email-safe HTML with a resolved theme and warnings.
+      convert markdown to email-safe HTML plus rendered plaintext, with a
+      resolved theme and warnings.
     - ``format_markdown(source)`` — normalize Markdown to the house style
       without changing its meaning.
 """
@@ -33,6 +34,7 @@ from amail_md.core.models.email_structure.base import EmailStructure
 from amail_md.core.models.lint.errors import ValidationError
 from amail_md.core.services.configurer.engine import parse_frontmatter, resolve_theme
 from amail_md.core.services.linter.engine import Linter
+from amail_md.core.services.plaintext import render_plaintext
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters.highlight import highlight_warnings
 from amail_md.infrastructure.adapters.parser import get_parser
@@ -148,9 +150,16 @@ def markdown_to_email(
             theme.
 
     Returns:
-        Dict with ``html`` (email-safe HTML), ``text`` (the original source,
-        plaintext generation is pending), ``meta`` (the resolved theme as a
-        mapping), and ``warnings`` (linter findings mapped to source lines).
+        Dict with ``html`` (email-safe HTML), ``text`` (rendered plaintext
+        derived from the ``EmailStructure``, see ADR-016), ``meta`` (the
+        resolved theme as a mapping), and ``warnings`` (linter findings mapped
+        to source lines).
+
+        ``text`` is not the Markdown source and not the HTML with tags
+        stripped. Frontmatter is excluded; only the body is rendered. Prose
+        wraps at 72 columns, links render as ``text (URL)``, tables use tabs,
+        code is indented four spaces, quotes use ``> `` and footnotes use
+        ``[n]``. Output is deterministic and ends with exactly one newline.
 
     """
     from amail_md.core.orchestrator import markdown_to_email_parts
@@ -165,7 +174,7 @@ def markdown_to_email(
 
     return {
         "html": result["html"],
-        "text": source,
+        "text": render_plaintext(result["elements"]),
         "meta": asdict(theme),
         "warnings": _lint_warnings(result["elements"], frontmatter.line_offset),
     }

@@ -91,11 +91,25 @@ class TestCLIRenderCommand:
         assert result.stdout.lower().startswith("<!doctype html>")
         assert "<h1" in result.stdout.lower()
 
-    def test_render_text_flag_outputs_plain_source(self) -> None:
-        """Render with --text should output the plain Markdown source."""
-        result = _run_cli("render", "-", "--text", stdin="# Hello World")
-        assert result.stdout.strip() == "# Hello World"
+    def test_render_text_flag_outputs_rendered_plaintext(self) -> None:
+        """Render with --text should output rendered plaintext, not the source."""
+        result = _run_cli(
+            "render",
+            "-",
+            "--text",
+            stdin="# Hello World\n\nSecond paragraph.",
+        )
+        assert result.stdout.rstrip("\n") == "Hello World\n\nSecond paragraph."
+        assert "# Hello World" not in result.stdout
         assert "<html" not in result.stdout.lower()
+
+    def test_render_text_flag_excludes_frontmatter(self) -> None:
+        """Render with --text should drop frontmatter and render only the body."""
+        source = '---\naccent_color: "#0F766E"\n---\n\n# Body'
+        result = _run_cli("render", "-", "--text", stdin=source)
+        assert result.returncode == 0
+        assert result.stdout.rstrip("\n") == "Body"
+        assert "accent_color" not in result.stdout
 
     def test_render_html_flag_outputs_html(self) -> None:
         """Render with --html should output email HTML."""

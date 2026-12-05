@@ -22,7 +22,7 @@
         "resources_origin": null,
         "text_color": "#151A1A"
       },
-      "text": "---\nfont_family: \"Helvetica, Arial, sans-serif\"\nh1_font_family: \"Georgia, 'Times New Roman', serif\"\nh2_font_family: \"Georgia, 'Times New Roman', serif\"\nbackground_color: \"#FAFAF8\"\ntext_color: \"#151A1A\"\naccent_color: \"#0F766E\"\nborder_radius: \"10px\"\ncontent_width: \"600px\"\n---\n\n# Field Notes\n\nA short monthly digest for people who build *calm*, useful products.\n\n## What shipped\n\n- **Composable templates** for reusable sections\n- **Inline theming** with a single accent color\n- Faster rendering from the Rust parser\n\n---\n\n> Good email is a quiet interface. It gets the reader to the next action\n> without asking for attention it has not earned.\n\n## This month by the numbers\n\n| Metric | Last month | This month |\n| :----- | ---------: | ---------: |\n| Templates shipped | 12 | 18 |\n| Median render time | 41 ms | 29 ms |\n| Teams onboarded | 6 | 9 |\n\nSet `accent_color` once and every link and button follows.\n\n[Read the changelog](https://example.com/changelog){.button}\n",
+      "text": "Field Notes\n\nA short monthly digest for people who build calm, useful products.\n\nWhat shipped\n\n- Composable templates for reusable sections\n- Inline theming with a single accent color\n- Faster rendering from the Rust parser\n\n---\n\n> Good email is a quiet interface. It gets the reader to the next action\n> without asking for attention it has not earned.\n\nThis month by the numbers\n\nMetric\tLast month\tThis month\nTemplates shipped\t12\t18\nMedian render time\t41 ms\t29 ms\nTeams onboarded\t6\t9\n\nSet accent_color once and every link and button follows.\n\nRead the changelog (https://example.com/changelog)\n",
       "warnings": []
     },
     {
@@ -47,7 +47,7 @@
         "resources_origin": null,
         "text_color": "#151A1A"
       },
-      "text": "---\nfont_family: \"Helvetica, Arial, sans-serif\"\nh1_font_family: \"Georgia, 'Times New Roman', serif\"\nbackground_color: \"#FFFFFF\"\ntext_color: \"#151A1A\"\naccent_color: \"#0F766E\"\nborder_radius: \"10px\"\ncontent_width: \"600px\"\n---\n\n# Welcome aboard\n\nThanks for signing up. You now have a clean, Markdown-first way to write email.\n\n## Your first three steps\n\n1. Open the playground and pick a sample.\n2. Edit the Markdown on the left.\n3. Copy the email-safe HTML on the right.\n\n[Open the playground](https://example.com/playground){.button}\n\n---\n\nQuestions? Reply to this email or read the [getting started guide](https://example.com/docs/getting-started).\n",
+      "text": "Welcome aboard\n\nThanks for signing up. You now have a clean, Markdown-first way to write\nemail.\n\nYour first three steps\n\n1. Open the playground and pick a sample.\n2. Edit the Markdown on the left.\n3. Copy the email-safe HTML on the right.\n\nOpen the playground (https://example.com/playground)\n\n---\n\nQuestions? Reply to this email or read the getting started guide\n(https://example.com/docs/getting-started).\n",
       "warnings": []
     },
     {
@@ -72,7 +72,7 @@
         "resources_origin": null,
         "text_color": "#151A1A"
       },
-      "text": "---\nfont_family: \"Helvetica, Arial, sans-serif\"\nh1_font_family: \"Georgia, 'Times New Roman', serif\"\nh2_font_family: \"Georgia, 'Times New Roman', serif\"\nbackground_color: \"#FAFAF8\"\ntext_color: \"#151A1A\"\naccent_color: \"#0F766E\"\nborder_radius: \"10px\"\ncontent_width: \"600px\"\n---\n\n# Introducing the theme editor\n\nOne place to set the font, the accent and the width of every email you send.\n\n::: spacer height=\"24px\"\n:::\n\n::: columns gap=\"24px\"\n\n::: column width=\"50%\"\n**Built for teams.** Share a starting point and keep every message on brand.\n:::\n\n::: column width=\"50%\"\n**Ready in minutes.** Preview real renders before you send anything.\n:::\n\n:::\n\n---\n\n[Try the editor](https://example.com/editor){.button}\n\n[Read the announcement](https://example.com/blog/theme-editor){.button-secondary}\n",
+      "text": "Introducing the theme editor\n\nOne place to set the font, the accent and the width of every email you\nsend.\n\n\nBuilt for teams. Share a starting point and keep every message on brand.\n\nReady in minutes. Preview real renders before you send anything.\n\n---\n\nTry the editor (https://example.com/editor)\n\nRead the announcement (https://example.com/blog/theme-editor)\n",
       "warnings": []
     },
     {
@@ -97,7 +97,7 @@
         "resources_origin": null,
         "text_color": "#151A1A"
       },
-      "text": "---\nfont_family: \"Helvetica, Arial, sans-serif\"\nh1_font_family: \"Georgia, 'Times New Roman', serif\"\nh2_font_family: \"Georgia, 'Times New Roman', serif\"\nbackground_color: \"#FAFAF8\"\ntext_color: \"#151A1A\"\naccent_color: \"#0F766E\"\nborder_radius: \"10px\"\ncontent_width: \"600px\"\n---\n\n# GFM showcase\n\nThis sample exercises **bold**, *italic*, ~~struck~~ and `inline code`, plus\n[a normal link](https://example.com) and a bare autolink:\nhttps://example.com/docs.\n\n::: spacer height=\"24px\"\n:::\n\n## A quick checklist\n\n- [x] Write the Markdown\n- [x] Render the email\n- [ ] Send it to a real inbox\n\n## Alignment at a glance\n\n| Feature | Default | Centered | Right |\n| :------ | :-----: | :------: | ----: |\n| Tables | yes | yes | yes |\n| Lists | yes | yes | yes |\n| Code | yes | yes | yes |\n\n> Markdown is the source. HTML is the destination. The pipeline stays out of\n> your way.\n\n## A small function\n\n```python\ndef greet(name: str) -> str:\n    return f\"Hello, {name}!\"\n```\n\nA footnote keeps long asides out of the flow.[^1]\n\n[^1]: This note is rendered at the end of the document.\n\n## Side by side\n\n::: columns gap=\"24px\"\n\n::: column width=\"50%\"\n**Author once.** Keep a single Markdown source for every message.\n:::\n\n::: column width=\"50%\"\n**Send anywhere.** Table-based HTML survives the pickiest email client.\n:::\n\n:::\n\n[Render this sample](https://example.com/render){.button}\n",
+      "text": "GFM showcase\n\nThis sample exercises bold, italic, struck and inline code, plus a\nnormal link (https://example.com) and a bare autolink:\nhttps://example.com/docs.\n\n\nA quick checklist\n\n- ☑ Write the Markdown\n- ☑ Render the email\n- ☐ Send it to a real inbox\n\nAlignment at a glance\n\nFeature\tDefault\tCentered\tRight\nTables\tyes\tyes\tyes\nLists\tyes\tyes\tyes\nCode\tyes\tyes\tyes\n\n> Markdown is the source. HTML is the destination. The pipeline stays\n> out of your way.\n\nA small function\n\n    def greet(name: str) -> str:\n        return f\"Hello, {name}!\"\n\nA footnote keeps long asides out of the flow.[1]\n\nSide by side\n\nAuthor once. Keep a single Markdown source for every message.\n\nSend anywhere. Table-based HTML survives the pickiest email client.\n\nRender this sample (https://example.com/render)\n\n[1] This note is rendered at the end of the document.\n",
       "warnings": []
     },
     {
@@ -122,7 +122,7 @@
         "resources_origin": null,
         "text_color": "#151A1A"
       },
-      "text": "---\nfont_family: \"Helvetica, Arial, sans-serif\"\nh1_font_family: \"Georgia, 'Times New Roman', serif\"\nbackground_color: \"#FFFFFF\"\ntext_color: \"#151A1A\"\naccent_color: \"#0F766E\"\nborder_radius: \"10px\"\ncontent_width: \"600px\"\n---\n\n# Order confirmed\n\nThanks for your order. Here is what we are preparing.\n\n## Order #A-1042\n\n| Item | Qty | Price |\n| :--- | --: | ----: |\n| Studio notebook | 2 | $24.00 |\n| Fine-line pen | 1 | $8.00 |\n| Shipping | 1 | $4.00 |\n| **Total** | | **$60.00** |\n\n[Track your order](https://example.com/orders/A-1042){.button}\n\n---\n\nNeed to change something? [Contact support](https://example.com/support) within\n24 hours.\n",
+      "text": "Order confirmed\n\nThanks for your order. Here is what we are preparing.\n\nOrder #A-1042\n\nItem\tQty\tPrice\nStudio notebook\t2\t$24.00\nFine-line pen\t1\t$8.00\nShipping\t1\t$4.00\nTotal\t\t$60.00\n\nTrack your order (https://example.com/orders/A-1042)\n\n---\n\nNeed to change something? Contact support (https://example.com/support)\nwithin 24 hours.\n",
       "warnings": []
     },
     {
@@ -147,7 +147,7 @@
         "resources_origin": null,
         "text_color": "#151A1A"
       },
-      "text": "---\nfont_family: \"Helvetica, Arial, sans-serif\"\nh1_font_family: \"Georgia, 'Times New Roman', serif\"\nbackground_color: \"#FFFFFF\"\ntext_color: \"#151A1A\"\naccent_color: \"#0F766E\"\nborder_radius: \"10px\"\ncontent_width: \"600px\"\n---\n\n# Start here\n\nReplace this paragraph with your own message. The frontmatter above controls\nthe font, the accent color and the content width of the rendered email.\n",
+      "text": "Start here\n\nReplace this paragraph with your own message. The frontmatter above\ncontrols the font, the accent color and the content width of the\nrendered email.\n",
       "warnings": []
     }
   ],

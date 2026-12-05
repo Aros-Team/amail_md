@@ -123,6 +123,10 @@ The demo shows the real email elements, not approximations: `gfm-showcase` and
 is always regenerated from those sources with the real library, so the
 playground reflects actual renderer output instead of a hand-written table.
 
+Each sample's `text` field is the rendered plaintext produced by the library
+(72-column prose, links as `text (URL)`, tab-separated tables, indented code),
+not the Markdown source. The playground's **Text** tab shows that value.
+
 From the repository root:
 
 ```bash
@@ -155,7 +159,8 @@ is fixed by the following contract:
   preview frame between fluid width (`100%`) and a `375px` mobile width.
 - **Tabs** — **Markdown**, **HTML** and **Text** share one tab list. Markdown is
   editable; HTML and Text are read-only views of the current render result.
-  The filename label follows the active tab (`.md`, `.html`, `.txt`).
+  Text shows the rendered plaintext, not the Markdown source. The filename
+  label follows the active tab (`.md`, `.html`, `.txt`).
 - **Render** — the Render button, or `Ctrl`/`Cmd` + `Enter` from the editor,
   invokes the injected `RenderHandler`. Each run aborts the previous request
   through an `AbortController`, shows a busy state, and then updates the HTML,
