@@ -24,7 +24,7 @@ The API listens on <http://127.0.0.1:8000>. Interactive docs are available at
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET`  | `/health` | Returns `{"status": "ok"}` when the app is running. |
-| `POST` | `/render` | Accepts `{"markdown": "..."}` and returns `{"html": "..."}`. |
+| `POST` | `/render` | Accepts `{"markdown": "..."}` and returns the rendered result. |
 
 Render a document:
 
@@ -37,11 +37,33 @@ curl -s http://127.0.0.1:8000/render \
 Response:
 
 ```json
-{"html": "<!doctype html>..."}
+{
+  "html": "<!doctype html>...",
+  "text": "# Hello\n\nThis is **bold**.",
+  "meta": {"accent_color": "#2563eb"},
+  "warnings": []
+}
 ```
+
+`html` is always present. `text`, `meta` and `warnings` mirror
+`markdown_to_email(...)`; `warnings` is serialized as plain JSON objects.
 
 Empty or whitespace-only Markdown is rejected with `400`. A missing or
 non-string `markdown` field is rejected by request validation with `422`.
+
+## CORS
+
+The browser playground calls `POST /render` cross-origin, so the app installs
+`CORSMiddleware`. The allowlist comes from `PLAYRUN_ALLOWED_ORIGINS`, a
+comma-separated list. It defaults to
+`http://localhost:5173,http://127.0.0.1:5173`; a blank value falls back to that
+default. The middleware allows `GET`, `POST`, `OPTIONS` and the `Content-Type`
+request header.
+
+```bash
+PLAYRUN_ALLOWED_ORIGINS=https://aros-team.github.io \
+  uv run uvicorn playrun.app:app
+```
 
 ## Docker
 
@@ -112,3 +134,78 @@ echo "$GITHUB_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
 The workflow authenticates with the repository's `GITHUB_TOKEN` and needs the
 `contents: read` and `packages: write` permissions declared in the workflow.
 No registry credentials are stored in the repository.
+
+## Cloud Run deployment (user-owned)
+
+The repository does **not** deploy the playground. Deployment to Google Cloud
+Run is owned by the user or team that hosts the site; CI only builds and
+publishes the container image. The steps below are a runbook, not automation.
+
+### 1. Build and push the image
+
+Run from the repository root. The image is always built from the root context
+(see [Build context](#build-context)).
+
+```bash
+# Variables used by the commands below.
+PROJECT_ID=<gcp-project>
+REGION=<region>
+REPO=<artifact-registry-repo>
+IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/amail-md-playrun"
+TAG=<tag>
+
+# Build, authenticate, push.
+docker build -f playrun/Dockerfile -t "${IMAGE}:${TAG}" .
+gcloud auth configure-docker "${REGION}-docker.pkg.dev"
+docker push "${IMAGE}:${TAG}"
+```
+
+Alternatively, deploy the published GHCR image directly if Cloud Run can pull
+it: `ghcr.io/aros-team/amail-md-playrun:latest`.
+
+### 2. Deploy with an unauthenticated public endpoint
+
+The browser calls the service from a static GitHub Pages site, so the endpoint
+must be public. Set the CORS allowlist to the Pages origin at deploy time.
+
+```bash
+gcloud run deploy amail-md-playrun \
+  --image "${IMAGE}:${TAG}" \
+  --region "${REGION}" \
+  --platform managed \
+  --allow-unauthenticated \
+  --port 8080 \
+  --set-env-vars "PLAYRUN_ALLOWED_ORIGINS=https://aros-team.github.io"
+```
+
+- `--allow-unauthenticated` is required: the playground fetches the API from
+  the browser, not from a backend.
+- `PLAYRUN_ALLOWED_ORIGINS` must include every origin that serves the site
+  (the Pages origin `https://aros-team.github.io`, plus any local or preview
+  origin). The default only covers local Vite development.
+- The container already listens on `8080`; keep `--port 8080` aligned with the
+  Dockerfile.
+
+After the first deploy, copy the service URL from the command output and check
+liveness:
+
+```bash
+curl -s https://<service-url>/health
+```
+
+### 3. Point the site build at the service
+
+`VITE_PLAYGROUND_API_BASE` is injected when the static site is built, not at
+runtime. Use the deployed service URL (no trailing slash) and rebuild the site:
+
+```bash
+VITE_PLAYGROUND_API_BASE=https://<service-url> \
+ SITE_BASE=/amail_md/ \
+  npm run build
+```
+
+An empty `VITE_PLAYGROUND_API_BASE` is valid and leaves the playground on the
+committed fixtures only.
+
+> These commands are documentation for the site owner. The repository and its
+> CI never run `gcloud` and store no Google Cloud credentials.

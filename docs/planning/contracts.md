@@ -60,8 +60,8 @@ Thresholds:
 - **Output:** dict con claves:
   - `html` (str): HTML seguro para email.
   - `text` (str): actualmente la fuente original (texto plano es tema futuro).
-  - `meta` (dict): configuración resuelta (actualmente placeholder `{}`).
-  - `warnings` (list): warnings de lint/parseo (actualmente placeholder `[]`).
+  - `meta` (dict): configuración de tema resuelta (incluye defaults cuando el documento no declara frontmatter).
+  - `warnings` (list): hallazgos de lint/parseo; vacía cuando no hay hallazgos.
 - **Frontmatter/config:** solo configuración del correo (tema/layout/estilos/componentes/variables de plantilla).
   No incluye metadata de envío como `subject`, `preheader`, destinatarios o headers.
 - **Recursos:** se puede declarar `resources-origin` (opcional). Si existe, los recursos relativos se
@@ -220,16 +220,80 @@ deployment runbook lives with `playrun/`.
 ### Live render request
 
 - Endpoint base: `VITE_PLAYGROUND_API_BASE` (absolute `https://` URL injected
-  at build time; an empty value means fixtures only).
+  at build time; an empty or whitespace-only value means fixtures only, and
+  trailing slashes are stripped before use).
 - Request: `POST {base}/render` with
   `Content-Type: application/json` and body `{"markdown": "<source>"}`.
-- Success: `200` with `{"html": "<email-safe HTML document>"}`.
-- Client errors: `400` for empty Markdown and `422` for a missing or non-string
-  `markdown` field; the client surfaces the message without breaking the page.
-- Transport errors (network, CORS, timeout, abort) fall back to the generated
-  fixtures and show an actionable notice.
-- CORS: the Cloud Run service must allow the Pages origin through
-  `PLAYRUN_ALLOWED_ORIGINS`; the browser preflights the JSON `POST`.
+- Default client timeout: **20 000 ms**. The request runs under an
+  `AbortController`; an optional caller `AbortSignal` is combined with the
+  timeout so either one cancels the fetch.
+
+#### Success response
+
+`200` with a JSON object. `html` is always present and required; the other keys
+are defaulted by the server when absent so the payload stays backwards
+compatible.
+
+```json
+{
+  "html": "<!doctype html>...",
+  "text": "source-or-plain-text",
+  "meta": { "accent_color": "#0F766E" },
+  "warnings": [
+    {
+      "line": 3,
+      "column": 1,
+      "code": "LINK_RELATIVE_URL",
+      "message": "Link uses relative URL: /x",
+      "suggestion": "Use an absolute URL",
+      "severity": "warning"
+    }
+  ]
+}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `html` | `string` | Email-safe HTML document; **required**. |
+| `text` | `string` | `markdown_to_email(...)["text"]`; defaults to `""`. |
+| `meta` | `object` | Resolved theme mapping; defaults to `{}`. |
+| `warnings` | `array` | Lint/highlight findings as plain JSON objects; defaults to `[]`. |
+
+#### Server error shapes (FastAPI)
+
+- `400` for empty or whitespace-only Markdown, body `{"detail": "<message>"}`.
+- `422` for a missing or non-string `markdown` field; FastAPI's `detail` is an
+  array of validation objects.
+- The client surfaces the `detail` text without breaking the page.
+
+#### Client error model
+
+`renderMarkdown` rejects with a typed `RenderError` whose `kind` is one of:
+
+| `kind` | When | Extra fields |
+|---|---|---|
+| `http` | Non-2xx response. | `status`, `detail` (joined detail when present). |
+| `network` | Fetch rejects before a response (DNS, CORS, offline). | — |
+| `timeout` | The client timeout elapses first. | — |
+| `aborted` | The caller's `AbortSignal` fires first. | — |
+| `invalid` | Body is not JSON or lacks a string `html`. | — |
+
+- Transport errors (`network`, `timeout`, `aborted`) and `invalid` payloads
+  fall back to the generated fixtures and show an actionable notice; an `http`
+  error is shown as a request failure.
+- `isLiveConfigured` is true only when the trimmed `VITE_PLAYGROUND_API_BASE`
+  is non-empty; otherwise the playground runs on fixtures alone.
+
+#### CORS
+
+- The Cloud Run service must allow the site origin through
+  `PLAYRUN_ALLOWED_ORIGINS`, a comma-separated allowlist. It defaults to
+  `http://localhost:5173,http://127.0.0.1:5173`; blank values fall back to that
+  default. Production sets it to `https://aros-team.github.io`.
+- The middleware allows the methods `GET`, `POST`, `OPTIONS` and the
+  `Content-Type` request header, so the browser preflight for the JSON `POST`
+  succeeds. Origins outside the allowlist receive no
+  `access-control-allow-origin` header.
 
 ### Fixtures and preview isolation
 
