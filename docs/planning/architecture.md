@@ -56,6 +56,22 @@ See `docs/planning/c4/container.puml`.
 
 See `docs/planning/c4/component.puml`.
 
+## Diagram rendering
+
+The C4 diagrams are rendered with PlantUML's **bundled C4 stdlib**, included as
+`<C4/C4_Context>`, `<C4/C4_Container>` and `<C4/C4_Component>` rather than a
+remote C4-PlantUML `master` URL (`https://.../C4-PlantUML/master/C4_*.puml`). This keeps
+rendering offline, reproducible and warning-free: it needs no network access
+and always resolves the C4 macros to the version shipped with the pinned
+PlantUML release.
+
+The upstream `master` branch of C4-PlantUML still declares some variables
+without the `$` prefix (`NEW_C4_STYLE`, `ROUNDED_STYLE`, `NO_LAY_ROTATE`), which
+the current PlantUML engine flags with a yellow "declared without '$' ... is
+deprecated" note on every rendered diagram. Because that is an upstream bug in
+the diagram's include chain — not in our diagram body — the fix is to consume
+the bundled stdlib instead of the remote `master` include.
+
 ## Key flow
 
 Main render flow (Markdown -> HTML):
