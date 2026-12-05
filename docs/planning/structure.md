@@ -29,6 +29,14 @@
 │   ├── harness.py
 │   ├── harness_lib.py
 │   └── build_harness.py
+├── crates/
+│   └── comrak_parser/           (standalone native parser; not wired into src)
+│       ├── Cargo.toml
+│       ├── pyproject.toml       (maturin)
+│       ├── README.md
+│       └── src/
+│           ├── lib.rs           (PyO3 boundary: amail_md_native)
+│           └── parser.rs        (comrak parsing logic + Rust tests)
 ├── src/amail_md/
 │   ├── __init__.py              (public API)
 │   ├── cli.py
@@ -53,6 +61,8 @@
 - **Ports (protocols/interfaces):** `src/amail_md/core/ports/`.
 - **Pipeline logic:** `src/amail_md/core/orchestrator.py` and `core/services/`.
 - **Adapters (external libs):** `src/amail_md/infrastructure/adapters/`.
+- **Native parser crate:** `crates/comrak_parser/` (standalone PyO3 crate; not
+  wired into the pipeline yet).
 - **Tests:** `tests/test_*.py` (pytest, flat naming by element/feature).
 
 ## Conventions

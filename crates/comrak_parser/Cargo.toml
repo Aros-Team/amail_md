@@ -1,0 +1,22 @@
+[package]
+name = "amail-md-native"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "comrak-based Markdown parser exposed to Python via PyO3 for amail-md"
+license = "Apache-2.0"
+readme = "README.md"
+
+[lib]
+name = "amail_md_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+comrak = "1.3.0"
+pyo3 = { version = "0.30.1", optional = true }
+
+[features]
+# maturin builds with default features; `cargo test --no-default-features`
+# drops PyO3 so the pure parsing tests can link without libpython.
+default = ["extension-module"]
+extension-module = ["dep:pyo3", "pyo3/extension-module"]

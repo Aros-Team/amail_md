@@ -19,6 +19,12 @@ venv/
 # Benchmark dependencies (npm)
 /benchmarks/node_modules/
 
+# Rust build artifacts (native parser crate)
+crates/**/target/
+crates/**/*.so
+crates/**/*.pyd
+crates/**/*.dylib
+
 # Generated documentation (build output; never hand-edited)
 site/
 docs/api/
