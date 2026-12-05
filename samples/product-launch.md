@@ -13,9 +13,20 @@ content_width: "600px"
 
 One place to set the font, the accent and the width of every email you send.
 
-| Built for teams | Ready in minutes |
-| :-------------- | :--------------- |
-| Share a starting point and keep every message on brand. | Preview real renders before you send anything. |
+::: spacer height="24px"
+:::
+
+::: columns gap="24px"
+
+::: column width="50%"
+**Built for teams.** Share a starting point and keep every message on brand.
+:::
+
+::: column width="50%"
+**Ready in minutes.** Preview real renders before you send anything.
+:::
+
+:::
 
 ---
 

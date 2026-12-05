@@ -15,6 +15,9 @@ This sample exercises **bold**, *italic*, ~~struck~~ and `inline code`, plus
 [a normal link](https://example.com) and a bare autolink:
 https://example.com/docs.
 
+::: spacer height="24px"
+:::
+
 ## A quick checklist
 
 - [x] Write the Markdown
@@ -43,26 +46,18 @@ A footnote keeps long asides out of the flow.[^1]
 
 [^1]: This note is rendered at the end of the document.
 
-## Layout syntax
+## Side by side
 
-Spacers and columns use the container syntax documented in the email structure
-guide:
+::: columns gap="24px"
 
-```
-::: spacer
+::: column width="50%"
+**Author once.** Keep a single Markdown source for every message.
 :::
 
-::: columns
-
-::: column
-Left column.
-:::
-
-::: column
-Right column.
+::: column width="50%"
+**Send anywhere.** Table-based HTML survives the pickiest email client.
 :::
 
 :::
-```
 
 [Render this sample](https://example.com/render){.button}

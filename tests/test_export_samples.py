@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 # scripts/ is not a package; add it so we can import the exporter module.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -22,6 +23,23 @@ EXPECTED_IDS = [
     "blank",
 ]
 
+DIRECTIVE_SAMPLE_IDS = ("gfm-showcase", "product-launch")
+
+COLUMN_CELL_HTML = {
+    "gfm-showcase": (
+        "<p><strong>Author once.</strong> Keep a single Markdown source for "
+        "every message.</p>",
+        "<p><strong>Send anywhere.</strong> Table-based HTML survives the "
+        "pickiest email client.</p>",
+    ),
+    "product-launch": (
+        "<p><strong>Built for teams.</strong> Share a starting point and keep "
+        "every message on brand.</p>",
+        "<p><strong>Ready in minutes.</strong> Preview real renders before you "
+        "send anything.</p>",
+    ),
+}
+
 THEME_KEYS = {
     "font_family",
     "h1_font_family",
@@ -37,6 +55,14 @@ THEME_KEYS = {
     "content_width",
     "resources-origin",
 }
+
+
+def _sample_by_id(sample_id: str) -> dict[str, Any]:
+    """Return the freshly rendered sample entry for ``sample_id``."""
+    for sample in exporter.build_payload()["samples"]:
+        if sample["id"] == sample_id:
+            return sample
+    raise AssertionError(f"missing sample {sample_id}")
 
 
 def test_exporter_exposes_the_documented_functions() -> None:
@@ -78,6 +104,54 @@ def test_no_sample_renders_a_literal_container_block() -> None:
         assert "<p>::: spacer" not in html, sample["id"]
         assert "<p>::: columns" not in html, sample["id"]
         assert "<p>::: column" not in html, sample["id"]
+
+
+def test_directive_samples_author_real_columns_and_spacer() -> None:
+    """Both demo samples contain real column cells and a 24px spacer."""
+    for sample_id in DIRECTIVE_SAMPLE_IDS:
+        markdown = _sample_by_id(sample_id)["markdown"]
+        lines = [line.strip() for line in markdown.splitlines()]
+        assert '::: columns gap="24px"' in lines, sample_id
+        assert lines.count('::: column width="50%"') == 2, sample_id
+        assert '::: spacer height="24px"' in lines, sample_id
+
+
+def test_directive_samples_render_two_real_columns_with_cell_text() -> None:
+    """Each demo sample renders two 50% columns with its authored cell text."""
+    for sample_id, cell_html in COLUMN_CELL_HTML.items():
+        html = _sample_by_id(sample_id)["html"]
+        assert (
+            html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
+        ), sample_id
+        for snippet in cell_html:
+            assert snippet in html, (sample_id, snippet)
+
+
+def test_directive_samples_render_a_24px_spacer() -> None:
+    """Each demo sample renders the authored spacer as an email-safe gap."""
+    spacer_html = '<div style="height:24px;line-height:24px;">&#8202;</div>'
+    for sample_id in DIRECTIVE_SAMPLE_IDS:
+        assert spacer_html in _sample_by_id(sample_id)["html"], sample_id
+
+
+def test_directive_samples_render_no_literal_container_markers() -> None:
+    """Rendered HTML must never keep an authored ``:::`` marker."""
+    for sample_id in DIRECTIVE_SAMPLE_IDS:
+        assert ":::" not in _sample_by_id(sample_id)["html"], sample_id
+
+
+def test_directive_samples_render_without_warnings() -> None:
+    """The directive demo samples lint clean."""
+    for sample_id in DIRECTIVE_SAMPLE_IDS:
+        assert _sample_by_id(sample_id)["warnings"] == [], sample_id
+
+
+def test_directive_samples_text_field_is_the_authored_source() -> None:
+    """Keep ``text`` as the raw source while directives never reach HTML."""
+    for sample_id in DIRECTIVE_SAMPLE_IDS:
+        sample = _sample_by_id(sample_id)
+        assert sample["text"] == sample["markdown"], sample_id
+        assert ":::" not in sample["html"], sample_id
 
 
 def test_every_sample_markdown_has_theme_only_frontmatter() -> None:

@@ -116,6 +116,13 @@ library and writes `src/data/samples.generated.json`; the typed loader in
 `src/data/samples.ts` exposes them as `samples`, `DEFAULT_SAMPLE_ID` and
 `getSample(id)`.
 
+The demo shows the real email elements, not approximations: `gfm-showcase` and
+`product-launch` contain working `::: columns` / `::: column` layouts and
+`::: spacer` blocks (see
+[`docs/email-structure.md`](../docs/email-structure.md)). The committed fixture
+is always regenerated from those sources with the real library, so the
+playground reflects actual renderer output instead of a hand-written table.
+
 From the repository root:
 
 ```bash
