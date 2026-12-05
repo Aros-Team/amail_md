@@ -10,11 +10,6 @@ participant "Segmenter" as Seg
 participant "MJML Compiler\n(mrml adapter)" as Mjml
 participant "Formatter Engine" as Fmt
 
-note right of Parser
-  engine: comrak (default) / markdown-it-py (fallback),
-  selected by AMAIL_PARSER
-end note
-
 Host -> API: markdown_to_email(source)
 API -> Orch: markdown_to_email_parts(source)
 Orch -> Factory: get_parser()
