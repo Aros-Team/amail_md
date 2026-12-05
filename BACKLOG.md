@@ -85,7 +85,7 @@
 
 ## US-007 — Crear playrun (API) para probar la librería
 
-- status: active
+- status: done
 - value: validar el funcionamiento real de la librería con un caso de uso concreto.
 - acceptance:
   - Existe un proyecto bajo `playrun/` con una API simple en FastAPI.

@@ -188,3 +188,25 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - `--activity ACT-01` green; `--story US-004` green + approved
 - notes:
   - If both --text and --html are passed, --html wins (untested edge, preserved).
+
+## US-007 — Crear playrun (API) para probar la librería
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Added a FastAPI playrun project, Docker packaging with minimal multi-stage non-root image, and GHCR publish workflow.
+- changes:
+  - `playrun/app.py`, `playrun/__init__.py`: FastAPI /health and /render.
+  - `tests/test_playrun.py`: 8 API tests.
+  - `pyproject.toml`, `uv.lock`: playrun extra + dev deps (fastapi/httpx).
+  - `playrun/Dockerfile`, `playrun/.dockerignore`, root `.dockerignore`: minimal multi-stage image.
+  - `playrun/README.md`: API/Docker/GHCR docs.
+  - `.github/workflows/playrun.yml`: build/push ghcr.io/<owner>/amail-md-playrun.
+- evidence:
+  - API tests: 8 passed; full suite 414 passed.
+  - Build context: 337 MB -> 592 KB / 90 files.
+  - Image: 175 MB -> 167 MB; non-root uid 10001.
+  - Smoke: /health 200, /render 200, empty 400.
+  - `--activity ACT-01..05` green; `--story US-007` green + approved.
+- notes:
+  - GHCR push/workflow not exercised (no push).
+  - `playrun/.dockerignore` is redundant for root-context CI (root .dockerignore authoritative).
