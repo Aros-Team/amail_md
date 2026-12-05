@@ -203,6 +203,42 @@ parser.
   renders as plain `<pre><code>` and a warning is reported in the
   `warnings` output. Highlighting never turns a render into a hard failure.
 
+## Web playground ↔ render API (browser contract)
+
+Summary only; the full client behaviour is implemented in ACT-04 and the
+deployment runbook lives with `playrun/`.
+
+### Site layout and base paths
+
+- The playground is served at the site root (`/`) and the docs at `/docs/`.
+- Static assets use the Vite base `/amail_md/` in production builds and `/` in
+  local development. Both are overridable with `SITE_BASE`.
+- Internal links are derived from `import.meta.env.BASE_URL`, never hard-coded
+  with a leading slash. `docsHref()` resolves to `/amail_md/docs/` under the
+  Pages base and `/docs/` in development.
+
+### Live render request
+
+- Endpoint base: `VITE_PLAYGROUND_API_BASE` (absolute `https://` URL injected
+  at build time; an empty value means fixtures only).
+- Request: `POST {base}/render` with
+  `Content-Type: application/json` and body `{"markdown": "<source>"}`.
+- Success: `200` with `{"html": "<email-safe HTML document>"}`.
+- Client errors: `400` for empty Markdown and `422` for a missing or non-string
+  `markdown` field; the client surfaces the message without breaking the page.
+- Transport errors (network, CORS, timeout, abort) fall back to the generated
+  fixtures and show an actionable notice.
+- CORS: the Cloud Run service must allow the Pages origin through
+  `PLAYRUN_ALLOWED_ORIGINS`; the browser preflights the JSON `POST`.
+
+### Fixtures and preview isolation
+
+- Build-time fixtures are generated from the real library with
+  `markdown_to_email` and committed under `web/src/data/`; CI fails when a
+  fresh export differs from the committed file.
+- Rendered email HTML is shown in a sandboxed iframe with no `allow-scripts`
+  permission, so untrusted Markdown cannot execute in the site origin.
+
 ## Internal pipeline contract
 
 - `MarkdownItParser.parse(source) -> list[GenericToken]` (port-backed adapter).

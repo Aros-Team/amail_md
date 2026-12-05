@@ -219,22 +219,24 @@
 
 ## US-020 — Playground web (TypeScript vanilla) integrado con la documentación en GitHub Pages
 
-- status: pending
+- status: active
 - value: cualquiera puede ver cómo renderiza `amail-md` sin instalar Python, y la demo y la documentación viven en un único sitio publicado en GitHub Pages; el playground es la puerta de entrada al proyecto.
 - acceptance:
   - Existe `web/` con una app **TypeScript vanilla** (sin framework UI) empaquetada con Vite; `npm run build` produce el sitio estático.
   - La página principal del sitio es el playground: editor Markdown con resaltado, galería de ejemplos (newsletter, welcome, product launch, GFM showcase, transactional, blank), preview de email en desktop/móvil, pestañas HTML/text, copiar/descargar, presets de tema y modo claro/oscuro.
-  - El HTML mostrado se genera con la **librería real** en tiempo de build mediante `scripts/export_playground_samples.py`; los fixtures son deterministas y CI falla si están desactualizados. Sin backend obligatorio.
-  - El render en vivo es opcional: si `VITE_PLAYGROUND_API` apunta al playrun existente, el botón Render llama `POST /render`; si no está configurado o falla, se usan los fixtures y se indica en la UI.
+  - El render en vivo es la experiencia principal: el playground llama a la API pública de `playrun` (contenedor desplegado por el usuario en **GCP Cloud Run**) a través de `VITE_PLAYGROUND_API_BASE`; los errores de red/CORS se muestran de forma accionable y nunca rompen la página.
+  - El sitio incluye fixtures generados con la librería real en build (`scripts/export_playground_samples.py`) como primer render y como fallback si la API no responde; CI falla si los fixtures están desactualizados.
+  - `playrun` gana CORS configurable (`PLAYRUN_ALLOWED_ORIGINS`) para permitir el origen de GitHub Pages, documentado en `playrun/README.md`; el despliegue en Cloud Run se documenta (sin ejecutarlo desde el repo).
   - Un solo artefacto de GitHub Pages: playground en `/` y documentación en `/docs/`, con enlaces cruzados (Docs/GitHub en el playground; "Playground" en la nav de docs), búsqueda y navegación de docs intactas.
-  - El diseño sigue los tokens del mockup (paper/ink/indigo, Inter + JetBrains Mono, grid de 8 px), es responsive de 360 a 1440 px y cumple foco visible, contraste AA y `prefers-reduced-motion`.
-  - Tests del frontend (lógica de fixtures, tema y navegación) y un smoke test del build; `--fast`/`--changed` del harness no se rompen.
+  - El diseño sigue la dirección visual aprobada: teal como único acento, neutros cálidos, sin morado ni degradados, **pocos elementos** y mucho aire; Inter + JetBrains Mono, grid de 8 px. Responsive de 360 a 1440 px, foco visible, contraste AA y `prefers-reduced-motion`.
+  - Tests del frontend (lógica de fixtures, tema, cliente de API y navegación) y un smoke test del build; `--fast`/`--changed` del harness no se rompen.
   - Documentación actualizada: `docs/planning/structure.md`, `docs/planning/contracts.md`, `README.md`, `playrun/README.md` y la guía de despliegue del sitio.
   - Sin cambios en el runtime de la librería: Node solo se usa para construir el sitio, nunca para usarla.
 - open questions:
-  - Modo de render: fixtures reales generados en build + API en vivo opcional (recomendado) frente a portar el pipeline a WASM.
-  - ¿La URL canónica es `https://aros-team.github.io/amail_md/` con docs en `/docs/` (implica mover el build de zensical a un subpath) o se prefiere playground en `/playground/`?
-  - ¿Se acepta un ADR nuevo para la decisión "sitio web estático + fixtures generados + API opcional"? (requiere aprobación explícita).
+  - Resuelto: render en vivo contra la API de `playrun` desplegada por el usuario en Cloud Run; fixtures reales como fallback y primer paint.
+  - Resuelto: dirección visual teal, sobria y con menos elementos (mockups `studio` y `console`; falta elegir uno).
+  - Pendiente: ¿playground en `/` y docs en `/docs/` (recomendado) o playground en `/playground/`?
+  - Pendiente: ¿se acepta un ADR para "sitio estático + fixtures generados + API en vivo opcional"? (requiere aprobación explícita).
 
 ---
 

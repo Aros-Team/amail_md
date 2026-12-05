@@ -36,6 +36,30 @@
 │   ├── harness.py
 │   ├── harness_lib.py
 │   └── build_harness.py
+├── web/                          (static playground; TypeScript + Vite)
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   ├── index.html
+│   ├── README.md
+│   ├── src/
+│   │   ├── main.ts
+│   │   ├── lib/
+│   │   │   ├── paths.ts          (base path + docs/repo links)
+│   │   │   └── theme.ts          (light/dark resolution + persistence)
+│   │   ├── shell/
+│   │   │   ├── nav.ts
+│   │   │   ├── hero.ts
+│   │   │   └── footer.ts
+│   │   ├── styles/
+│   │   │   ├── tokens.css        (Studio design tokens)
+│   │   │   └── app.css           (shell + layout)
+│   │   └── data/                 (generated fixtures; ACT-02)
+│   ├── tests/
+│   │   ├── paths.test.ts
+│   │   └── theme.test.ts
+│   └── dist/                     (build output; gitignored)
 ├── crates/
 │   └── comrak_parser/           (comrak parser; PyO3 compiled wheel)
 │       ├── Cargo.toml
@@ -85,6 +109,13 @@
   selects comrak or markdown-it via `AMAIL_PARSER`.
 - **CI:** `.github/workflows/comrak-parser.yml` runs cargo fmt/clippy/test and
   builds platform wheels (Linux, macOS, Windows) on Python 3.13.
+- **Web playground:** `web/` is a TypeScript vanilla Vite app. The playground
+  is served at the site root (`/`) and the Zensical docs at `/docs/`; both are
+  published as one GitHub Pages artifact. Node is only a build tool. The live
+  render endpoint comes from `VITE_PLAYGROUND_API_BASE`; build-time fixtures in
+  `web/src/data/` are the first paint and the outage fallback (ADR-013).
+  Playground UI lives in `web/src/playground/` and the API client in
+  `web/src/api/` (later activities).
 - **Benchmarks:** `benchmarks/` holds the scripts, cases and tracked result
   reports.
 - **Tests:** `tests/test_*.py` (pytest, flat naming by element/feature).

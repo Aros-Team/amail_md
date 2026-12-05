@@ -19,6 +19,10 @@ venv/
 # Benchmark dependencies (npm)
 /benchmarks/node_modules/
 
+# Web playground build artifacts
+web/node_modules/
+web/dist/
+
 # Rust build artifacts (native parser crate)
 crates/**/target/
 crates/**/*.so

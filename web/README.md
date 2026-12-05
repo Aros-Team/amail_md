@@ -1,0 +1,81 @@
+# amail-md web
+
+Static playground and documentation entry point for `amail-md`. The playground
+is served at `/`, the Zensical docs at `/docs/`, and both ship as one GitHub
+Pages artifact. Rendering is described in ADR-013.
+
+This directory is **build tooling only**. The Python package never imports Node
+or the web app.
+
+## Requirements
+
+- Node.js 24+
+- npm 11+
+
+## Scripts
+
+Run from `web/`:
+
+```bash
+npm install        # install dependencies (or `npm ci` with the lockfile)
+npm run dev        # local dev server at http://localhost:5173
+npm test           # Vitest, node environment (pure logic)
+npm run typecheck  # tsc --noEmit
+npm run build      # static production build into web/dist/
+npm run preview    # serve the production build locally
+```
+
+`npm run build` only bundles the app; run `npm test` and `npm run typecheck`
+separately (CI runs all three).
+
+## Base path
+
+The Vite base is **`/amail_md/` for production builds** and **`/` during local
+development**, matching the GitHub Pages project URL. Override it with the
+`SITE_BASE` environment variable:
+
+```bash
+SITE_BASE=/ npm run build
+```
+
+Internal links are built from `import.meta.env.BASE_URL` through
+`src/lib/paths.ts`; never hard-code a leading slash.
+
+## Environment variables
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `SITE_BASE` | Vite build | Overrides the site base. Defaults to `/amail_md/` for builds and `/` for dev. |
+| `VITE_PLAYGROUND_API_BASE` | API client (ACT-04) | Absolute `https://` base URL of the deployed `playrun` service. Empty means fixtures only. |
+
+`VITE_PLAYGROUND_API_BASE` is read by the API client introduced in ACT-04; the
+shell in this activity does not call it yet.
+
+## Structure
+
+```text
+web/
+├── index.html            fonts, meta, theme bootstrap
+├── src/
+│   ├── main.ts           mounts nav, hero, workspace card and footer
+│   ├── lib/paths.ts      base-path joining, docs and repo links
+│   ├── lib/theme.ts      light/dark resolution and persistence
+│   ├── shell/            nav, hero and footer renderers
+│   └── styles/           Studio tokens + shell styles
+└── tests/                Vitest (node) tests for pure logic
+```
+
+The playground editor and preview mount inside `<main id="playground">` in a
+later activity. Do not add a UI framework or CSS framework.
+
+## Design contract
+
+- Warm paper `#FAFAF8`, surface `#FFFFFF`, ink `#151A1A`, muted `#64706F`,
+  hairline `#E4E7E5`.
+- One teal accent `#0F766E` with a soft tint `#E8F3F1`.
+- 8px spacing grid, 16px card radius, 10px controls, one soft shadow on the
+  workspace card.
+- Light and dark themes via `[data-theme="dark"]`, persisted under
+  `amail-md:theme`.
+- Visible focus rings, skip link, landmark elements and
+  `prefers-reduced-motion` support.
