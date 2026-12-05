@@ -4,10 +4,7 @@ actor "Developer / Host App" as Host
 participant "CLI\n(amail-md format)" as CLI
 participant "Public API\n(format_markdown)" as API
 participant "Frontmatter Splitter" as FM
-participant "Parser Factory" as Factory
-participant "ComrakParser\n(native default)" as Native
-participant "MarkdownItParser\n(fallback)" as Fallback
-participant "Formatter Engine" as Fmt
+participant "Formatter Engine\n(block grouping + rules)" as Fmt
 
 Host -> API: format_markdown(source)
 note right of Host: or Host -> CLI: amail-md format FILE
@@ -16,20 +13,10 @@ CLI -> API: format_markdown(source)
 API -> FM: split_frontmatter(source)
 FM --> API: (frontmatter, body)
 
-API -> Factory: get_parser()
-alt native available (auto) or AMAIL_PARSER=native
-  Factory --> API: ComrakParser
-  API -> Native: parse(body)
-  Native --> API: list[GenericToken]
-else native missing or AMAIL_PARSER=markdown-it
-  Factory --> API: MarkdownItParser
-  API -> Fallback: parse(body)
-  Fallback --> API: list[GenericToken]
-end
-
-API -> Fmt: format(tokens)
-note right of Fmt: structural spacing, headings,\nlists, tables, inline emphasis
+API -> Fmt: format(body)
+note right of Fmt: fence passthrough; block re-emit\n(heading / table / list / paragraph);\ninline rules on non-code text
 Fmt --> API: canonical body
+
 API -> API: reassemble(frontmatter + canonical body)
 API --> CLI: canonical Markdown
 CLI --> Host: stdout / rewrite (--write) / exit code (--check)

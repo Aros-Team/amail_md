@@ -33,12 +33,8 @@ API --> Host: {html, text, meta, warnings}
 == Alternate entry: canonical format ==
 
 Host -> API: format_markdown(source) / amail-md format
-API -> Factory: get_parser()
-Factory --> API: parser
-API -> Native: parse(body)
-Native --> API: list[GenericToken]
-API -> Fmt: format(tokens)
-Fmt --> API: canonical body
+API -> Fmt: format(source)
+Fmt --> API: canonical Markdown
 API --> Host: canonical Markdown
 
 @enduml
