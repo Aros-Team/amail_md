@@ -30,6 +30,13 @@ Token contract (produced by the comrak crate):
 - ``content``: raw inline source, code literal, alt text or HTML.
 - ``attrs``: mapping of string attributes. ``{.button}`` blocks are already
   attached to the preceding ``link_open`` as ``class``/``color``/etc.
+  GFM state also travels here:
+  task list items are ``list_item_open`` tokens with
+  ``class="task-list-item"`` and ``checked="true"|"false"``; footnote
+  references are ``footnote_ref`` tokens (nesting ``0``, no children) with
+  ``label``; footnote definitions wrap their block children in
+  ``footnote_definition_open``/``footnote_definition_close`` (nesting ``1``/
+  ``-1``) with ``label``.
 - ``info``: fence info string (language) for ``fence`` tokens.
 - ``line``/``column``: one-based source position; ``column`` counts UTF-8 bytes.
 - ``children``: nested inline children, only populated for ``inline`` tokens.

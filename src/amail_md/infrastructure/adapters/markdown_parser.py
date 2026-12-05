@@ -17,6 +17,20 @@ MarkdownItParser adapter: converts markdown to GenericToken list.
 
 Uses markdown-it-py with attrs_plugin for extended syntax support.
 
+GFM parity: the parser enables the ``tasklists`` and ``footnote`` plugins so
+the fallback emits the same GFM state as the comrak adapter. Because those
+plugins shape their tokens differently from comrak, :meth:`parse` normalizes
+them into one contract:
+
+- ``list_item_open`` for a task item carries ``class="task-list-item"`` and
+  ``checked="true"|"false"``; the plugin's ``<input>`` ``html_inline`` child is
+  removed so the state lives in attrs only.
+- ``footnote_ref`` (nesting ``0``, no children) carries ``attrs["label"]``.
+- A footnote definition is ``footnote_definition_open`` /
+  ``footnote_definition_close`` (nesting ``1``/``-1``) around the normal block
+  tokens, with ``attrs["label"]`` on both; markdown-it's block wrapper and
+  anchors are dropped.
+
 Parser reuse: markdown-it keeps no per-source state on the configured
 instance, but sharing a single parser across threads is not part of its
 contract. This adapter therefore keeps one lazily built, configured
@@ -40,6 +54,8 @@ import threading
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from mdit_py_plugins.attrs import attrs_plugin
+from mdit_py_plugins.footnote import footnote_plugin
+from mdit_py_plugins.tasklists import tasklists_plugin
 
 from amail_md.core.ports.generic_token import GenericToken
 
@@ -54,12 +70,15 @@ def _thread_parser() -> MarkdownIt:
     reused for every subsequent parse in that thread.
 
     Returns:
-        A thread-local ``MarkdownIt`` with ``attrs_plugin`` enabled.
+        A thread-local ``MarkdownIt`` with ``attrs_plugin``, ``tasklists`` and
+        ``footnote`` enabled.
 
     """
     parser: MarkdownIt | None = getattr(_PARSER_LOCAL, "parser", None)
     if parser is None:
-        parser = MarkdownIt().use(attrs_plugin)
+        parser = (
+            MarkdownIt().use(attrs_plugin).use(tasklists_plugin).use(footnote_plugin)
+        )
         _PARSER_LOCAL.parser = parser
     return parser
 
@@ -92,7 +111,9 @@ class MarkdownItParser:
 
         """
         tokens = _thread_parser().parse(source)
-        return [self._convert_token(t) for t in tokens]
+        converted = [self._convert_token(t) for t in tokens]
+        self._normalize_gfm_tokens(converted)
+        return converted
 
     def _convert_token(
         self,
@@ -116,6 +137,9 @@ class MarkdownItParser:
         """
         token_line, token_column = self._position(token, line, column)
         attrs = {k: str(v) for k, v in token.attrs.items()} if token.attrs else {}
+        meta_label = token.meta.get("label") if token.meta else None
+        if meta_label is not None and token.type.startswith("footnote"):
+            attrs["label"] = str(meta_label)
 
         children: list[GenericToken] = []
         if token.children:
@@ -136,6 +160,83 @@ class MarkdownItParser:
             line=token_line,
             column=token_column,
         )
+
+    def _normalize_gfm_tokens(self, tokens: list[GenericToken]) -> None:
+        """
+        Normalize markdown-it footnote tokens into the shared GFM contract.
+
+        The ``footnote`` plugin wraps definitions in ``footnote_block_open`` /
+        ``footnote_block_close``, names the definition ``footnote_open`` /
+        ``footnote_close`` and inserts ``footnote_anchor`` tokens. This method
+        drops the wrapper/anchors, renames the definition to
+        ``footnote_definition_open`` / ``footnote_definition_close`` and copies
+        the label recorded on the open token onto the matching close token.
+
+        Args:
+            tokens: Converted top-level tokens, mutated in place.
+
+        """
+        normalized: list[GenericToken] = []
+        labels: list[str] = []
+        for token in tokens:
+            if token.type in {
+                "footnote_block_open",
+                "footnote_block_close",
+                "footnote_anchor",
+            }:
+                continue
+            if token.type == "footnote_open":
+                token.type = "footnote_definition_open"
+                labels.append(token.attrs.get("label", ""))
+                normalized.append(token)
+                continue
+            if token.type == "footnote_close":
+                token.type = "footnote_definition_close"
+                if labels:
+                    token.attrs["label"] = labels.pop()
+                normalized.append(token)
+                continue
+            normalized.append(token)
+
+        tokens[:] = normalized
+        self._normalize_task_items(tokens)
+
+    @staticmethod
+    def _normalize_task_items(tokens: list[GenericToken]) -> None:
+        """
+        Move markdown-it task checkbox state from an ``<input>`` into attrs.
+
+        The ``tasklists`` plugin inserts an ``html_inline`` ``<input>`` as the
+        first inline child and marks the list item with
+        ``class="task-list-item"``. To match comrak, this sets
+        ``checked="true"|"false"`` on the ``list_item_open`` and removes the
+        input child so the checkbox is never passed through as raw HTML.
+
+        Args:
+            tokens: Converted top-level tokens, mutated in place.
+
+        """
+        for index, token in enumerate(tokens):
+            if token.type != "list_item_open":
+                continue
+            if "task-list-item" not in token.attrs.get("class", ""):
+                continue
+            for candidate in tokens[index + 1 :]:
+                if candidate.type == "list_item_close":
+                    break
+                if candidate.type != "inline" or not candidate.children:
+                    continue
+                first = candidate.children[0]
+                if (
+                    first.type != "html_inline"
+                    or "task-list-item-checkbox" not in first.content
+                ):
+                    continue
+                token.attrs["checked"] = (
+                    "true" if 'checked="checked"' in first.content else "false"
+                )
+                del candidate.children[0]
+                break
 
     @staticmethod
     def _position(

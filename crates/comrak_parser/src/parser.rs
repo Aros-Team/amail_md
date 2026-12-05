@@ -161,6 +161,19 @@ pub fn parse_flat(text: &str) -> Vec<u8> {
 /// The `token_type`, `tag` and `nesting` values mirror `markdown-it-py`, so a
 /// token list can be fed to the Python segmenter. Positions are richer than
 /// markdown-it's: they come from comrak's `sourcepos` and are 1-based.
+///
+/// GFM tokens carry their state in [`Token::attrs`], never in a separate field:
+///
+/// - A task list item is emitted as `list_item_open` with
+///   `attrs["class"] = "task-list-item"` and `attrs["checked"]` set to
+///   `"true"` or `"false"` from comrak's `NodeValue::TaskItem` symbol.
+/// - An inline footnote reference is a `footnote_ref`, nesting `0`, with
+///   `attrs["label"]` holding the authored name (`[^name]` -> `"name"`). It has
+///   no children.
+/// - A footnote definition is `footnote_definition_open` (nesting `1`,
+///   `attrs["label"]`) wrapping the normal block tokens (paragraphs, ...) and
+///   closing with `footnote_definition_close` (nesting `-1`,
+///   `attrs["label"]`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Token {
     /// markdown-it-compatible type, e.g. `heading_open`, `inline`, `text`.
@@ -429,6 +442,12 @@ fn inline_node_tokens<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Tok
             }
             vec![image]
         }
+        NodeValue::FootnoteReference(reference) => {
+            // Inline reference: self-closing token, label in attrs, no children.
+            let mut token = Token::new("footnote_ref", "", 0, line, column);
+            token.set_attr("label", reference.name.clone());
+            vec![token]
+        }
         _ => inline_children(node, source),
     }
 }
@@ -523,9 +542,14 @@ fn block_tokens<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Token> {
             ));
             tokens
         }
-        NodeValue::TaskItem(_) => {
+        NodeValue::TaskItem(item) => {
+            // Task items are list items whose checkbox state travels in attrs.
             let mut open = Token::new("list_item_open", "li", 1, line, column);
             open.set_attr("class", "task-list-item");
+            open.set_attr(
+                "checked",
+                if item.symbol.is_some() { "true" } else { "false" },
+            );
             let mut tokens = vec![open];
             tokens.extend(block_children(node, source));
             tokens.push(Token::new(
@@ -535,6 +559,18 @@ fn block_tokens<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Token> {
                 end_line,
                 end_column,
             ));
+            tokens
+        }
+        NodeValue::FootnoteDefinition(definition) => {
+            // Definitions are block containers; the label travels in attrs.
+            let mut open = Token::new("footnote_definition_open", "", 1, line, column);
+            open.set_attr("label", definition.name.clone());
+            let mut tokens = vec![open];
+            tokens.extend(block_children(node, source));
+            let mut close =
+                Token::new("footnote_definition_close", "", -1, end_line, end_column);
+            close.set_attr("label", definition.name.clone());
+            tokens.push(close);
             tokens
         }
         NodeValue::CodeBlock(code) => {
@@ -1153,5 +1189,82 @@ mod token_tests {
         assert_eq!((heading.line, heading.column), (1, 1));
         assert_eq!((paragraph.line, paragraph.column), (3, 1));
         assert_eq!((link.line, link.column), (5, 5));
+    }
+
+    #[test]
+    fn task_item_checked_and_unchecked_set_the_checked_attr() {
+        let checked = parse_tokens("- [x] done\n");
+        let unchecked = parse_tokens("- [ ] todo\n");
+
+        let checked_open = find(&checked, "list_item_open");
+        assert_eq!(attr(checked_open, "class"), Some("task-list-item"));
+        assert_eq!(attr(checked_open, "checked"), Some("true"));
+
+        let unchecked_open = find(&unchecked, "list_item_open");
+        assert_eq!(attr(unchecked_open, "class"), Some("task-list-item"));
+        assert_eq!(attr(unchecked_open, "checked"), Some("false"));
+    }
+
+    #[test]
+    fn mixed_task_and_normal_items_keep_distinct_item_tokens() {
+        let tokens = parse_tokens("- [x] done\n- normal\n- [ ] todo\n");
+
+        let items: Vec<&Token> = tokens
+            .iter()
+            .filter(|token| token.token_type == "list_item_open")
+            .collect();
+
+        assert_eq!(items.len(), 3);
+        assert_eq!(attr(items[0], "checked"), Some("true"));
+        assert_eq!(attr(items[1], "class"), None);
+        assert_eq!(attr(items[1], "checked"), None);
+        assert_eq!(attr(items[2], "checked"), Some("false"));
+    }
+
+    #[test]
+    fn footnote_reference_emits_label_attr_and_no_children() {
+        let tokens = parse_tokens("Text[^note]\n\n[^note]: A note.\n");
+
+        let inline = inline(&tokens);
+        let reference = inline
+            .children
+            .iter()
+            .find(|child| child.token_type == "footnote_ref")
+            .expect("footnote_ref child");
+
+        assert_eq!(reference.nesting, 0);
+        assert_eq!(attr(reference, "label"), Some("note"));
+        assert!(reference.children.is_empty());
+    }
+
+    #[test]
+    fn footnote_definition_emits_open_label_children_and_close() {
+        let tokens = parse_tokens("Text[^note]\n\n[^note]: A **note**.\n");
+
+        let open_index = tokens
+            .iter()
+            .position(|token| token.token_type == "footnote_definition_open")
+            .expect("footnote_definition_open");
+        let close_index = tokens
+            .iter()
+            .position(|token| token.token_type == "footnote_definition_close")
+            .expect("footnote_definition_close");
+
+        let open = &tokens[open_index];
+        assert_eq!(open.nesting, 1);
+        assert_eq!(attr(open, "label"), Some("note"));
+
+        let inner: Vec<&str> = tokens[open_index + 1..close_index]
+            .iter()
+            .map(|token| token.token_type)
+            .collect();
+        assert_eq!(
+            inner,
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+
+        let close = &tokens[close_index];
+        assert_eq!(close.nesting, -1);
+        assert_eq!(attr(close, "label"), Some("note"));
     }
 }
