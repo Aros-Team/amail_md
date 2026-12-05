@@ -28,6 +28,9 @@ Contract:
 - ``render FILE`` writes email HTML to stdout by default. ``--text`` emits the
   plain Markdown source instead, ``--html`` selects HTML explicitly, and
   ``-o/--output PATH`` writes the result to a file.
+- ``format FILE`` prints canonical Markdown to stdout. ``--write`` rewrites the
+  file in place and ``--check`` only reports whether it would change (exit
+  ``0`` already canonical, ``1`` would change, ``2`` missing).
 - ``FILE`` may be ``-`` to read from stdin.
 - Command output goes to stdout; errors go to stderr.
 
@@ -157,6 +160,55 @@ def render(
         output.write_text(content, encoding="utf-8")
     else:
         typer.echo(content)
+
+
+@app.command("format")
+def format_command(
+    file: Annotated[
+        str,
+        typer.Argument(help="Markdown file, or - for stdin."),
+    ],
+    write: Annotated[
+        bool,
+        typer.Option("--write", help="Rewrite the file in place."),
+    ] = False,
+    check: Annotated[
+        bool,
+        typer.Option("--check", help="Check formatting; exit 1 if it would change."),
+    ] = False,
+) -> None:
+    """
+    Normalize a Markdown email template to the house style.
+
+    Prints the canonical Markdown to stdout by default. ``--write`` rewrites the
+    file in place. ``--check`` does not write and exits ``0`` when the file is
+    already canonical, ``1`` when formatting would change it, and ``2`` when the
+    file is missing.
+
+    Args:
+        file: Markdown file path, or ``-`` for stdin.
+        write: Rewrite the input file with the canonical Markdown.
+        check: Report whether the input is already canonical without writing.
+
+    Raises:
+        typer.Exit: With code ``1`` when ``--check`` finds a change, or ``2``
+            when the input file is missing.
+
+    """
+    from amail_md import format_markdown
+
+    source = _read_input(file)
+    formatted = format_markdown(source)
+
+    if check:
+        raise typer.Exit(code=0 if formatted == source else 1)
+
+    if write:
+        if file != "-":
+            Path(file).write_text(formatted, encoding="utf-8")
+        return
+
+    typer.echo(formatted, nl=False)
 
 
 def main() -> None:

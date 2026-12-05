@@ -20,6 +20,8 @@ Public API:
       segmenter and linter pipeline.
     - ``markdown_to_email(source, config=None, config_override=False)`` —
       convert markdown to email-safe HTML with a resolved theme and warnings.
+    - ``format_markdown(source)`` — normalize Markdown to the house style
+      without changing its meaning.
 """
 
 from __future__ import annotations
@@ -209,6 +211,34 @@ def _lint_warnings(
 
     """
     return _offset_findings(Linter().run(elements), line_offset)
+
+
+def format_markdown(source: str) -> str:
+    """
+    Normalize Markdown to the canonical house style.
+
+    This is a pure function: it maps a Markdown string to another Markdown
+    string with no I/O or hidden state. It normalizes block spacing, headings,
+    lists, tables, inline emphasis and attribute lists, while leaving the
+    meaning of the document unchanged. Leading YAML frontmatter and the content
+    of fenced code blocks are preserved byte-for-byte.
+
+    The formatter is token/block aware and reuses the same parser strategy as
+    the render pipeline (native comrak by default, markdown-it fallback), but
+    it does not require ``typer`` or any optional CLI dependency.
+
+    Args:
+        source: Markdown source with optional YAML frontmatter.
+
+    Returns:
+        The same document in canonical Markdown form.
+
+    """
+    from amail_md.core.services.formatter.engine import (
+        format_markdown as _format_markdown,
+    )
+
+    return _format_markdown(source)
 
 
 def main() -> None:
