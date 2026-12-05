@@ -130,21 +130,18 @@
 
 ## US-010 — Soporte completo de Markdown + elementos personalizados
 
-- status: pending
+- status: active
 - value: `amail-md` cubre todo el Markdown que un autor espera y los elementos propios de email, con renderizado profesional y eficiente.
 - acceptance:
   - Tablas GFM end-to-end (headers, filas, alineación, email-safe).
-  - Cobertura GFM base acordada (task lists, tachado, autolinks, footnotes, etc.).
-  - Bloques de código con resaltado de sintaxis compatible email.
-  - Diagramas Mermaid renderizados de forma email-safe.
-  - Matemáticas LaTeX renderizadas de forma email-safe.
+  - Cobertura GFM base acordada (task lists, tachado, autolinks, footnotes, emoji).
+  - Render inline real: `**bold**`, `_italic_`, `~~strike~~`, código inline y enlaces dentro de párrafos y headings.
+  - Bloques de código con resaltado de sintaxis compatible email (Pygments, estilos inline).
   - Elementos personalizados existentes (botones, columnas, spacer, etc.) siguen funcionando.
   - Tests end-to-end por cada familia de elementos.
-  - Fallback/warning claro cuando un renderer opcional no esté disponible (nunca texto crudo).
+  - Fallback/warning claro cuando el resaltado opcional no esté disponible (nunca texto crudo).
 - open questions:
-  - ¿Mermaid/LaTeX como extras opcionales (recomendado) o parte del core?
-  - ¿Qué subconjunto exacto de GFM entra en el alcance inicial?
-  - ¿Salida de Mermaid/LaTeX en PNG, SVG o ambos?
+  - Ninguna (resueltas: GFM completo; Pygments como extra `[highlight]`; Mermaid/LaTeX fuera de alcance, ver US-019).
 
 ---
 
@@ -203,6 +200,22 @@
   - Decisión: wheel separado como dependencia (elegido) vs wheel único mixto.
 
 ---
+
+---
+
+## US-019 — Diagramas y fórmulas como HTML, sin imágenes
+
+- status: pending
+- value: un correo puede incluir matemáticas y diagramas simples que se renderizan en todos los clientes, sin buckets, data URIs ni SVG.
+- acceptance:
+  - Subconjunto matemático TeX (`x^2`, `x_i`, `\frac{a}{b}`, `\sqrt{x}`, griego y operadores) renderizado con `<sup>`/`<sub>`, Unicode y tablas con estilos inline.
+  - Diagramas simples (flowchart TD/LR) renderizados como grid de tablas con cajas y flechas de glifos.
+  - Degradación a texto plano legible en el MIME `text/plain`.
+  - Sin dependencias de Node, navegadores, imágenes o assets externos.
+  - Tests end-to-end y documentación del subconjunto soportado.
+- open questions:
+  - ¿Qué subconjunto exacto de TeX y de Mermaid es suficiente?
+  - ¿Sintaxis de entrada: `$...$`/`$$...$$` y un bloque `::: diagram`?
 
 ## How to add a story
 
