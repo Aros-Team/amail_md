@@ -11,9 +11,8 @@ their own elements. Mixed content stays one paragraph with every text run
 preserved and links/autolinks/images rendered in place; headings never extract
 standalone elements.
 
-Both parsers are exercised where practical: the default comrak path through
-``markdown_to_email`` and the ``MarkdownItParser`` fallback through the
-serializer, to prove parity for the constructs both parsers support.
+The comrak parser is exercised through ``markdown_to_email`` and the
+serializer; it is the only parser (ADR-015).
 
 Test naming: test_<unit>_<behavior>_<condition>.
 AAA pattern: Arrange -> Act -> Assert.
@@ -34,7 +33,6 @@ from amail_md.core.services.segmenter.inline import (
     serialize_inline_with_refs,
 )
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 
 
 def _inline_children(parser: object, source: str) -> list[GenericToken]:
@@ -166,45 +164,6 @@ class TestInlineLinksAndBreaks:
         elements = segment(ComrakParser().parse("line one\nline two"))
 
         assert elements[0].text == "line one\nline two"
-
-
-class TestInlineFallbackParserParity:
-    """The markdown-it fallback produces the same inline HTML subset."""
-
-    def test_fallback_strong_and_em_parity(self) -> None:
-        """markdown-it must serialize strong/em identically to comrak."""
-        source = "**bold** and _em_"
-        comrak = _inline_children(ComrakParser(), source)
-        fallback = _inline_children(MarkdownItParser(), source)
-
-        assert serialize_inline(comrak) == serialize_inline(fallback)
-        assert serialize_inline(fallback) == "<strong>bold</strong> and <em>em</em>"
-
-    def test_fallback_code_span_parity(self) -> None:
-        """markdown-it must serialize code spans identically to comrak."""
-        source = "run `code` now"
-        comrak = _inline_children(ComrakParser(), source)
-        fallback = _inline_children(MarkdownItParser(), source)
-
-        assert serialize_inline(comrak) == serialize_inline(fallback)
-        assert serialize_inline(fallback) == "run <code>code</code> now"
-
-    def test_fallback_link_parity(self) -> None:
-        """markdown-it must serialize inline links identically to comrak."""
-        source = "[label](https://example.com)"
-        comrak = _inline_children(ComrakParser(), source)
-        fallback = _inline_children(MarkdownItParser(), source)
-
-        assert serialize_inline(comrak) == serialize_inline(fallback)
-
-    def test_fallback_escaping_parity(self) -> None:
-        """markdown-it must escape raw HTML identically to comrak."""
-        source = "before <script>alert(1)</script> after"
-        comrak = _inline_children(ComrakParser(), source)
-        fallback = _inline_children(MarkdownItParser(), source)
-
-        assert serialize_inline(comrak) == serialize_inline(fallback)
-        assert "<script>" not in serialize_inline(fallback)
 
 
 class TestMixedInlineParagraphs:
@@ -339,39 +298,6 @@ class TestHeadingMixedInline:
         assert elements[0].text == '<a href="https://example.com">our site</a>'
 
 
-class TestMixedInlineFallbackParserParity:
-    """The markdown-it fallback keeps mixed content identical to comrak."""
-
-    def test_fallback_mixed_link_paragraph_parity(self) -> None:
-        """Both parsers keep text and the inline link in one paragraph."""
-        source = "Visit [our site](https://example.com) now"
-
-        comrak = _segment(ComrakParser(), source)
-        fallback = _segment(MarkdownItParser(), source)
-
-        assert len(fallback) == 1
-        assert type(fallback[0]) is Paragraph
-        assert fallback[0].text == comrak[0].text
-        assert fallback[0].text == (
-            'Visit <a href="https://example.com">our site</a> now'
-        )
-
-    def test_fallback_mixed_image_paragraph_parity(self) -> None:
-        """Both parsers keep text and the inline image in one paragraph."""
-        source = "Text before ![A cat](https://e.com/a.png) after"
-
-        comrak = _segment(ComrakParser(), source)
-        fallback = _segment(MarkdownItParser(), source)
-
-        assert len(fallback) == 1
-        assert type(fallback[0]) is Paragraph
-        assert fallback[0].text == comrak[0].text
-        assert fallback[0].text == (
-            'Text before <img src="https://e.com/a.png" alt="A cat" '
-            'style="max-width:100%;height:auto"> after'
-        )
-
-
 class TestInlineRefs:
     """The serializer records typed refs with source positions."""
 
@@ -430,10 +356,3 @@ class TestInlineRefs:
         elements = _segment(ComrakParser(), "Just plain text")
 
         assert elements[0].inline_refs == []
-
-    def test_fallback_parser_records_ref_lines(self) -> None:
-        """The markdown-it fallback refines link lines like comrak does."""
-        elements = _segment(MarkdownItParser(), "[Same](/page)\n[Same](/page)\n")
-
-        assert [ref.line for ref in elements[0].inline_refs] == [1, 2]
-        assert all(ref.column >= 1 for ref in elements[0].inline_refs)

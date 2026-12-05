@@ -50,11 +50,10 @@ def markdown_to_email_parts(source: str, theme: Theme | None = None) -> Pipeline
     Convert markdown to EmailStructure list, MJML, and HTML.
 
     This is the internal pipeline orchestrator. It parses the already
-    frontmatter-free markdown with the parser selected by
-    :func:`~amail_md.infrastructure.adapters.parser.get_parser` (comrak when
-    available, markdown-it otherwise, following ``AMAIL_PARSER``),
-    segments into EmailStructure objects, and compiles to MJML/HTML with the
-    resolved theme applied.
+    frontmatter-free markdown with the comrak parser returned by
+    :func:`~amail_md.infrastructure.adapters.parser.get_parser`, segments into
+    EmailStructure objects, and compiles to MJML/HTML with the resolved theme
+    applied.
 
     Args:
         source: Markdown body (frontmatter already stripped by the caller).

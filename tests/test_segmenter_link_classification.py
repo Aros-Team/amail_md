@@ -14,12 +14,12 @@ from __future__ import annotations
 from amail_md.core.models.email_structure.button import Button
 from amail_md.core.models.email_structure.link import Link
 from amail_md.core.services.segmenter.engine import segment
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
+from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
 
 
 def _segment(source: str) -> list[object]:
     """Parse markdown and run the segmenter pipeline."""
-    parser = MarkdownItParser()
+    parser = ComrakParser()
     return list(segment(parser.parse(source)))
 
 

@@ -16,7 +16,6 @@ from amail_md.core.ports.generic_token import GenericToken
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters import comrak_parser
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 from amail_md.infrastructure.adapters.parser import (
     ParserUnavailableError,
     get_parser,
@@ -66,11 +65,6 @@ def _install_fake_comrak(
     module.parse_tokens = parse_tokens  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, COMRAK_MODULE, module)
     return calls
-
-
-def _drop_comrak(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make importing ``amail_md_comrak`` fail deterministically."""
-    monkeypatch.setitem(sys.modules, COMRAK_MODULE, None)
 
 
 def test_comrak_parser_parse_converts_nested_tokens_exactly(
@@ -181,75 +175,41 @@ def test_comrak_parser_parse_preserves_button_color_attrs(
     }
 
 
-def test_get_parser_auto_selects_comrak_when_available(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """``auto`` must pick the comrak adapter when the extension imports."""
+def test_get_parser_returns_comrak(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``get_parser()`` always returns the comrak adapter."""
     _install_fake_comrak(monkeypatch)
-    monkeypatch.setenv("AMAIL_PARSER", "auto")
 
     assert isinstance(get_parser(), ComrakParser)
 
 
-def test_get_parser_auto_falls_back_when_comrak_missing(
+def test_get_parser_raises_when_comrak_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``auto`` must fall back to markdown-it when the extension is missing."""
-    _drop_comrak(monkeypatch)
-    monkeypatch.setenv("AMAIL_PARSER", "auto")
-
-    assert isinstance(get_parser(), MarkdownItParser)
-
-
-def test_get_parser_defaults_to_auto_when_env_is_unset(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An unset ``AMAIL_PARSER`` behaves as ``auto`` and can fall back."""
-    _drop_comrak(monkeypatch)
-    monkeypatch.delenv("AMAIL_PARSER", raising=False)
-
-    assert isinstance(get_parser(), MarkdownItParser)
-
-
-def test_get_parser_markdown_it_selection_ignores_comrak(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """``markdown-it`` must win even when the comrak extension is importable."""
-    _install_fake_comrak(monkeypatch)
-    monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
-
-    assert isinstance(get_parser(), MarkdownItParser)
-
-
-def test_get_parser_comrak_selection_raises_when_missing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An explicit ``comrak`` request must not silently fall back."""
-    _drop_comrak(monkeypatch)
-    monkeypatch.setenv("AMAIL_PARSER", "comrak")
+    """A missing extension raises ``ParserUnavailableError`` instead of falling back."""
+    monkeypatch.setattr(comrak_parser, "comrak_available", lambda: False)
 
     with pytest.raises(ParserUnavailableError, match=COMRAK_MODULE):
         get_parser()
 
 
-def test_get_parser_rejects_unknown_selection(
+def test_get_parser_ignores_markdown_it_env_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An unknown ``AMAIL_PARSER`` value must be reported, not guessed."""
+    """``AMAIL_PARSER=markdown-it`` no longer changes the parser."""
+    _install_fake_comrak(monkeypatch)
+    monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
+
+    assert isinstance(get_parser(), ComrakParser)
+
+
+def test_get_parser_ignores_invalid_env_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An invalid ``AMAIL_PARSER`` value is ignored, not rejected."""
+    _install_fake_comrak(monkeypatch)
     monkeypatch.setenv("AMAIL_PARSER", "rust")
 
-    with pytest.raises(ValueError, match="AMAIL_PARSER"):
-        get_parser()
-
-
-def test_get_parser_explicit_selection_overrides_environment(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An explicit selection argument takes precedence over the environment."""
-    _install_fake_comrak(monkeypatch)
-    monkeypatch.setenv("AMAIL_PARSER", "comrak")
-
-    assert isinstance(get_parser("markdown-it"), MarkdownItParser)
+    assert isinstance(get_parser(), ComrakParser)
 
 
 def test_verify_markdown_uses_parser_factory(
@@ -261,7 +221,7 @@ def test_verify_markdown_uses_parser_factory(
     class RecordingParser:
         def parse(self, source: str) -> list[GenericToken]:
             calls.append(source)
-            return MarkdownItParser().parse(source)
+            return ComrakParser().parse(source)
 
     monkeypatch.setattr(amail_md, "get_parser", lambda: RecordingParser())
     source = "# Title\n\nBody\n"
@@ -279,7 +239,7 @@ def test_markdown_to_email_parts_uses_parser_factory(
     class RecordingParser:
         def parse(self, source: str) -> list[GenericToken]:
             calls.append(source)
-            return MarkdownItParser().parse(source)
+            return ComrakParser().parse(source)
 
     monkeypatch.setattr(orchestrator, "get_parser", lambda: RecordingParser())
 
@@ -287,26 +247,6 @@ def test_markdown_to_email_parts_uses_parser_factory(
 
     assert calls == ["# Title\n"]
     assert [type(element).__name__ for element in result["elements"]] == ["Heading"]
-
-
-def test_verify_markdown_works_with_fallback_parser(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The public verifier must run through the selected markdown-it fallback."""
-    _drop_comrak(monkeypatch)
-    monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
-    captured: dict[str, object] = {}
-    real_get_parser = amail_md.get_parser
-
-    def recording_get_parser() -> object:
-        parser = real_get_parser()
-        captured["parser"] = parser
-        return parser
-
-    monkeypatch.setattr(amail_md, "get_parser", recording_get_parser)
-
-    assert verify_markdown("# Title\n\nBody\n") == []
-    assert isinstance(captured["parser"], MarkdownItParser)
 
 
 def test_comrak_parser_real_comrak_converts_tokens() -> None:
@@ -349,21 +289,7 @@ def test_comrak_parser_real_comrak_preserves_button_attrs() -> None:
     assert elements[0].text == "Shop"
 
 
-def test_project_venv_auto_selects_real_comrak(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The default dependency must make ``auto`` resolve to the real comrak parser."""
-    monkeypatch.delenv("AMAIL_PARSER", raising=False)
-
+def test_project_venv_uses_real_comrak() -> None:
+    """The project venv must expose the real comrak parser."""
     assert comrak_parser.comrak_available()
     assert isinstance(get_parser(), ComrakParser)
-
-
-def test_project_venv_markdown_it_remains_explicit_fallback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Explicit ``markdown-it`` must win even with the real comrak wheel installed."""
-    assert comrak_parser.comrak_available()
-    monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
-
-    assert isinstance(get_parser(), MarkdownItParser)

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 r"""
-Benchmark the native comrak parser against the Python markdown-it parser.
+Benchmark the comrak PyO3 extension and its Python adapter.
 
-The native extension is parse-only and is not wired into ``amail_md`` yet, so
-this script compares ``amail_md_native`` directly with ``MarkdownItParser``.
-It measures the parse-only helpers and ``parse_tokens`` against
-``MarkdownItParser.parse`` (the markdown-it token list).
-Run it with the interpreter of the temporary venv that has the extension built:
+comrak is the only parser (ADR-015). This script measures the raw extension
+helpers (``parse_count``, ``parse_positions``, ``parse_flat``, ``parse_tokens``)
+against ``ComrakParser.parse``, the adapter that converts ``parse_tokens`` output
+into ``GenericToken`` objects.
 
-    PYTHONPATH=src /tmp/amail-native-venv/bin/python \\
-        benchmarks/bench_native_parser.py --warmup 5 --runs 30
+Run it with an interpreter that has the extension built::
+
+    PYTHONPATH=src uv run python benchmarks/bench_native_parser.py \
+        --warmup 5 --runs 30
 """
 
 from __future__ import annotations
@@ -26,16 +27,19 @@ from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
+from amail_md.infrastructure.adapters.comrak_parser import (
+    COMRAK_MODULE_NAME,
+    ComrakParser,
+    comrak_available,
+)
 
 try:
-    import amail_md_native
+    import amail_md_comrak
 except ImportError as exc:
     raise SystemExit(
-        "amail_md_native is not importable. Build the crate with "
-        "`VIRTUAL_ENV=/tmp/amail-native-venv "
-        "/tmp/amail-native-venv/bin/maturin develop --release` inside "
-        "crates/comrak_parser, then run this script with that interpreter."
+        "amail_md_comrak is not importable. Build the crate with "
+        "`uv sync` or `maturin develop --release` inside crates/comrak_parser, "
+        "then run this script with that interpreter."
     ) from exc
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -44,38 +48,38 @@ GFM_FALLBACK = Path("/tmp/lint-bench-cases/gfm.md")
 CASES = ("small", "medium", "large", "stress", "many-errors", "gfm")
 DEFAULT_WARMUP = 5
 DEFAULT_RUNS = 30
-NATIVE_TOOL = "amail_md_native"
-PYTHON_TOOL = "markdown-it-py"
+NATIVE_TOOL = COMRAK_MODULE_NAME
+ADAPTER_TOOL = "amail-md ComrakParser"
 
 Operation = Callable[[str], object]
 SizeOf = Callable[[object], int]
 
-_PYTHON_PARSER = MarkdownItParser()
+_ADAPTER = ComrakParser()
 
 
-def python_parse(source: str) -> object:
-    """Parse with the current Python adapter and return its token list."""
-    return _PYTHON_PARSER.parse(source)
+def adapter_parse(source: str) -> object:
+    """Parse with the Python adapter and return its GenericToken list."""
+    return _ADAPTER.parse(source)
 
 
 def native_count(source: str) -> object:
     """Return the native AST node count."""
-    return int(amail_md_native.parse_count(source))
+    return int(amail_md_comrak.parse_count(source))
 
 
 def native_positions(source: str) -> object:
     """Return the native position list."""
-    return amail_md_native.parse_positions(source)
+    return amail_md_comrak.parse_positions(source)
 
 
 def native_flat(source: str) -> object:
     """Return the native little-endian position bytes."""
-    return amail_md_native.parse_flat(source)
+    return amail_md_comrak.parse_flat(source)
 
 
 def native_tokens(source: str) -> object:
-    """Return the native markdown-it-compatible token list."""
-    return amail_md_native.parse_tokens(source)
+    """Return the native token dict list."""
+    return amail_md_comrak.parse_tokens(source)
 
 
 def size_of_list(result: object) -> int:
@@ -96,7 +100,7 @@ def size_of_int(result: object) -> int:
 
 
 OPERATIONS: dict[str, tuple[Operation, SizeOf]] = {
-    "markdown_it": (python_parse, size_of_list),
+    "adapter": (adapter_parse, size_of_list),
     "native_count": (native_count, size_of_int),
     "native_positions": (native_positions, size_of_list),
     "native_flat": (native_flat, size_of_records),
@@ -133,9 +137,9 @@ def percentile(values: list[float], fraction: float) -> float:
 
 def validate_native(case: str, source: str) -> int:
     """Check the native contract for one case and return its node count."""
-    nodes = int(amail_md_native.parse_count(source))
-    positions = amail_md_native.parse_positions(source)
-    flat = amail_md_native.parse_flat(source)
+    nodes = int(amail_md_comrak.parse_count(source))
+    positions = amail_md_comrak.parse_positions(source)
+    flat = amail_md_comrak.parse_flat(source)
     if not nodes == len(positions) or not len(flat) == 16 * nodes:
         raise SystemExit(
             f"native contract mismatch for {case}: "
@@ -164,7 +168,7 @@ def total_tokens(tokens: list[dict]) -> int:
 
 def validate_tokens(case: str, source: str) -> int:
     """Check the native token contract for one case and return the total count."""
-    tokens = amail_md_native.parse_tokens(source)
+    tokens = amail_md_comrak.parse_tokens(source)
     if not isinstance(tokens, list) or not tokens:
         raise SystemExit(f"native token stream is empty for {case}")
     for token in tokens:
@@ -235,28 +239,25 @@ def markdown_report(
     generated_at: str,
     origins: dict[str, str],
     native_version: str,
-    markdown_it_version: str,
     token_totals: dict[str, int],
 ) -> str:
     """Build the Markdown report from the measured results."""
     indexed = index_results(results)
     first = results[0]
     lines = [
-        "# Native parser crate benchmark",
+        "# comrak parser crate benchmark",
         "",
         f"- Generated: {generated_at}",
-        f"- Native: {NATIVE_TOOL} {native_version} " "(comrak 1.3.0, PyO3 0.30.1)",
-        f"- Python parser: markdown-it-py {markdown_it_version} "
-        "via MarkdownItParser",
+        f"- Native: {NATIVE_TOOL} {native_version} (comrak 1.3.0, PyO3 0.30.1)",
+        f"- Adapter: {ADAPTER_TOOL}",
         f"- Runtime: {first['runtime']}",
         f"- Platform: {platform.platform()}",
         f"- Warmup: {first['warmup']} runs; measured: {first['runs']} runs "
         "per case and operation",
         "",
-        "The native extension is parse-only and is not wired into `amail_md`; "
-        "the Python segmenter and linter are out of scope. `native_flat` "
-        "compares parsed source positions and `native_tokens` is the direct "
-        "comparison with `MarkdownItParser.parse`.",
+        "comrak is the only parser (ADR-015). `native_flat` compares parsed "
+        "source positions and `native_tokens` compares the raw extension token "
+        "stream with `ComrakParser.parse`, which converts it to `GenericToken`.",
         "",
         "## Cases",
         "",
@@ -264,29 +265,29 @@ def markdown_report(
         "|---|---|---|",
     ]
     for case in CASES:
-        nodes = indexed[case]["markdown_it"]["nodes"]
+        nodes = indexed[case]["adapter"]["nodes"]
         lines.append(f"| {case} | `{origins[case]}` | {nodes} |")
 
     lines.extend(
         [
             "",
-            "## Python vs native (flat bytes)",
+            "## Adapter vs native (flat bytes)",
             "",
-            "| Case | Python mean | Python p95 | Python ops/s "
+            "| Case | Adapter mean | Adapter p95 | Adapter ops/s "
             "| Native mean | Native p95 | Native ops/s | Speedup |",
             "|---|---|---|---|---|---|---|---|",
         ]
     )
     for case in CASES:
         operations = indexed[case]
-        python = operations["markdown_it"]
+        adapter = operations["adapter"]
         native = operations["native_flat"]
-        speedup = float(python["meanMs"]) / float(native["meanMs"])
+        speedup = float(adapter["meanMs"]) / float(native["meanMs"])
         lines.append(
             f"| {case} "
-            f"| {float(python['meanMs']):.3f} ms "
-            f"| {float(python['p95Ms']):.3f} ms "
-            f"| {float(python['opsPerSec']):.1f} "
+            f"| {float(adapter['meanMs']):.3f} ms "
+            f"| {float(adapter['p95Ms']):.3f} ms "
+            f"| {float(adapter['opsPerSec']):.1f} "
             f"| {float(native['meanMs']):.3f} ms "
             f"| {float(native['p95Ms']):.3f} ms "
             f"| {float(native['opsPerSec']):.1f} "
@@ -296,22 +297,22 @@ def markdown_report(
     lines.extend(
         [
             "",
-            "## Python vs native (token stream)",
+            "## Adapter vs native (token stream)",
             "",
-            "| Case | Python mean | Python p95 | Native mean | Native p95 "
+            "| Case | Adapter mean | Adapter p95 | Native mean | Native p95 "
             "| Speedup | Top-level tokens | Total tokens |",
             "|---|---|---|---|---|---|---|---|",
         ]
     )
     for case in CASES:
         operations = indexed[case]
-        python = operations["markdown_it"]
+        adapter = operations["adapter"]
         native = operations["native_tokens"]
-        speedup = float(python["meanMs"]) / float(native["meanMs"])
+        speedup = float(adapter["meanMs"]) / float(native["meanMs"])
         lines.append(
             f"| {case} "
-            f"| {float(python['meanMs']):.3f} ms "
-            f"| {float(python['p95Ms']):.3f} ms "
+            f"| {float(adapter['meanMs']):.3f} ms "
+            f"| {float(adapter['p95Ms']):.3f} ms "
             f"| {float(native['meanMs']):.3f} ms "
             f"| {float(native['p95Ms']):.3f} ms "
             f"| {speedup:.1f}x "
@@ -360,7 +361,7 @@ def write_text(path: str, text: str) -> None:
 
 
 def main() -> None:
-    """Run the native parser benchmark and print or save its results."""
+    """Run the comrak parser benchmark and print or save its results."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--warmup", type=int, default=DEFAULT_WARMUP)
     parser.add_argument("--runs", type=int, default=DEFAULT_RUNS)
@@ -377,6 +378,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if not comrak_available():
+        raise SystemExit(f"{COMRAK_MODULE_NAME} is not importable")
+
     sources = {case: load_case(case) for case in args.cases}
     origins = {case: origin for case, (_, origin) in sources.items()}
     nodes = {
@@ -386,8 +390,8 @@ def main() -> None:
         case: validate_tokens(case, source) for case, (source, _) in sources.items()
     }
 
-    native_version = package_version("amail-md-native")
-    markdown_it_version = package_version("markdown-it-py")
+    native_version = package_version("amail-md-comrak")
+    adapter_version = package_version("amail-md")
     results = [
         bench_operation(
             case,
@@ -398,8 +402,8 @@ def main() -> None:
             args.warmup,
             args.runs,
             nodes[case],
-            NATIVE_TOOL if operation.startswith("native_") else PYTHON_TOOL,
-            native_version if operation.startswith("native_") else markdown_it_version,
+            NATIVE_TOOL if operation.startswith("native_") else ADAPTER_TOOL,
+            native_version if operation.startswith("native_") else adapter_version,
         )
         for case in args.cases
         for operation, (function, _) in OPERATIONS.items()
@@ -412,7 +416,6 @@ def main() -> None:
         generated_at,
         origins,
         native_version,
-        markdown_it_version,
         token_totals,
     )
 

@@ -19,8 +19,8 @@ Design goals:
 - **Safe** — escapes user input; no raw HTML injection.
 - **Minimal** — small dependency footprint, no state.
 
-Dependencies (see ADR-0001):
-- **markdown-it-py** — Markdown → AST parser (Python)
+Dependencies (see ADR-001 and ADR-015):
+- **amail-md-comrak** — Markdown parser (`comrak` + PyO3, the only parser)
 - **mrml** — MJML → email-safe HTML compiler (Rust)
 
 ---
@@ -50,7 +50,7 @@ Pipeline stages (each a pure function that feeds the next):
 | Stage | Responsibility |
 |-------|---------------|
 | **Configuration** | Parse YAML frontmatter, resolve and merge Theme |
-| **Parse** | Turn Markdown source into AST via markdown-it-py |
+| **Parse** | Turn Markdown source into a token stream via comrak |
 | **Segment** | Walk AST, classify blocks → Email Structure (Paragraph, Button, Heading…) |
 | **Wrap** | Wrap Email Structure into MJML (head + body → `<mjml>`) |
 | **Compile** | MJML → email-safe HTML via mrml |
@@ -122,7 +122,7 @@ amail_md/
 Architecture pattern: **Ports & Adapters** (hexagonal).
 
 - `ports/` defines Protocol interfaces (MarkdownParser, MjmlCompiler).
-- `adapters/` implements them using external libs (markdown-it-py, mrml).
+- `adapters/` implements them using external libs (comrak, mrml).
 - The core only depends on Ports, never on Adapters directly.
 
 Pattern rules:
@@ -158,30 +158,36 @@ Example for Button:
 3. infrastructure/adapters/mjml/nodes/button.py → Button → <mj-button>
 ```
 
-### Parser Plugins (Adapter Layer)
+### Parser Extensions (Adapter Layer)
 
-Plugins are loaded by the `MarkdownItParser` adapter, not by core.
+The comrak crate (`crates/comrak_parser`) enables the GFM extensions and
+post-processes the AST; there is no Python plugin layer. Core never imports the
+extensions; `ComrakParser` converts the resulting token dicts into
+`GenericToken`.
 
-| Plugin | Package | For Element |
-|--------|---------|-------------|
-| `attrs_plugin` | `mdit-py-plugins` | Button, Image (`{.button}`, `{width}`) |
-| `container_plugin` | `mdit-py-plugins` | Spacer, Columns, Hero (`::: name`) |
-| `front_matter_plugin` | `mdit-py-plugins` | Frontmatter (`---`) |
-| `tasklists_plugin` | `mdit-py-plugins` | Task lists (`- [x]`) |
+| Extension | Implemented in | For Element |
+|-----------|----------------|-------------|
+| Attributes | `crates/comrak_parser` | Button, Image (`{.button}`, `{width}`) |
+| GFM tables | comrak options | Tables |
+| Strikethrough / autolinks | comrak options | Inline formatting |
+| Task lists | comrak options | Task lists (`- [x]`) |
+| Footnotes | comrak options | Footnotes |
+| `:::` directives | `crates/comrak_parser` scanner | Spacer, Columns (ADR-014) |
 
-Core never imports these plugins. The adapter loads them to produce the AST tokens that builders expect.
+Core never sees comrak's native AST. The adapter converts its tokens to the
+shared `GenericToken` model.
 
 ### Parser Independence (Generic Token)
 
-Builders depend on `GenericToken`, not on markdown-it's specific format. Each parser adapter converts its AST to `GenericToken`:
+Builders depend on `GenericToken`, not on comrak's specific format. The adapter
+converts the parser output to `GenericToken`:
 
 ```
-markdown-it → MarkdownItParser → GenericToken → Builder
-remark      → RemarkParser     → GenericToken → Builder
-pandoc      → PandocParser     → GenericToken → Builder
+comrak → ComrakParser → GenericToken → Builder
 ```
 
-This means changing parsers only requires updating the adapter, not builders.
+The boundary still allows a different parser to be added later by writing a new
+adapter, without changing the builders.
 
 ```python
 # core/ports/generic_token.py

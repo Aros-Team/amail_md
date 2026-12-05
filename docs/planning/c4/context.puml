@@ -5,7 +5,7 @@ title amail-md - System Context
 
 Person(dev, "Developer / Host App", "Python application that needs email HTML")
 System(amailmd, "amail-md", "Library that converts Markdown into email-safe HTML")
-System_Ext(parser_engine, "Markdown parser", "comrak (default) / markdown-it-py (fallback)")
+System_Ext(parser_engine, "Markdown parser", "comrak (PyO3 extension, the only parser)")
 System_Ext(mrml, "mrml (Rust)", "MJML to HTML compiler")
 
 Rel(dev, amailmd, "Calls verify_markdown / markdown_to_email", "Python API")

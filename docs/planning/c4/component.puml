@@ -5,8 +5,8 @@ title amail-md - Core Components
 
 Container_Boundary(core, "Core / Adapters") {
   Component(orchestrator, "Orchestrator", "Python", "markdown_to_email_parts() pipeline")
-  Component(factory, "Parser Factory", "Adapter", "get_parser() selects the engine from AMAIL_PARSER")
-  Component(markdown_parser, "Markdown Parser", "Adapter", "comrak (PyO3 extension, default) / markdown-it-py (fallback) -> GenericToken[]")
+  Component(factory, "Parser Factory", "Adapter", "get_parser() returns ComrakParser or raises ParserUnavailableError")
+  Component(markdown_parser, "Markdown Parser", "Adapter", "comrak (PyO3 extension, only parser) -> GenericToken[]")
   Component(tokens, "GenericToken Stream", "Port model", "Parser-agnostic tokens for segmenter/linter")
   Component(segmenter, "Segmenter Engine", "Service", "GenericToken[] -> EmailStructure[]")
   Component(inline_renderer, "Inline Renderer", "Service", "inline token children -> email-safe inline HTML")
@@ -19,7 +19,7 @@ Container_Boundary(core, "Core / Adapters") {
 }
 
 Rel(orchestrator, factory, "get_parser()")
-Rel(factory, markdown_parser, "resolves to")
+Rel(factory, markdown_parser, "always resolves to comrak")
 Rel(markdown_parser, tokens, "produces")
 Rel(orchestrator, segmenter, "segment()")
 Rel(segmenter, inline_renderer, "serializes inline tokens")

@@ -3,7 +3,7 @@ Segmenter inline HTML tests.
 
 ``Paragraph.text`` and ``Heading.text`` carry email-safe inline HTML, not raw
 Markdown (ADR-012). These tests assert the segmenter serializes inline token
-children into that HTML subset for both parsers.
+children into that HTML subset for the comrak parser.
 
 Test naming: test_<unit>_<behavior>_<condition>.
 AAA pattern: Arrange -> Act -> Assert.
@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 
 
 def _segment(parser: object, source: str) -> list[object]:
@@ -79,27 +78,3 @@ class TestHeadingInlineHtml:
 
         assert heading.text == "Use <code>make</code>"
         assert heading.level == 2
-
-
-class TestSegmenterFallbackParity:
-    """The markdown-it fallback produces the same inline HTML."""
-
-    def test_fallback_paragraph_matches_comrak(self) -> None:
-        """Both parsers store identical paragraph inline HTML."""
-        source = "**bold** and _em_ with `code`"
-        comrak = _segment(ComrakParser(), source)[0].text
-        fallback = _segment(MarkdownItParser(), source)[0].text
-
-        assert fallback == comrak
-        assert fallback == (
-            "<strong>bold</strong> and <em>em</em> with <code>code</code>"
-        )
-
-    def test_fallback_heading_matches_comrak(self) -> None:
-        """Both parsers store identical heading inline HTML."""
-        source = "# Head **bold**"
-        comrak = _segment(ComrakParser(), source)[0].text
-        fallback = _segment(MarkdownItParser(), source)[0].text
-
-        assert fallback == comrak
-        assert fallback == "Head <strong>bold</strong>"

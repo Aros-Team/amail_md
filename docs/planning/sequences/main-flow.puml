@@ -4,8 +4,8 @@ title amail-md - Main Render Flow
 actor "Host App" as Host
 participant "Public API\n(__init__)" as API
 participant "Orchestrator" as Orch
-participant "Parser Factory" as Factory
-participant "Parser" as Parser
+participant "Parser Factory\n(get_parser)" as Factory
+participant "ComrakParser" as Parser
 participant "Segmenter" as Seg
 participant "Inline Renderer" as Inl
 participant "MJML Compiler\n(mrml adapter)" as Mjml
@@ -14,7 +14,7 @@ participant "Formatter Engine" as Fmt
 Host -> API: markdown_to_email(source)
 API -> Orch: markdown_to_email_parts(source)
 Orch -> Factory: get_parser()
-Factory --> Orch: parser
+Factory --> Orch: ComrakParser
 Orch -> Parser: parse(source)
 Parser --> Orch: list[GenericToken]
 Orch -> Seg: segment(tokens)

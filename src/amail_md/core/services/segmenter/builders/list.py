@@ -48,10 +48,8 @@ def _item_text(tokens: list[GenericToken], task: bool) -> str:
 
     Walks the item's inner tokens for the ``inline`` sibling and serializes
     its children (ADR-012). Falls back to a ``paragraph_open`` content for
-    synthetic tokens that only carry text. Task item text is left-stripped
-    because the markdown-it tasklist plugin leaves a leading space after
-    removing its checkbox input, which comrak does not; stripping keeps both
-    parsers identical.
+    synthetic tokens that only carry text. Task item text is left-stripped so
+    a leading space left after the checkbox marker is not preserved.
 
     Args:
         tokens: Inner tokens of the item.

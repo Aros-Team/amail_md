@@ -21,7 +21,7 @@ class EmailStructure:
 
     Every email piece (paragraph, heading, button, etc.) inherits from
     this class. The segmenter produces EmailStructure instances from
-    the markdown-it-py AST, and the MJML adapter renders them to
+    the comrak token stream, and the MJML adapter renders them to
     markup via the registry pattern.
 
     Attributes:

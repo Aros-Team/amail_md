@@ -1,8 +1,13 @@
 # ADR 0001 — Dependencies: markdown-it-py and mrml
 
+> **Superseded by [ADR-015](015-single-comrak-parser.md).** The parser choice
+> below is historical: `markdown-it-py` is no longer a dependency and comrak is
+> now the only Markdown parser. The `mrml` decision still stands.
+
 ## Status
 
-Accepted
+Superseded by [ADR-015](015-single-comrak-parser.md) for the parser choice;
+the `mrml` decision is still accepted.
 
 ## Date
 

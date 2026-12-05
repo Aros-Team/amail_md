@@ -91,11 +91,11 @@ def verify_markdown(source: str) -> list[ValidationError]:
     Validate markdown through the segmenter and linter pipeline.
 
     Strips leading YAML frontmatter, parses the remaining document with the
-    parser selected by :func:`~amail_md.infrastructure.adapters.parser.get_parser`
-    (comrak when available, markdown-it otherwise), segments the tokens
-    into ``EmailStructure`` elements, and runs the
+    comrak parser returned by
+    :func:`~amail_md.infrastructure.adapters.parser.get_parser`, segments the
+    tokens into ``EmailStructure`` elements, and runs the
     :class:`~amail_md.core.services.linter.engine.Linter` rules over them.
-    Parser choice follows ``AMAIL_PARSER`` (``auto`` by default).
+    comrak is the only parser (ADR-015).
 
     Findings carry the one-based ``line``/``column`` propagated from the
     markdown token that produced each element. When frontmatter was removed,
@@ -227,9 +227,9 @@ def format_markdown(source: str) -> str:
     meaning of the document unchanged. Leading YAML frontmatter and the content
     of fenced code blocks are preserved byte-for-byte.
 
-    The formatter is token/block aware and reuses the same parser strategy as
-    the render pipeline (comrak by default, markdown-it fallback), but
-    it does not require ``typer`` or any optional CLI dependency.
+    The formatter is token/block aware and reuses the same canonical rules as
+    the render pipeline, but it does not require ``typer`` or any optional CLI
+    dependency and never calls the parser.
 
     Args:
         source: Markdown source with optional YAML frontmatter.

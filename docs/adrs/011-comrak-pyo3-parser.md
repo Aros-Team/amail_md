@@ -1,8 +1,14 @@
 # ADR-011: Adopt comrak + PyO3 as the Markdown parser
 
+> **Superseded in part by [ADR-015](015-single-comrak-parser.md).** The comrak
+> adoption stands. The `markdown-it-py` fallback, the `AMAIL_PARSER` selector
+> and the "keep `markdown-it-py`" follow-up are historical: comrak is now the
+> only parser.
+
 ## Status
 
-Accepted
+Accepted. Parser-selection and fallback details superseded by
+[ADR-015](015-single-comrak-parser.md).
 
 ## Date
 

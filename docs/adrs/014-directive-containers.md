@@ -1,4 +1,4 @@
-# ADR-014: Parse `:::` directive containers in both parsers and normalize to one token contract
+# ADR-014: Parse `:::` directive containers in comrak and normalize to one token contract
 
 ## Status
 
@@ -13,34 +13,31 @@ Accepted
 `docs/email-structure.md` documents three email-only block elements written as
 `:::` directives: `spacer`, `columns` and `column`. The library already ships
 segmenter builders (`build_spacer`, `build_columns`) and MJML nodes for them,
-but neither parser emits directive tokens:
+but the parser emits no directive tokens:
 
 - the comrak adapter returns the normal Markdown AST, so `::: spacer` and
   `::: columns` become ordinary paragraphs;
-- the markdown-it fallback has no container plugin enabled;
 - consequently the builders are reachable only from hand-built tokens, and
   real documents render the literal `:::` lines while the documented elements
   never appear.
 
 The gap is not cosmetic. The directive syntax is part of the public email
 surface, the playground samples are supposed to demonstrate it, and the
-documented output is wrong today. We need the two parsers to agree on one
-token shape so that the segmenter, renderer and linter can be written once.
+documented output is wrong today. We need the parser to emit one token shape so
+that the segmenter, renderer and linter can be written once.
 
-ADR-010 already establishes `GenericToken` as the parser-agnostic boundary, and
-ADR-011 makes comrak the default parser with markdown-it as the fallback. This
-decision extends both parsers to produce the same directive tokens.
+ADR-010 already establishes `GenericToken` as the parser-agnostic boundary.
+ADR-011 adopted comrak and ADR-015 makes it the only parser. This decision
+extends the comrak crate to produce directive tokens.
 
 ## Decision
 
-Parse `:::` directives in **both** parsers and normalize them to a single
+Parse `:::` directives in the **comrak** parser and normalize them to a single
 `GenericToken` contract:
 
 - the **comrak** crate (`crates/comrak_parser`) scans the source for directive
   blocks post-parse (it already post-processes `{.attrs}`) and emits directive
   tokens in tree order;
-- the **markdown-it** adapter enables a container plugin and normalizes the
-  plugin's tokens to the same shape;
 - the Python segmenter, builders, MJML nodes and linter consume only the
   normalized tokens; they never see a parser-specific directive representation.
 
@@ -131,7 +128,7 @@ Contenido.
 Positive:
 
 - `::: spacer`, `::: columns` and `::: column` produce real `Spacer` and
-  `Columns` elements with both the comrak and markdown-it parsers.
+  `Columns` elements with the comrak parser.
 - One normalized token contract keeps the segmenter, builders, MJML renderer and
   linter parser-agnostic.
 - The documented syntax and the rendered output finally agree, so the playground
@@ -145,8 +142,8 @@ Negative / trade-offs:
 
 - The comrak crate changes, so the compiled wheel must be rebuilt and every
   platform in the wheel matrix revalidated.
-- Both parsers need directive tests plus a parity test; a construct dropped by
-  one parser is a bug, exactly as the GFM parity contract states.
+- Directive coverage lives in the crate and the Python adapter tests. With a
+  single parser there is no cross-parser parity dimension to maintain.
 - The segmenter's `build_columns` must actually consume `column.children`, the
   MJML `Columns` node must render real child elements instead of dataclass
   representations, and the linter must recurse into column children. Those are
@@ -181,6 +178,6 @@ Negative / trade-offs:
 - Story: `US-021` — Renderizar contenedores personalizados (spacer/columns) y
   alinear lenguajes documentados.
 - Related: ADR-010 (GenericToken), ADR-011 (comrak/PyO3 parser),
-  ADR-012 (inline HTML model).
+  ADR-012 (inline HTML model), ADR-015 (comrak is the only parser).
 - Syntax reference: `docs/email-structure.md`.
 - Contract and executable test matrix: `docs/planning/contracts.md`.

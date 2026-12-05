@@ -84,9 +84,8 @@
 │   │           └── rules.py
 │   └── infrastructure/
 │       └── adapters/
-│           ├── markdown_parser.py   (markdown-it fallback)
 │           ├── comrak_parser.py     (comrak adapter: token dicts -> GenericToken)
-│           ├── parser.py            (factory: AMAIL_PARSER selection)
+│           ├── parser.py            (factory: always returns ComrakParser)
 │           └── mjml/
 └── tests/                       (pytest; mirrors element/feature units)
     ├── test_formatter.py        (formatter rule groups, idempotency, preservation)
@@ -106,7 +105,7 @@
 - **comrak parser:** `crates/comrak_parser/` builds the
   `amail_md_comrak` PyO3 extension. `infrastructure/adapters/comrak_parser.py`
   turns its token dicts into `GenericToken`; `infrastructure/adapters/parser.py`
-  selects comrak or markdown-it via `AMAIL_PARSER`.
+  always returns `ComrakParser` (the only parser, ADR-015).
 - **CI:** `.github/workflows/comrak-parser.yml` runs cargo fmt/clippy/test and
   builds platform wheels (Linux, macOS, Windows) on Python 3.13.
 - **Web playground:** `web/` is a TypeScript vanilla Vite app. The playground

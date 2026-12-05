@@ -22,7 +22,7 @@ Most developers end up either hand-crafting fragile HTML strings or pulling in h
 
 amail-md takes a different approach: you write Markdown, and get email-safe HTML back. The library handles the hard parts internally:
 
-- **Markdown parsing** via the [comrak](https://github.com/kivikakk/comrak) parser (a PyO3 extension) by default, with [markdown-it-py](https://github.com/executablebooks/markdown-it-py) as a Python fallback
+- **Markdown parsing** via the [comrak](https://github.com/kivikakk/comrak) parser (a PyO3 extension), the only parser
 - **MJML compilation** via [mrml](https://github.com/jolim/mrml) (Rust, no Node.js required)
 - **Dual output** -- HTML + text/plain in a single call
 - **Deterministic** -- same input always produces the same output
@@ -61,7 +61,7 @@ print(result.text)   # text/plain fallback
 | **Themeable** | YAML frontmatter plus a customizable `Theme` dataclass |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
-| **comrak by default** | Ships the compiled comrak parser wheel; markdown-it-py remains the fallback |
+| **comrak only** | Ships the compiled comrak parser wheel as the only parser; there is no Python fallback |
 
 ## Installation
 
@@ -96,20 +96,21 @@ Without the extra, code blocks still render as plain `<pre><code>`; a
 `CODE_HIGHLIGHT_UNAVAILABLE` warning is reported so you know highlighting was
 skipped.
 
-## comrak parser (default)
+## comrak parser (the only parser)
 
 The Markdown parsing stage uses the [comrak](https://github.com/kivikakk/comrak)
-parser, exposed as a PyO3 extension built with [PyO3](https://pyo3.rs/) and
-selected by [ADR-011](docs/adrs/011-comrak-pyo3-parser.md). It lives in
+parser, exposed as a PyO3 extension and adopted in
+[ADR-011](docs/adrs/011-comrak-pyo3-parser.md). It lives in
 [`crates/comrak_parser`](crates/comrak_parser), is published as the
 `amail-md-comrak` wheel and is imported as `amail_md_comrak`. It only parses;
 the segmenter and linter stay in Python.
 
-`amail-md-comrak` is a regular dependency, so a normal install builds or
-fetches the compiled wheel and the pipeline uses it automatically. The
-markdown-it-py parser is kept as a fallback and is only used when the compiled
-wheel is unavailable (for example an unsupported platform) or when it is
-explicitly selected with `AMAIL_PARSER=markdown-it`.
+`amail-md-comrak` is a mandatory dependency, so a normal install builds or
+fetches the compiled wheel and the pipeline uses it automatically. There is no
+Python fallback and no parser-selection environment variable
+([ADR-015](docs/adrs/015-single-comrak-parser.md)). If the native extension
+cannot be imported, `get_parser()` raises `ParserUnavailableError` with install
+and build instructions.
 
 ### Build the wheel locally
 
@@ -130,19 +131,26 @@ uv pip install dist/*.whl
 On an activated virtualenv that already has the project installed,
 `maturin develop --release` builds and installs the extension in one step.
 
-### Parser selection
+### No parser selection
 
-`AMAIL_PARSER` chooses the parser:
+There is only one parser. `AMAIL_PARSER` is no longer read: setting it (to any
+value, including `markdown-it`) is ignored and never changes or breaks the
+pipeline. A missing native extension is a hard error:
 
-| Value | Behavior |
-|---|---|
-| `auto` (default) | Use the comrak extension when it imports; otherwise fall back to markdown-it-py. With the default dependency installed this is the comrak parser. |
-| `comrak` | Require the comrak extension; raise `ParserUnavailableError` if it is missing. |
-| `markdown-it` | Always use markdown-it-py (useful for baseline tests and debugging). |
+```python
+from amail_md.infrastructure.adapters.parser import (
+    ParserUnavailableError,
+    get_parser,
+)
 
-An unset or empty `AMAIL_PARSER` behaves like `auto`. Selection is resolved on
-every call, so changing the variable takes effect immediately. Any other value
-raises `ValueError`.
+try:
+    parser = get_parser()  # always ComrakParser
+except ParserUnavailableError:
+    ...  # install amail-md-comrak or build the wheel with Rust/maturin
+```
+
+On platforms without a prebuilt wheel, install a Rust toolchain and build the
+crate (`uv sync` does this automatically from `crates/comrak_parser`).
 
 ## Quick Start
 
@@ -218,8 +226,7 @@ The `markdown_to_email` function returns a `RenderResult`:
 
 ## GFM Support
 
-amail-md renders GitHub-Flavored Markdown end to end, with the same output from
-the default comrak parser and the markdown-it-py fallback:
+amail-md renders GitHub-Flavored Markdown end to end with the comrak parser:
 
 - **Inline formatting** -- strong, emphasis, inline code, links, autolinks, and
   hard/soft line breaks, serialized to an email-safe HTML subset

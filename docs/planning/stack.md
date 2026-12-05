@@ -12,22 +12,24 @@
 
 ## Runtime dependencies
 
-- `markdown-it-py` + `mdit-py-plugins` — Markdown parsing and attrs extension
-  (fallback parser when the compiled wheel is unavailable).
+- `amail-md-comrak` — the comrak Markdown parser exposed to Python as
+  `amail_md_comrak` through a PyO3 extension (ADR-011). It is the only parser
+  and a mandatory dependency (ADR-015).
 - `mrml` — MJML-to-HTML compilation (Rust binding; no Node.js runtime).
 
-## comrak parser (default)
+## comrak parser (only parser)
 
 - `crates/comrak_parser` — `comrak` 1.3 (CommonMark + GFM) exposed to Python as
   `amail_md_comrak` through a PyO3 extension, built with `maturin` (ADR-011).
 - Declared as the regular dependency `amail-md-comrak` in `pyproject.toml`,
   resolved from `crates/comrak_parser` via `[tool.uv.sources]`, so `uv sync`
   builds and installs the compiled extension in the project venv.
-- `markdown-it-py` remains a runtime dependency only as the fallback parser.
+- There is no Python parser fallback and `AMAIL_PARSER` is no longer read:
+  `get_parser()` always returns `ComrakParser` and raises
+  `ParserUnavailableError` when the extension cannot be imported (ADR-015).
 - Parsing only: the segmenter and linter stay in Python.
-- Selected at runtime by `AMAIL_PARSER` (`auto` / `comrak` / `markdown-it`);
-  `auto` uses the comrak extension when it imports and falls back to
-  `markdown-it-py` only when the wheel is unavailable.
+- Platforms without a prebuilt wheel build the crate from source with Rust and
+  `maturin`.
 - Wheels are built by `.github/workflows/comrak-parser.yml` for Linux, macOS and
   Windows on Python 3.13.
 
@@ -51,7 +53,7 @@
 
 ## Decisiones clave
 
-Ver `docs/adrs/index.md` para el historial de ADRs de la librería (001-011).
+Ver `docs/adrs/index.md` para el historial de ADRs de la librería (001-015).
 Las decisiones de arquitectura relevantes incluyen: uso de MRML (Rust) en lugar
-de toolchain Node de MJML, parser comrak + PyO3 como opción por defecto
-con fallback a markdown-it-py, y pipeline por registros (segmenter/MJML).
+de toolchain Node de MJML, parser comrak + PyO3 como único parser (ADR-015), y
+pipeline por registros (segmenter/MJML).

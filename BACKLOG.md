@@ -241,18 +241,21 @@
 
 ---
 
-## US-021 — Renderizar contenedores personalizados (spacer/columns) y alinear lenguajes documentados
+## US-021 — Contenedores `:::` con comrak como único parser y alineación de lenguajes
 
 - status: active
-- value: los elementos propios de email que la documentación promete —`spacer` y `columns`— se renderizan de verdad en ambos parsers, y el resaltado acepta los lenguajes que la documentación declara.
+- value: los elementos propios de email que la documentación promete —`spacer`, `columns` y `column`— se renderizan de verdad, sobre un único parser (comrak) sin fallback que mantenga dos comportamientos en paralelo.
 - acceptance:
-  - `::: spacer` y `::: columns` / `::: column` producen elementos `Spacer` y `Columns` con el pipeline comrak y con el fallback markdown-it (no texto literal `:::`).
-  - Tests end-to-end por parser y por contenedor anidado.
-  - `docs/email-structure.md` y `docs/examples.md` muestran ejemplos que renderizan tal como se documentan.
-  - Los lenguajes documentados como soportados por el resaltado (`text`/`plaintext` incluidos) se aceptan, o la documentación se corrige para reflejar la lista real.
+  - `markdown-it-py` y `mdit-py-plugins` dejan de ser dependencias; se elimina `markdown_parser.py`, el plugin de directivas de markdown-it y `AMAIL_PARSER`.
+  - `get_parser()` devuelve siempre comrak y falla con un error claro si el wheel nativo no está; el wheel pasa a ser obligatorio.
+  - `::: spacer`, `::: columns` y `::: column` producen tokens `spacer`/`columns`/`column` con el contrato de ADR-014 (attrs `height`/`gap`/`width`, posiciones, celdas anidadas, fallback literal).
+  - El contenido de cada columna se segmenta y renderiza de verdad (no `repr` de dataclasses), y el linter recorre los hijos de las columnas.
+  - `docs/email-structure.md` y `docs/examples.md` muestran sintaxis que funciona; los lenguajes documentados coinciden con `SUPPORTED_LANGUAGES` y el linter usa la misma fuente de verdad.
+  - Los ejemplos del playground usan `::: columns` y `::: spacer` reales; los fixtures se regeneran y el sitio compila.
+  - ADR-015 registra la eliminación del fallback; ADR-001/011 quedan marcados como supersedidos; stack, arquitectura, contratos, C4, benchmarks, CI y README se actualizan.
+  - Tests, benchmarks y CI dejan de parametrizar por parser y pasan con comrak.
 - open questions:
-  - ¿El soporte de contenedores debe vivir en el parser (tokens `container_*`) o como preprocesado a attrs antes del AST?
-  - ¿`text` debe ser un alias sin resaltado o retirarse de la documentación?
+  - Ninguna. Decisiones: comrak único + ADR-015; directivas en Rust; documentación corregida (sin `text`/`plaintext`); ADR-014 aprobado.
 
 ---
 

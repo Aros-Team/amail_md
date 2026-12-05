@@ -7,7 +7,7 @@ and consequences.
 
 | ADR | Decision |
 |-----|----------|
-| [001](001-dependencies.md) | Dependencies: markdown-it-py and mrml |
+| [001](001-dependencies.md) | Dependencies: Markdown parser and mrml (parser superseded by 015) |
 | [002](002-email-structure-root.md) | Email Structure as the model root |
 | [003](003-structured-output-not-regex.md) | Structured output instead of regex |
 | [004](004-documentation-mkdocs.md) | Documentation: MkDocs + Material |
@@ -17,10 +17,11 @@ and consequences.
 | [008](008-linter-rule-engine.md) | Linter Rule Engine Pattern |
 | [009](009-segmenter-registry.md) | Segmenter Registry Pattern |
 | [010](010-generic-token.md) | Generic Token for Parser Independence |
-| [011](011-comrak-pyo3-parser.md) | comrak + PyO3 native parser |
+| [011](011-comrak-pyo3-parser.md) | comrak + PyO3 native parser (fallback superseded by 015) |
 | [012](012-inline-html-model.md) | Paragraph/Heading carry email-safe inline HTML |
 | [013](013-web-playground.md) | Static playground, live `playrun` API and build-time fixtures |
-| [014](014-directive-containers.md) | `:::` directive containers parsed by both parsers into one token contract |
+| [014](014-directive-containers.md) | `:::` directive containers parsed by comrak into one token contract |
+| [015](015-single-comrak-parser.md) | comrak is the only Markdown parser |
 
 ## Format
 

@@ -112,7 +112,7 @@ print(format_markdown(source))
 - **Idempotent:** `format_markdown(format_markdown(x)) == format_markdown(x)`.
 - **Semantically equivalent:** formatting does not change the rendered elements.
 - **Parser-independent:** it reuses the shared canonical rules but never calls
-  the parser, so `AMAIL_PARSER` does not affect its output.
+  the parser, so the formatter does not depend on parser internals.
 
 ---
 
@@ -144,8 +144,7 @@ class ValidationError:
 ## GFM Support
 
 The render pipeline honors the GitHub-Flavored Markdown constructs below end
-to end (parse -> segment -> MJML -> HTML) with equivalent output from both the
-default comrak parser and the markdown-it-py fallback.
+to end (parse -> segment -> MJML -> HTML) with comrak, the only parser.
 
 ### Inline formatting
 
@@ -241,7 +240,7 @@ class EmailStructure:
 
     Every email piece (paragraph, heading, button, etc.) inherits from
     this class. The segmenter produces EmailStructure instances from
-    the markdown-it-py AST, and the MJML adapter renders them to
+    the comrak token stream, and the MJML adapter renders them to
     markup via the registry pattern.
     """
 ```

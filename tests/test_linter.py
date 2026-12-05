@@ -11,8 +11,6 @@ AAA pattern: Arrange → Act → Assert.
 
 from __future__ import annotations
 
-import pytest
-
 from amail_md.core.models.email_structure.button import Button
 from amail_md.core.models.email_structure.image import Image
 from amail_md.core.models.email_structure.link import Link
@@ -227,31 +225,15 @@ class TestLineMapping:
         assert len(errors) == 1
         assert errors[0].line == 5
 
-    def test_multiline_link_maps_to_link_start_line_with_comrak(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_multiline_link_maps_to_link_start_line(self) -> None:
         """Comrak reports the link start line for a multiline link."""
         from amail_md import verify_markdown
 
-        monkeypatch.setenv("AMAIL_PARSER", "comrak")
         source = "[Click](\n  /page\n)"
         errors = verify_markdown(source)
 
         assert len(errors) == 1
         assert errors[0].line == 1
-
-    def test_multiline_link_maps_to_href_line_with_markdown_it_fallback(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The markdown-it fallback reports the href line for a multiline link."""
-        from amail_md import verify_markdown
-
-        monkeypatch.setenv("AMAIL_PARSER", "markdown-it")
-        source = "[Click](\n  /page\n)"
-        errors = verify_markdown(source)
-
-        assert len(errors) == 1
-        assert errors[0].line == 2
 
 
 class TestValidationError:

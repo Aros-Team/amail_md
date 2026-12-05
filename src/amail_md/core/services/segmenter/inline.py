@@ -17,8 +17,8 @@ Inline serializer: parser token children -> email-safe inline HTML.
 
 This module is the single place that turns inline Markdown tokens into the
 HTML subset stored in ``Paragraph.text`` and ``Heading.text`` (ADR-012). It
-walks the flat ``inline`` token children produced by either parser adapter
-(comrak or markdown-it), so the output is parser-agnostic.
+walks the flat ``inline`` token children produced by the comrak adapter, so the
+output stays independent of the parser internals.
 
 Alongside the HTML, :func:`serialize_inline_with_refs` records one
 :class:`~amail_md.core.models.email_structure.inline_ref.InlineRef` per link

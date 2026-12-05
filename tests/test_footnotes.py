@@ -1,13 +1,12 @@
 """
-Footnote rendering tests for both parser adapters.
+Footnote rendering tests for the comrak parser.
 
 Covers the footnote contract: an inline reference renders as a superscript
 link to the note anchor, numbers follow first-reference order, and the note
 section is rendered once at the end of the document. Definition content keeps
 the inline HTML subset and paragraph structure from ADR-012.
 
-Both parsers are exercised directly (comrak and markdown-it) to prove parity
-even when ``AMAIL_PARSER`` selects one of them.
+The comrak parser is exercised directly; it is the only parser (ADR-015).
 
 Test naming: test_<unit>_<behavior>_<condition>.
 AAA pattern: Arrange -> Act -> Assert.
@@ -23,11 +22,9 @@ from amail_md.infrastructure.adapters.comrak_parser import (
     ComrakParser,
     comrak_available,
 )
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 from amail_md.infrastructure.adapters.mjml.compiler import compile_mjml
 
 PARSERS = [
-    pytest.param(MarkdownItParser, id="markdown-it"),
     pytest.param(
         ComrakParser,
         id="comrak",

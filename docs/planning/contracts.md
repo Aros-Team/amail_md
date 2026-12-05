@@ -124,9 +124,8 @@ Reglas inline:
 ## GFM and inline content contract
 
 This section defines the GitHub-Flavored Markdown (GFM) surface the render
-pipeline must honor end to end (parse -> segment -> MJML -> HTML) and the
-fallback-parser parity that keeps output identical regardless of the selected
-parser.
+pipeline must honor end to end (parse -> segment -> MJML -> HTML) with comrak,
+the only parser (ADR-015).
 
 ### Inline HTML model (Paragraph / Heading)
 
@@ -181,14 +180,14 @@ parser.
 - GFM emoji shortcodes (`:smile:` and similar) are converted to their Unicode
   characters as text content. No images or external sprites are emitted.
 
-### Fallback-parser parity
+### Parser
 
-- The default parser (comrak) and the fallback (`markdown-it-py`) must produce
-  **equivalent** segmented structure and inline HTML for all GFM constructs
-  above. Where a construct is a comrak capability, the fallback enables the
-  matching `markdown-it-py` plugin so parity holds.
-- Parity is a contract, not a best effort: a construct supported by one parser
-  and silently dropped by the other is a bug.
+- comrak (`amail_md_comrak`) is the **only** parser (ADR-015). The segmented
+  structure and inline HTML for all GFM constructs above are defined once
+  against its token stream; there is no second implementation and no
+  cross-parser parity dimension.
+- A construct that the parser supports but the segmenter drops is a bug; the
+  contract is verified against the comrak output only.
 
 ### Code highlighting policy
 
@@ -250,8 +249,8 @@ allowlist. A `text` or `plaintext` fence renders as plain `<pre><code>`.
 
 This section is the authoritative token contract for the email-only block
 elements documented in `docs/email-structure.md`: `spacer`, `columns` and
-`column`. Both parsers (comrak and the markdown-it fallback) must emit these
-tokens with the same shape. ADR-014 records the decision.
+`column`. The comrak parser must emit these tokens with this shape. ADR-014
+records the decision; ADR-015 makes comrak the only parser.
 
 ### Token contract
 
@@ -312,9 +311,8 @@ Contenido de la columna.
 
 ### Executable test matrix
 
-ACT-02 implements these cases. The exact input, expected tokens and the parser
-dimension are the acceptance test; the table is the source of truth for the
-tests.
+ACT-03 implements these cases. The exact input and expected tokens are the
+acceptance test; the table is the source of truth for the tests.
 
 | # | Case | Input | Expected tokens |
 |---|---|---|---|
@@ -327,7 +325,6 @@ tests.
 | 7 | Fence-safe | a fenced block whose content is `::: spacer` / `:::` | exactly one `fence` token containing both lines; no `spacer` token |
 | 8 | Unclosed fallback | `::: columns` / `::: column` / `Left` (no closers) | no directive tokens; ordinary paragraph tokens containing the literal `:::` lines; no content lost |
 | 9 | Unknown container | `::: callout` / `Body` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
-| 10 | Both parsers | cases 1–9 run with `AMAIL_PARSER=comrak` and `AMAIL_PARSER=markdown-it` | identical token types, nesting, attrs and `line`; directive `column` is `1` on both. Nested block `column` follows each parser's documented behavior (markdown-it reports `1`, comrak reports the real byte column) |
 
 ## Web playground ↔ render API (browser contract)
 
@@ -516,7 +513,7 @@ source, the generated artifact and the drift gate.
 
 ## Internal pipeline contract
 
-- `MarkdownItParser.parse(source) -> list[GenericToken]` (port-backed adapter).
+- `ComrakParser.parse(source) -> list[GenericToken]` (port-backed adapter).
 - `segment(tokens) -> list[EmailStructure]` produces typed element objects.
 - `compile_mjml(elements) -> str` renders MJML via registry and compiles with
   `mrml.to_html()`.

@@ -28,7 +28,7 @@ AAA pattern: Arrange -> Act -> Assert.
 from __future__ import annotations
 
 from amail_md.core.services.segmenter.engine import segment
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
+from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
 
 
 def _format(source: str) -> str:
@@ -58,7 +58,7 @@ def _segment(source: str) -> list[object]:
         The typed email-structure elements produced from the source.
 
     """
-    return list(segment(MarkdownItParser().parse(source)))
+    return list(segment(ComrakParser().parse(source)))
 
 
 class TestBlockSpacing:

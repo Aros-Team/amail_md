@@ -45,7 +45,7 @@ def build_heading(token: GenericToken) -> Heading:
 
     The segmenter engine injects the inline token's text content into the
     opening token before calling this builder, so ``token.content`` holds the
-    heading text (markdown-it places the text in an inline sibling, not on the
+    heading text (the parser places the text in an inline sibling, not on the
     opening token).
 
     Args:

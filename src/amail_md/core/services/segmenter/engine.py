@@ -17,7 +17,7 @@ Segmenter engine: walks GenericToken list and builds EmailStructure objects.
 
 Uses BUILDER_REGISTRY to dispatch token types to registered builders.
 
-Content extraction follows markdown-it token shapes:
+Content extraction follows the comrak token shapes:
 - Simple blocks (heading, paragraph): text lives in the sibling ``inline``
   token's children, not on the opening token. Those children are serialized
   into email-safe inline HTML (see :mod:`.inline` and ADR-012), and the links

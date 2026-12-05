@@ -1,8 +1,8 @@
 """
-GFM token parity tests shared by the comrak and markdown-it parsers.
+GFM token tests for the comrak parser.
 
-Both parser adapters must expose task list state and footnote labels in the
-same ``GenericToken`` shape so downstream builders stay parser-agnostic:
+The comrak token stream must expose task list state and footnote labels in the
+shared ``GenericToken`` shape so downstream builders stay parser-agnostic:
 
 - a task item is a ``list_item_open`` with ``class="task-list-item"`` and
   ``checked="true"|"false"``;
@@ -21,10 +21,8 @@ from amail_md.infrastructure.adapters.comrak_parser import (
     ComrakParser,
     comrak_available,
 )
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 
 PARSERS = [
-    pytest.param(MarkdownItParser, id="markdown-it"),
     pytest.param(
         ComrakParser,
         id="comrak",

@@ -1,13 +1,12 @@
 """
-Task list rendering tests for both parser adapters.
+Task list rendering tests for the comrak parser.
 
 Covers the email-safe task list contract: checked and unchecked GFM items
 render as distinct text glyphs (``☑`` / ``☐``) with accessible labels, never as
 ``<input>`` or images. Task item text keeps the inline HTML subset from
 ADR-012, and a mixed list still renders normal items without a glyph.
 
-Both parsers are exercised directly (comrak and markdown-it), so the suite
-proves parity even when ``AMAIL_PARSER`` selects one of them.
+The comrak parser is exercised directly; it is the only parser (ADR-015).
 
 Test naming: test_<unit>_<behavior>_<condition>.
 AAA pattern: Arrange -> Act -> Assert.
@@ -22,11 +21,9 @@ from amail_md.infrastructure.adapters.comrak_parser import (
     ComrakParser,
     comrak_available,
 )
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 from amail_md.infrastructure.adapters.mjml.compiler import compile_mjml
 
 PARSERS = [
-    pytest.param(MarkdownItParser, id="markdown-it"),
     pytest.param(
         ComrakParser,
         id="comrak",

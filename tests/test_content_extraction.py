@@ -2,8 +2,8 @@
 RED/GREEN tests for Markdown content extraction into rendered email HTML.
 
 These tests guard against the bug where block opening tokens carry empty
-``content`` (markdown-it stores text in the sibling inline token), causing
-rendered HTML to lose element content.
+``content`` (text lives in the sibling inline token), causing rendered HTML to
+lose element content.
 
 Test naming: test_<unit>_<behavior>_<condition>.
 AAA pattern: Arrange -> Act -> Assert.
@@ -13,34 +13,15 @@ from __future__ import annotations
 
 import re
 
-from markdown_it import MarkdownIt
-from markdown_it.token import Token
-
 from amail_md import markdown_to_email
 from amail_md.core.ports.generic_token import GenericToken
 from amail_md.core.services.segmenter.engine import segment
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
+from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
 
 
 def _tokens_from_gfm_table(source: str) -> list[GenericToken]:
-    """Parse a markdown table using markdown-it with the table rule enabled."""
-    md = MarkdownIt("commonmark").enable("table")
-    raw_tokens = md.parse(source)
-
-    def convert(tok: Token) -> GenericToken:
-        attrs = {k: str(v) for k, v in tok.attrs.items()} if tok.attrs else {}
-        children = [convert(c) for c in tok.children] if tok.children else []
-        return GenericToken(
-            type=tok.type,
-            content=tok.content or "",
-            attrs=attrs,
-            children=children,
-            tag=tok.tag or "",
-            nesting=tok.nesting,
-            info=tok.info or "",
-        )
-
-    return [convert(t) for t in raw_tokens]
+    """Parse a markdown table using the comrak parser."""
+    return ComrakParser().parse(source)
 
 
 class TestMarkdownToEmailContentExtraction:
@@ -137,7 +118,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_heading_extracts_inline_text(self) -> None:
         """Segmenter must extract heading text from inline child tokens."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("# My heading"))
 
         assert len(elements) == 1
@@ -147,7 +128,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_paragraph_extracts_inline_text(self) -> None:
         """Segmenter must extract paragraph text from inline child tokens."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("Plain paragraph text"))
 
         assert len(elements) == 1
@@ -156,7 +137,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_link_extracts_text_and_href(self) -> None:
         """Segmenter must extract link text from inline children."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("[Example](https://example.com)"))
 
         # Paragraph with a standalone link emits the link element.
@@ -168,7 +149,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_image_extracts_src_and_alt(self) -> None:
         """Segmenter must extract image alt/src from image token."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("![Alt text](https://example.com/img.png)"))
 
         images = [
@@ -181,7 +162,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_button_extracts_text_and_href(self) -> None:
         """Segmenter must extract button text and href."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("[Go](https://example.com){.button}"))
 
         buttons = [
@@ -192,7 +173,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_list_extracts_items(self) -> None:
         """Segmenter must extract list item text from inline tokens."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("- alpha\n- beta"))
 
         assert len(elements) == 1
@@ -202,7 +183,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_ordered_list_extracts_items(self) -> None:
         """Segmenter must extract ordered list items."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("1. first\n2. second"))
 
         assert len(elements) == 1
@@ -212,7 +193,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_quote_extracts_text(self) -> None:
         """Segmenter must extract blockquote text from inline tokens."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("> quoted text"))
 
         assert len(elements) == 1
@@ -221,7 +202,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_code_extracts_content(self) -> None:
         """Segmenter must extract fenced code content."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("```\ncode line\n```"))
 
         assert len(elements) == 1
@@ -240,7 +221,7 @@ class TestSegmenterContentExtraction:
 
     def test_segment_divider_produces_element(self) -> None:
         """Segmenter must produce a divider element for hr tokens."""
-        parser = MarkdownItParser()
+        parser = ComrakParser()
         elements = segment(parser.parse("---"))
 
         assert len(elements) == 1

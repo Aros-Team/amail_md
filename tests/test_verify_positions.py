@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 from amail_md import verify_markdown
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
+from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
 
 
 class TestParserPositions:
-    """The parser adapter must expose markdown-it source positions."""
+    """The parser adapter must expose comrak source positions."""
 
     def test_parser_assigns_block_token_lines(self) -> None:
         """Block open tokens map to their one-based source lines."""
-        tokens = MarkdownItParser().parse("# Title\n\nParagraph")
+        tokens = ComrakParser().parse("# Title\n\nParagraph")
 
         heading = next(token for token in tokens if token.type == "heading_open")
         paragraph = next(token for token in tokens if token.type == "paragraph_open")
@@ -21,7 +21,7 @@ class TestParserPositions:
 
     def test_parser_assigns_inline_child_lines(self) -> None:
         """Inline children resolve to the line where their marker starts."""
-        tokens = MarkdownItParser().parse("Intro\n\nSee [the page](/page)")
+        tokens = ComrakParser().parse("Intro\n\nSee [the page](/page)")
         inline = next(
             token
             for token in tokens
@@ -32,13 +32,13 @@ class TestParserPositions:
 
         assert link.line == 3
 
-    def test_parser_maps_multiline_link_to_href_line(self) -> None:
-        """A link whose href sits on a later line reports that line."""
-        tokens = MarkdownItParser().parse("[Click](\n  /page\n)")
+    def test_parser_maps_multiline_link_to_start_line(self) -> None:
+        """Comrak reports the line where the multiline link starts."""
+        tokens = ComrakParser().parse("[Click](\n  /page\n)")
         inline = next(token for token in tokens if token.type == "inline")
         link = next(child for child in inline.children if child.type == "link_open")
 
-        assert link.line == 2
+        assert link.line == 1
 
 
 class TestDuplicateUrlPositions:

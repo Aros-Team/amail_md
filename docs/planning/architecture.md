@@ -5,9 +5,8 @@
 `amail-md` is a library embedded in a host Python application. The host passes
 Markdown source in and receives HTML (and, eventually, metadata/warnings).
 The library parses Markdown with the comrak parser (`amail_md_comrak`, a
-Rust/PyO3 extension) by default and falls back to `markdown-it-py` when the
-compiled wheel is unavailable; it compiles MJML to HTML with `mrml` (Rust).
-There is no network service and no database.
+Rust/PyO3 extension), the only supported parser (ADR-015); it compiles MJML to
+HTML with `mrml` (Rust). There is no network service and no database.
 
 See `docs/planning/c4/context.puml`.
 
@@ -19,9 +18,8 @@ Single deployable unit: a Python package (`amail_md`).
   library consumers and the CLI.
 - **Core** (`amail_md.core`): domain models, ports (protocols), services
   (segmenter, linter, formatter), and the orchestrator.
-- **Infrastructure adapters** (`amail_md.infrastructure.adapters`): concrete
-  Markdown parsers (comrak by default, markdown-it-py fallback) and the
-  MJML compiler/renderer (mrml).
+- **Infrastructure adapters** (`amail_md.infrastructure.adapters`): the comrak
+  Markdown parser adapter and the MJML compiler/renderer (mrml).
 
 See `docs/planning/c4/container.puml`.
 
@@ -31,10 +29,10 @@ See `docs/planning/c4/container.puml`.
   pipeline: parse -> segment -> build MJML -> compile HTML.
 - **Ports** (`core/ports`): `MarkdownParser` protocol and `GenericToken` typed
   token model that decouple core from parser implementations.
-- **Parser adapters** (`infrastructure/adapters`): `ComrakParser` converts the
-  comrak token stream (default) and `MarkdownItParser` is the fallback;
-  `parser.get_parser()` selects between them from `AMAIL_PARSER` (`auto`
-  prefers comrak). The Python segmenter and linter are parser-agnostic.
+- **Parser adapter** (`infrastructure/adapters`): `ComrakParser` converts the
+  comrak token stream; `parser.get_parser()` always returns it and raises
+  `ParserUnavailableError` when the native extension is missing (ADR-015). The
+  Python segmenter and linter are parser-agnostic.
 - **Segmenter** (`core/services/segmenter`): registry + engine + per-element
   builders that transform `GenericToken` trees into `EmailStructure` objects.
   For text blocks it delegates inline-content conversion to the Inline Renderer.
@@ -67,9 +65,9 @@ Main render flow (Markdown -> HTML):
 
 1. Host calls `markdown_to_email(source)`.
 2. Public API delegates to `markdown_to_email_parts(source)`.
-3. `get_parser()` selects the parser: comrak (`ComrakParser`) by
-   default, markdown-it-py (`MarkdownItParser`) when comrak is unavailable or
-   `AMAIL_PARSER=markdown-it`; the parser returns a `GenericToken` list.
+3. `get_parser()` returns the comrak parser (`ComrakParser`); it raises
+   `ParserUnavailableError` if the native extension is missing. The parser
+   returns a `GenericToken` list.
 4. `segment()` walks tokens and the builder registry produces `EmailStructure`.
    For paragraphs and headings, the Inline Renderer turns the inline token
    children into email-safe inline HTML before the element is built.
@@ -94,8 +92,7 @@ use the parser:
    canonical Markdown is returned.
 
 The formatter reuses the canonical rules shared with the render pipeline but
-does not call the parser, so parser selection (`AMAIL_PARSER`) does not affect
-its output.
+does not call the parser, so its output is independent of the parser.
 
 See `docs/planning/sequences/formatter-flow.puml`.
 
@@ -103,7 +100,7 @@ See `docs/planning/sequences/formatter-flow.puml`.
 
 - `core` defines models and ports; it must not import infrastructure.
 - `infrastructure` implements ports and depends on external libs (compiled
-  comrak wheel, markdown-it-py fallback, mrml).
+  comrak wheel, mrml).
 - `__init__` (public API) may wire core + infrastructure for convenience.
 - Registries (segmenter builders, MJML nodes) are explicit maps; adding a new
   element means adding a model, a builder, a node renderer, and registering it.

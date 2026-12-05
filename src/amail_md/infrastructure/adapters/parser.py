@@ -13,78 +13,49 @@
 # limitations under the License.
 
 """
-Parser factory: select the comrak adapter or the markdown-it fallback.
+Parser factory: builds the comrak adapter, the only supported parser.
 
-Selection is controlled by the ``AMAIL_PARSER`` environment variable:
+The ``amail_md_comrak`` PyO3 extension is a mandatory dependency: supported
+installs consume a prebuilt wheel or build the crate from source with Rust and
+``maturin``. There is no Python fallback and the historical ``AMAIL_PARSER``
+environment variable is no longer read (ADR-015).
 
-- ``auto`` (default): use :class:`ComrakParser` when ``amail_md_comrak``
-  imports, otherwise fall back to :class:`MarkdownItParser`. Because
-  ``amail-md-comrak`` is a default dependency, a regular install resolves to
-  the comrak parser; the fallback only applies on platforms where the compiled
-  wheel is unavailable.
-- ``comrak``: require the comrak adapter and raise
-  :class:`ParserUnavailableError` when the extension is missing. An explicit
-  request never silently changes parser.
-- ``markdown-it``: always use :class:`MarkdownItParser` (tests, debugging and
-  the fallback path when the comrak wheel cannot be installed).
-
-Any other value raises :class:`ValueError`. Selection is resolved on every
-call, so switching the environment variable takes effect immediately; this
-keeps the pipeline stateless and makes benchmarks and tests deterministic.
+:func:`get_parser` checks that the extension imports on every call and raises
+:class:`ParserUnavailableError` with install/build guidance when it does not.
+The check keeps the pipeline stateless and makes a missing wheel fail loudly
+instead of silently switching parsers.
 """
 
 from __future__ import annotations
 
-import os
-
 from amail_md.infrastructure.adapters import comrak_parser
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
-from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
-
-PARSER_ENV = "AMAIL_PARSER"
-DEFAULT_PARSER = "auto"
-PARSER_CHOICES = ("auto", "comrak", "markdown-it")
 
 
 class ParserUnavailableError(RuntimeError):
-    """Raised when an explicitly requested parser is not available."""
+    """Raised when the comrak PyO3 extension cannot be imported."""
 
 
-def get_parser(selection: str | None = None) -> MarkdownItParser | ComrakParser:
+def get_parser() -> ComrakParser:
     """
-    Build the parser selected by ``selection`` or ``AMAIL_PARSER``.
-
-    Args:
-        selection: Optional explicit choice (``auto``, ``comrak`` or
-            ``markdown-it``). When ``None``, ``AMAIL_PARSER`` is read; an unset
-            or empty variable means ``auto``.
+    Build the comrak parser after checking the native extension is importable.
 
     Returns:
-        A ready-to-use ``MarkdownItParser`` or ``ComrakParser`` instance.
+        A ready-to-use :class:`ComrakParser` instance.
 
     Raises:
-        ParserUnavailableError: When ``comrak`` is requested explicitly and
-            ``amail_md_comrak`` cannot be imported.
-        ValueError: When the selection is not one of the supported values.
+        ParserUnavailableError: When ``amail_md_comrak`` cannot be imported,
+            usually because ``amail-md-comrak`` is missing or its native wheel
+            was not built for this platform.
 
     """
-    choice = (selection or os.environ.get(PARSER_ENV) or DEFAULT_PARSER).strip().lower()
-    if choice not in PARSER_CHOICES:
-        raise ValueError(
-            f"Invalid {PARSER_ENV} value {choice!r}; "
-            f"expected one of {', '.join(PARSER_CHOICES)}"
+    if not comrak_parser.comrak_available():
+        raise ParserUnavailableError(
+            "The comrak Markdown parser is not importable: the "
+            f"{comrak_parser.COMRAK_MODULE_NAME!r} extension is missing. "
+            "Install the required 'amail-md-comrak' package; on platforms "
+            "without a prebuilt wheel, build it from source with a Rust "
+            "toolchain and maturin (for example `uv sync` or "
+            "`maturin develop --release` inside crates/comrak_parser)."
         )
-
-    if choice == "markdown-it":
-        return MarkdownItParser()
-    if choice == "comrak":
-        if not comrak_parser.comrak_available():
-            raise ParserUnavailableError(
-                f"{PARSER_ENV}=comrak requires the "
-                f"{comrak_parser.COMRAK_MODULE_NAME!r} extension, "
-                "which is not importable"
-            )
-        return ComrakParser()
-    if comrak_parser.comrak_available():
-        return ComrakParser()
-    return MarkdownItParser()
+    return ComrakParser()
