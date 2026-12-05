@@ -148,7 +148,7 @@
 
 ## US-011 — Reutilizar el parser y propagar posiciones de origen
 
-- status: pending
+- status: active
 - value: eliminar el coste fijo de construir `MarkdownIt` en cada llamada y quitar el último regex de `verify_markdown`, reportando línea/columna reales desde los tokens.
 - acceptance:
   - `MarkdownItParser` (o el parser subyacente) se reutiliza entre llamadas; no se instancia `MarkdownIt` por correo.
