@@ -124,7 +124,49 @@ The `markdown_to_email` function returns a `RenderResult`:
 
 The library follows a **Ports & Adapters** (hexagonal) architecture. The pipeline is a sequence of pure functions, each feeding the next:
 
-<img src="docs/diagrams/svg/Sequence_Pipelines.svg" alt="Verify & Email Pipelines" width="100%">
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Verify as verify_markdown()
+    participant Email as markdown_to_email()
+    participant Cfg as configurer
+    participant Seg as segmenter engine
+    participant Parse as MarkdownParser (Port)
+    participant Lint as LinterEngine
+    participant Render as renderer
+    participant Compile as MjmlCompiler (Port)
+
+    rect rgb(245, 248, 255)
+    Note over User,Compile: Verify Flow
+    User->>Verify: verify_markdown(source)
+    Verify->>Seg: segment(source)
+    Seg->>Parse: parse(source)
+    Parse-->>Seg: GenericToken[]
+    Seg-->>Verify: EmailStructure[]
+    Verify->>Lint: validate(email_structure)
+    Lint-->>Verify: errors[]
+    Verify-->>User: errors[]
+    end
+
+    rect rgb(245, 255, 247)
+    Note over User,Compile: Email Flow
+    User->>Email: markdown_to_email(source)
+    Email->>Cfg: configure(source)
+    Cfg-->>Email: Frontmatter + Theme
+    Email->>Seg: segment(source)
+    Seg->>Parse: parse(source)
+    Parse-->>Seg: GenericToken[]
+    Seg-->>Email: EmailStructure[]
+    Email->>Lint: validate(email_structure)
+    Lint-->>Email: warnings[]
+    Email->>Render: render(email_structure, theme)
+    Render-->>Email: MJML
+    Email->>Compile: compile(mjml)
+    Compile-->>Email: HTML
+    Email-->>User: RenderResult(html, text, meta, warnings)
+    end
+```
 
 Each stage is independently testable. No I/O, no global state, no hidden dependencies.
 

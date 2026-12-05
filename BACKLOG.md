@@ -13,7 +13,7 @@
 
 ## US-006 — Renderizar correctamente el contenido Markdown en el HTML de email
 
-- status: pending
+- status: active
 - value: la librería cumple su promesa básica: convertir Markdown en un email HTML usable con el contenido visible.
 - acceptance:
   - Un Markdown con todos los elementos soportados hoy (heading, paragraph, link, image, button, list, quote, code, table, divider, spacer, columns) produce HTML donde el contenido aparece (no vacío).
