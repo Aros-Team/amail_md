@@ -14,6 +14,7 @@ dependencies = [
     { name = "markdown-it-py" },
     { name = "mdit-py-plugins" },
     { name = "mrml" },
+    { name = "pyyaml" },
 ]
 
 [package.optional-dependencies]
@@ -37,6 +38,7 @@ requires-dist = [
     { name = "markdown-it-py", specifier = ">=4.2.0" },
     { name = "mdit-py-plugins", specifier = ">=0.6.1" },
     { name = "mrml", specifier = ">=0.2.4" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "typer", marker = "extra == 'cli'", specifier = ">=0.9.0" },
 ]
 provides-extras = ["cli"]
