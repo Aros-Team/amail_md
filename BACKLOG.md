@@ -57,7 +57,7 @@
 
 ## US-003 — Completar los códigos de error faltantes del linter
 
-- status: pending
+- status: active
 - value: los autores obtienen diagnósticos accionables para los errores estructurales comunes documentados en linter.md.
 - acceptance:
   - Se implementan los códigos planeados (BUTTON_MISSING_TEXT, IMAGE_MISSING_SRC, HEADING_INVALID_LEVEL, TABLE_EMPTY, CODE_BLOCK_UNSUPPORTED, LINK_EMPTY_TEXT, BUTTON_TEXT_LONG, HEADING_EMPTY, PARAGRAPH_EMPTY).
