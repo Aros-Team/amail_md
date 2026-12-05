@@ -14,7 +14,10 @@
 
 """Code MJML node: renders Code EmailStructure to ``<mj-text>``."""
 
+import html
+
 from amail_md.core.models.email_structure.code import Code
+from amail_md.infrastructure.adapters.highlight import highlight
 
 from ..registry import register_node
 
@@ -24,6 +27,11 @@ def render_code(element: Code) -> str:
     """
     Render a Code to an MJML ``<mj-text>`` element.
 
+    Syntax highlighting is attempted through the optional Pygments extra.
+    Highlighted output carries inline styles only. When the language is unset,
+    unsupported, or Pygments is unavailable, the code is HTML-escaped and
+    rendered as a plain ``<pre><code>`` block.
+
     Args:
         element: The Code EmailStructure to render.
 
@@ -31,7 +39,11 @@ def render_code(element: Code) -> str:
         An MJML string ``<mj-text><pre><code>...</code></pre></mj-text>``.
 
     """
-    lang_attr = f' class="{element.language}"' if element.language else ""
-    return (
-        f"<mj-text><pre><code{lang_attr}>" f"{element.code}" f"</code></pre></mj-text>"
+    highlighted, _warning = highlight(element.code, element.language)
+    body = highlighted if highlighted is not None else html.escape(element.code)
+    lang_attr = (
+        f' class="{html.escape(element.language, quote=True)}"'
+        if element.language
+        else ""
     )
+    return f"<mj-text><pre><code{lang_attr}>{body}</code></pre></mj-text>"

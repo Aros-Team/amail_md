@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 cli = ["typer>=0.9.0"]
+highlight = ["pygments>=2.18"]
 playrun = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
@@ -40,6 +41,7 @@ dev = [
     "typer>=0.9.0",
     "fastapi>=0.115.0",
     "httpx>=0.27.0",
+    "pygments>=2.18",
 ]
 docs = [
     "zensical>=0.0.59",

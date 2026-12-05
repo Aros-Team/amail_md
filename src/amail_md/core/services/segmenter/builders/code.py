@@ -32,5 +32,5 @@ def build_code(token: GenericToken) -> Code:
         A Code EmailStructure instance.
 
     """
-    language = token.info if token.info else None
+    language = (token.info.strip() or None) if token.info else None
     return Code(code=token.content, language=language)

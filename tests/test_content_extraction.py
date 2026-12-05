@@ -11,6 +11,8 @@ AAA pattern: Arrange -> Act -> Assert.
 
 from __future__ import annotations
 
+import re
+
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
@@ -116,7 +118,9 @@ class TestMarkdownToEmailContentExtraction:
         result = markdown_to_email("```python\nprint('hi')\n```")
 
         html = result["html"]
-        assert "print(&#x27;hi&#x27;)" in html or "print('hi')" in html
+        text = re.sub(r"<[^>]+>", "", html)
+        assert "<pre" in html
+        assert "print('hi')" in text
         assert "<code></code>" not in html
 
     def test_divider_renders(self) -> None:

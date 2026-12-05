@@ -34,6 +34,7 @@ from amail_md.core.models.lint.errors import ValidationError
 from amail_md.core.services.configurer.engine import parse_frontmatter, resolve_theme
 from amail_md.core.services.linter.engine import Linter
 from amail_md.core.services.segmenter.engine import segment
+from amail_md.infrastructure.adapters.highlight import highlight_warnings
 from amail_md.infrastructure.adapters.parser import get_parser
 
 
@@ -207,10 +208,13 @@ def _lint_warnings(
         line_offset: Number of source lines occupied by the frontmatter.
 
     Returns:
-        Linter findings with one-based source line numbers.
+        Linter findings with one-based source line numbers, plus highlighting
+        fallback warnings for code blocks that could not be highlighted.
 
     """
-    return _offset_findings(Linter().run(elements), line_offset)
+    findings = Linter().run(elements)
+    findings.extend(highlight_warnings(elements))
+    return _offset_findings(findings, line_offset)
 
 
 def format_markdown(source: str) -> str:
