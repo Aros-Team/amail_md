@@ -101,6 +101,80 @@ email_body = result["html"]
 email_text = result["text"]
 ```
 
+## GFM Email
+
+GitHub-Flavored Markdown inline formatting, task lists, tables, footnotes and
+optional syntax highlighting in a single document:
+
+````markdown
+# GFM Demo
+
+This is **bold**, *italic*, ~~struck~~, and `inline code`.
+
+https://example.com
+
+- [x] Write the doc
+- [ ] Run the tests
+
+| Feature | Status |
+|:--------|:------:|
+| Tables  | **Done** |
+
+A note here.[^1]
+
+```python
+print("hi")
+```
+
+[^1]: The footnote text.
+````
+
+```python
+from amail_md import markdown_to_email
+
+source = open("email.md").read()
+result = markdown_to_email(source)
+print(result["html"])
+```
+
+Relevant fragments of the generated `html` (email wrapper and inline styles
+trimmed for readability):
+
+```html
+<h1>GFM Demo</h1>
+
+<p>This is <strong>bold</strong>, <em>italic</em>, <del>struck</del>, and <code>inline code</code>.</p>
+
+<a href="https://example.com">https://example.com</a>
+
+<ul><li><span role="img" aria-label="Done">☑</span> Write the doc</li><li><span role="img" aria-label="Not done">☐</span> Run the tests</li></ul>
+
+<table>
+  <tr><th style="text-align:left">Feature</th><th style="text-align:center">Status</th></tr>
+  <tr><td style="text-align:left">Tables</td><td style="text-align:center"><strong>Done</strong></td></tr>
+</table>
+
+<p>A note here.<sup><a href="#fn-1" id="fnref-1">1</a></sup></p>
+
+<pre><code class="python"><span style="color: #008000">print</span>(<span style="color: #BA2121">"hi"</span>)
+</code></pre>
+
+<section class="footnotes"><h4>Footnotes</h4><ol><li id="fn-1"><p>The footnote text.</p> <a href="#fnref-1" aria-label="Back to reference 1">↩</a></li></ol></section>
+```
+
+The same document from the CLI:
+
+```bash
+amail-md render email.md -o email.html
+```
+
+Highlighting requires the optional extra; without it the code block renders as
+plain `<pre><code>` and a warning is reported:
+
+```bash
+pip install "amail-md[highlight]"
+```
+
 ## Format Markdown
 
 Normalize a template to the canonical house style without changing its

@@ -53,6 +53,8 @@ print(result.text)   # text/plain fallback
 | **Email-first** | Inline styles, table-based layout, responsive via MJML |
 | **Dual output** | HTML and text/plain generated in one pass |
 | **Formatting** | `format_markdown` normalizes Markdown to a canonical, idempotent style |
+| **GFM** | Inline formatting, strikethrough, autolinks, task lists, tables, and footnotes |
+| **Highlighting (optional)** | Inline-styled code highlighting through the `highlight` extra |
 | **Themeable** | YAML frontmatter plus a customizable `Theme` dataclass |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
@@ -71,6 +73,25 @@ uv add amail-md
 ```
 
 Requires Python 3.13+.
+
+### Optional syntax highlighting
+
+Code highlighting is an optional extra. It adds [Pygments](https://pygments.org/)
+and keeps the output email-safe by emitting inline styles only:
+
+```bash
+pip install "amail-md[highlight]"
+```
+
+Or with uv:
+
+```bash
+uv add "amail-md[highlight]"
+```
+
+Without the extra, code blocks still render as plain `<pre><code>`; a
+`CODE_HIGHLIGHT_UNAVAILABLE` warning is reported so you know highlighting was
+skipped.
 
 ## comrak parser (default)
 
@@ -190,7 +211,33 @@ The `markdown_to_email` function returns a `RenderResult`:
 | `html` | `str` | Email-safe HTML (responsive, inline styles) |
 | `text` | `str` | text/plain fallback |
 | `meta` | `dict` | Extracted metadata (subject, preheader...) |
-| `warnings` | `list[str]?` | Optional conversion warnings |
+| `warnings` | `list[str]?` | Optional lint and highlighting warnings |
+
+## GFM Support
+
+amail-md renders GitHub-Flavored Markdown end to end, with the same output from
+the default comrak parser and the markdown-it-py fallback:
+
+- **Inline formatting** -- strong, emphasis, inline code, links, autolinks, and
+  hard/soft line breaks, serialized to an email-safe HTML subset
+  (`strong`, `em`, `del`, `code`, `a`, `br`). Arbitrary user HTML is escaped,
+  never passed through.
+- **Strikethrough** -- `~~text~~` renders as `<del>`.
+- **Autolinks** -- bare URLs and `www.` links become links; email addresses use
+  `mailto:`.
+- **Task lists** -- `- [ ]` / `- [x]` render accessible text glyph checkboxes,
+  never `<input>` or images.
+- **GFM tables** -- header/separator syntax with per-column alignment, and
+  inline formatting inside cells.
+- **Footnotes** -- superscript references in the body plus an ordered footnote
+  section at the end, with backlinks; numbered by first-reference order.
+- **Code highlighting** (optional) -- via `pip install "amail-md[highlight]"`,
+  with a fixed light theme and inline styles. Only allowlisted languages are
+  highlighted; unsupported languages and a missing extra fall back to plain
+  `<pre><code>` with a warning in `warnings`.
+
+> **Not yet supported:** emoji shortcodes such as `:smile:` are rendered as
+> literal text for now.
 
 ## How It Works
 

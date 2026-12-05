@@ -141,6 +141,96 @@ class ValidationError:
 
 ---
 
+## GFM Support
+
+The render pipeline honors the GitHub-Flavored Markdown constructs below end
+to end (parse -> segment -> MJML -> HTML) with equivalent output from both the
+default comrak parser and the markdown-it-py fallback.
+
+### Inline formatting
+
+`Paragraph.text` and `Heading.text` carry email-safe inline HTML, not raw
+Markdown (ADR-012). The supported inline constructs are:
+
+| Construct | Output |
+|-----------|--------|
+| `**bold**` | `<strong>bold</strong>` |
+| `*italic*` / `_italic_` | `<em>italic</em>` |
+| `~~struck~~` | `<del>struck</del>` |
+| `` `code` `` | `<code>code</code>` |
+| `[text](url)` | `<a href="url">text</a>` |
+| Bare URL / email | `<a href="...">` (email uses `mailto:`) |
+| Soft break / hard break | newline / `<br>` |
+
+The only tags the serializer emits are `strong`, `em`, `del`, `code`, `a`
+(with `href`) and `<br>`. Every piece of text content is HTML-escaped, and
+attribute values are escaped including quotes. Arbitrary user HTML is never
+passed through; it is rendered as escaped text.
+
+### Strikethrough and autolinks
+
+GFM `~~text~~` renders as `<del>text</del>`. Bare URLs and `www.` links render
+as `a` elements, and email addresses use the `mailto:` scheme.
+
+### Task lists
+
+GFM task items (`- [ ]` / `- [x]`) are recognized and rendered as list items
+whose checkbox is drawn with an accessible text glyph (`☐` / `☑`, wrapped in
+`<span role="img" aria-label="...">`). Checkboxes are never rendered as
+`<input>` elements or images, because email clients strip form controls and
+block remote images.
+
+### Tables
+
+GFM tables are recognized from the pipe/header/separator syntax. The separator
+row (`:---`, `:---:`, `---:`) sets per-column alignment, preserved in the
+rendered table. Each cell is inline content and follows the inline HTML model
+above; empty cells render empty rather than as a per-cell lint error.
+
+### Footnotes
+
+Footnotes are supported in two parts: a superscript-style reference in the body
+(`<sup><a href="#fn-N" id="fnref-N">N</a></sup>`) and an ordered footnote
+section at the end of the document, each note anchored at `id="fn-N"` with a
+backlink to its reference. Notes are numbered by first-reference order, not by
+the authored label. `Footnote` and `Footnotes` are public types exported from
+`amail_md.email_structure`.
+
+### Code highlighting
+
+Highlighting is optional and provided by the `amail-md[highlight]` extra, which
+adds [Pygments](https://pygments.org/). Without the extra, code blocks still
+render; they are simply not colored.
+
+When highlighting is enabled:
+
+- Output uses **inline styles only** (no `<style>` block, no external CSS), so
+  colors survive email clients.
+- A fixed light theme is used.
+- Only an explicit language allowlist is highlighted: `python`, `py`,
+  `javascript`, `js`, `typescript`, `ts`, `html`, `xml`, `css`, `json`,
+  `yaml`, `yml`, `bash`, `sh`, `shell`, `zsh`, `ksh`, `go`, `rust`, `java`,
+  `csharp`, `cs`, `c#`, `php`, `ruby`, `rb`, `sql`, `diff`.
+- An unset language renders plain code with no warning.
+
+When Pygments is unavailable or the language is not allowlisted, the block
+falls back to a plain `<pre><code>` block and a warning is added to the
+`warnings` output. Highlighting never turns a render into a hard failure:
+
+| Warning code | Condition |
+|--------------|-----------|
+| `CODE_HIGHLIGHT_UNAVAILABLE` | Pygments is not installed; plain code is rendered. |
+| `CODE_HIGHLIGHT_UNSUPPORTED_LANGUAGE` | The language is outside the allowlist; plain code is rendered. |
+
+The existing linter rule `CODE_BLOCK_UNSUPPORTED` can additionally fire for a
+language outside its own supported set.
+
+### Emoji shortcodes
+
+Emoji shortcodes (`:smile:` and similar) are **not yet supported**: the text is
+rendered literally. This is tracked as future work and is not part of the
+current GFM surface.
+
 ## Email Structure Types
 
 ### Base
@@ -161,10 +251,13 @@ class EmailStructure:
 ```python
 @dataclass
 class Paragraph(EmailStructure):
-    """Plain text block. Fallback when no specific element matches.
+    """Text block. Fallback when no specific element matches.
 
     Attributes:
-        text: Content of the paragraph (supports inline Markdown).
+        text: Content of the paragraph as email-safe inline HTML (ADR-012).
+            It may contain only strong, em, del, code, a and br tags; all
+            other text is HTML-escaped. Raw Markdown markers and arbitrary
+            user HTML are never stored here.
     """
     text: str
 ```
@@ -178,7 +271,10 @@ class Heading(EmailStructure):
 
     Attributes:
         level: Heading level (1-6).
-        text: Heading text.
+        text: Heading content as email-safe inline HTML (ADR-012). It may
+            contain only strong, em, del, code, a and br tags; all other
+            text is HTML-escaped. Raw Markdown markers and arbitrary user
+            HTML are never stored here.
     """
     level: int
     text: str
@@ -212,14 +308,20 @@ class Button(EmailStructure):
 ```python
 @dataclass
 class List(EmailStructure):
-    """Ordered or unordered list.
+    """Ordered or unordered list, including GFM task items.
 
     Attributes:
-        items: List of text items.
+        items: List item text as email-safe inline HTML (ADR-012), one entry
+            per item.
         ordered: True if ordered list (1, 2, 3...).
+        task_states: Per-item checkbox state aligned with items: True for a
+            checked task item, False for an unchecked task item, None for a
+            normal item. Task checkboxes render as accessible text glyphs,
+            never as input elements or images.
     """
-    items: list[str]
+    items: list[str] = field(default_factory=list)
     ordered: bool = False
+    task_states: list[bool | None] = field(default_factory=list)
 ```
 
 ### `Quote`
@@ -322,6 +424,44 @@ class Table(EmailStructure):
     headers: list[str]
     rows: list[list[str]]
     alignment: list[str] | None = None
+```
+
+### `Footnote`
+
+```python
+@dataclass
+class Footnote:
+    """One rendered footnote note.
+
+    Attributes:
+        number: One-based number assigned by first-reference order. It is the
+            identifier used by both the note (#fn-<number>) and the reference
+            (#fnref-<number>); the authored label is never interpolated into
+            HTML or markup.
+        paragraphs: Note content as email-safe inline HTML (ADR-012), one
+            entry per source paragraph. Each paragraph is wrapped in <p> by
+            the MJML node; inline tags inside are preserved.
+    """
+    number: int
+    paragraphs: list[str] = field(default_factory=list)
+```
+
+### `Footnotes`
+
+```python
+@dataclass
+class Footnotes(EmailStructure):
+    """Ordered footnote section rendered at the end of the document.
+
+    The engine appends a single Footnotes element after the body elements
+    when at least one referenced definition exists. Notes are ordered by
+    their assigned number (first-reference order) and each note links back
+    to its superscript reference.
+
+    Attributes:
+        notes: Notes in reference order.
+    """
+    notes: list[Footnote] = field(default_factory=list)
 ```
 
 ### `Code`
