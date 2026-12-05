@@ -214,3 +214,67 @@ class TestLibraryIsolation:
         )
         assert result.returncode == 0
         assert result.stdout.strip() == "True"
+
+
+class TestCLIFormatCommand:
+    """Tests for the amail-md format command."""
+
+    def test_format_file_prints_canonical_markdown_to_stdout(
+        self, tmp_path: Path
+    ) -> None:
+        """Formatting a file prints canonical markdown and leaves the file."""
+        source = tmp_path / "messy.md"
+        source.write_text("#   Title\n\n\n", encoding="utf-8")
+
+        result = _run_cli("format", str(source))
+
+        assert result.returncode == 0
+        assert result.stdout == "# Title\n"
+        assert source.read_text(encoding="utf-8") == "#   Title\n\n\n"
+
+    def test_format_write_rewrites_file_in_place(self, tmp_path: Path) -> None:
+        """Formatting with --write replaces the file contents with canonical text."""
+        source = tmp_path / "messy.md"
+        source.write_text("#   Title\n\n\n", encoding="utf-8")
+
+        result = _run_cli("format", "--write", str(source))
+
+        assert result.returncode == 0
+        assert source.read_text(encoding="utf-8") == "# Title\n"
+
+    def test_format_check_returns_zero_when_already_canonical(
+        self, tmp_path: Path
+    ) -> None:
+        """Checking an already canonical file succeeds with exit code 0."""
+        source = tmp_path / "clean.md"
+        source.write_text("# Title\n", encoding="utf-8")
+
+        result = _run_cli("format", "--check", str(source))
+
+        assert result.returncode == 0
+
+    def test_format_check_returns_one_when_file_would_change(
+        self, tmp_path: Path
+    ) -> None:
+        """Checking a non-canonical file exits 1 and does not rewrite it."""
+        source = tmp_path / "messy.md"
+        source.write_text("#   Title\n\n\n", encoding="utf-8")
+
+        result = _run_cli("format", "--check", str(source))
+
+        assert result.returncode == 1
+        assert source.read_text(encoding="utf-8") == "#   Title\n\n\n"
+
+    def test_format_check_returns_two_when_file_missing(self) -> None:
+        """Checking a nonexistent file exits with code 2 and reports it."""
+        result = _run_cli("format", "--check", "nonexistent.md")
+
+        assert result.returncode == 2
+        assert "file not found" in result.stderr.lower()
+
+    def test_format_stdin_reads_from_stdin(self) -> None:
+        """The '-' argument reads markdown from stdin and prints canonical text."""
+        result = _run_cli("format", "-", stdin="\n#   Title\n\n")
+
+        assert result.returncode == 0
+        assert result.stdout == "# Title\n"
