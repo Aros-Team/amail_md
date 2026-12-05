@@ -372,3 +372,20 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 - notes:
   - `markdown-it-py` only remains as a transitive dev-tool dependency of `rich`, never imported by the library.
   - `markdown_to_email()["text"]` still returns the Markdown source; tracked as US-022.
+
+## US-022 — Generar `text/plain` real en `markdown_to_email`
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: `markdown_to_email()["text"]` and `amail-md render --text` now return rendered plaintext from the typed email structure, not the Markdown source.
+- changes:
+  - `core/services/plaintext/` (engine, inline HTML parser, per-element nodes, 72-col wrapping).
+  - Public API wiring + CLI help/docs; ADR-016 and contracts/examples/README.
+  - Playground fixture regenerated; Text tab shows the real plaintext.
+  - Tests: element coverage, links/autolinks, tabs, columns flattening, footnotes, determinism, no tags/Markdown, CLI, exporter, playrun.
+- evidence:
+  - 730 pytest passed; 99 Vitest; fixture 60,762 bytes; exporter `--check` stable.
+  - Site build 42 pages, 0 broken links.
+  - Capture: `progress/assets/us-022-final-plaintext.png`.
+- notes:
+  - 72 columns; links `text (URL)`; tab-separated tables; flattened columns; code indented 4 spaces; frontmatter excluded.

@@ -261,7 +261,7 @@
 
 ## US-022 — Generar `text/plain` real en `markdown_to_email`
 
-- status: active
+- status: done
 - value: el resultado cumple la promesa de "dual output": el campo `text` es un texto plano legible derivado del contenido, no una copia del Markdown de entrada.
 - acceptance:
   - `markdown_to_email()["text"]` convierte encabezados, listas, enlaces, tablas, citas, código y botones a texto plano legible (sin sintaxis Markdown ni directivas `:::`).
