@@ -4,7 +4,10 @@
 # only the playrun extra into an isolated virtualenv. No dev dependencies.
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
 
-ENV UV_COMPILE_BYTECODE=1 \
+# The runtime sets PYTHONDONTWRITEBYTECODE=1, so the bytecode that uv would
+# compile during install is never used. Skipping it here keeps the virtualenv
+# small without changing how modules are imported.
+ENV UV_COMPILE_BYTECODE=0 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
 
@@ -32,6 +35,22 @@ RUN useradd --create-home --uid 10001 playrun
 COPY --from=builder --chown=playrun:playrun /app/.venv /app/.venv
 COPY --from=builder --chown=playrun:playrun /app/src /app/src
 COPY --from=builder --chown=playrun:playrun /app/playrun /app/playrun
+
+# Safe slim pass: drop artifacts that are never imported at runtime instead of
+# moving to a minimal/distroless base image.
+#
+# - ``__pycache__`` directories and ``*.pyc`` files are bytecode caches. The
+#   runtime sets ``PYTHONDONTWRITEBYTECODE=1`` and Python recompiles from source
+#   on demand, so removing them changes no behavior.
+# - ``tests``/``test`` directories bundled inside site-packages are development
+#   fixtures of the dependencies, not part of their import surface.
+#
+# ``*.dist-info`` metadata, the dependency packages themselves and every
+# ``__init__.py`` stay in place, so imports, version lookups and FastAPI's
+# dependency resolution keep working.
+RUN find /app/.venv /app/src /app/playrun -type d -name __pycache__ -prune -exec rm -rf {} + \
+    && find /app/.venv /app/src /app/playrun -type f -name '*.pyc' -delete \
+    && find /app/.venv -type d \( -name tests -o -name test \) -prune -exec rm -rf {} +
 
 USER playrun
 
