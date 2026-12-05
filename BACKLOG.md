@@ -70,7 +70,7 @@
 
 ## US-004 — Migrar el CLI a typer
 
-- status: active
+- status: done
 - value: el CLI coincide con la dependencia opcional declarada y tiene una UX clara y precisa; la librería se comporta como librería.
 - acceptance:
   - El CLI usa `typer` en lugar de `argparse`.

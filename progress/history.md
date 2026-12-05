@@ -172,3 +172,19 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - RED: 16 failed / 10 passed
   - GREEN: 26 passed; full suite 400 passed
   - `--activity ACT-01` green; `--story US-003` green + approved
+
+## US-004 — Migrar el CLI a typer
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: CLI rewritten with typer, entry point preserved, HTML default and --text, library import stays free of typer.
+- changes:
+  - `src/amail_md/cli.py`: typer app with lint/render commands, exit codes, output handling.
+  - `pyproject.toml`, `uv.lock`: typer added to dev group.
+  - `tests/test_cli.py`: typer contract + import separation tests.
+- evidence:
+  - RED: 3 failed / 19 passed
+  - GREEN: 22 passed
+  - `--activity ACT-01` green; `--story US-004` green + approved
+- notes:
+  - If both --text and --html are passed, --html wins (untested edge, preserved).

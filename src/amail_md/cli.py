@@ -13,15 +13,42 @@
 # limitations under the License.
 
 """
-CLI entry point for amail-md.
+Command-line interface for amail-md.
 
-Supports ``lint`` and ``render`` subcommands. Can read from files or stdin.
+This module is the CLI boundary and the only place that depends on ``typer``.
+Importing :mod:`amail_md` never imports this module, so library users do not
+pull the CLI stack (``typer``, ``click``, ``rich``). The installed console
+script ``amail-md`` points at :func:`main`, which delegates to the
+:data:`app` application.
+
+Contract:
+
+- ``lint FILE`` validates markdown and exits ``0`` when clean, ``1`` when the
+  linter reports findings, and ``2`` when the input file is missing.
+- ``render FILE`` writes email HTML to stdout by default. ``--text`` emits the
+  plain Markdown source instead, ``--html`` selects HTML explicitly, and
+  ``-o/--output PATH`` writes the result to a file.
+- ``FILE`` may be ``-`` to read from stdin.
+- Command output goes to stdout; errors go to stderr.
+
+The commands only read input, call the public library functions
+(:func:`amail_md.verify_markdown` and :func:`amail_md.markdown_to_email`), and
+write output. No conversion logic lives here.
 """
 
 from __future__ import annotations
 
-import argparse
 import sys
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+app = typer.Typer(
+    name="amail-md",
+    help="Convert Markdown to email HTML and lint email markdown.",
+    no_args_is_help=True,
+)
 
 
 def _read_input(file_arg: str) -> str:
@@ -35,95 +62,106 @@ def _read_input(file_arg: str) -> str:
         The markdown content as a string.
 
     Raises:
-        SystemExit: If the file does not exist.
+        typer.Exit: With code ``2`` when the file does not exist.
 
     """
     if file_arg == "-":
         return sys.stdin.read()
 
-    from pathlib import Path
-
     path = Path(file_arg)
     if not path.exists():
-        print(f"Error: file not found: {file_arg}", file=sys.stderr)
-        sys.exit(2)
+        typer.echo(f"Error: file not found: {file_arg}", err=True)
+        raise typer.Exit(code=2)
 
     return path.read_text(encoding="utf-8")
 
 
-def cmd_lint(args: argparse.Namespace) -> None:
+@app.command()
+def lint(
+    file: Annotated[
+        str,
+        typer.Argument(help="Markdown file, or - for stdin."),
+    ],
+) -> None:
     """
-    Run the linter on markdown input.
+    Validate a Markdown email template.
+
+    Prints the success message when the linter reports no findings. Otherwise
+    prints every finding and exits with code ``1``.
 
     Args:
-        args: Parsed CLI arguments with ``file`` attribute.
+        file: Markdown file path, or ``-`` for stdin.
+
+    Raises:
+        typer.Exit: With code ``1`` when the linter reports findings.
 
     """
     from amail_md import verify_markdown
 
-    source = _read_input(args.file)
+    source = _read_input(file)
     errors = verify_markdown(source)
 
     if not errors:
-        print("\u2713 no errors found")
-        sys.exit(0)
+        typer.echo("✓ no errors found")
+        return
 
-    print(f"\u2717 {len(errors)} error(s) found\n")
+    typer.echo(f"✗ {len(errors)} error(s) found\n")
     for err in errors:
-        print(f"  Line {err.line}: [{err.code}] {err.message}")
-        print(f"    \u2192 {err.suggestion}\n")
+        typer.echo(f"  Line {err.line}: [{err.code}] {err.message}")
+        typer.echo(f"    → {err.suggestion}\n")
 
-    sys.exit(1)
+    raise typer.Exit(code=1)
 
 
-def cmd_render(args: argparse.Namespace) -> None:
+@app.command()
+def render(
+    file: Annotated[
+        str,
+        typer.Argument(help="Markdown file, or - for stdin."),
+    ],
+    output: Annotated[
+        Path | None,
+        typer.Option("-o", "--output", help="Output file (default: stdout)."),
+    ] = None,
+    text: Annotated[
+        bool,
+        typer.Option("--text", help="Output text/plain only."),
+    ] = False,
+    html: Annotated[
+        bool,
+        typer.Option("--html", help="Output HTML only."),
+    ] = False,
+) -> None:
     """
-    Render markdown to email HTML.
+    Convert Markdown to email HTML.
+
+    HTML is the default output. ``--text`` selects the plain Markdown source
+    instead, and ``--html`` selects HTML explicitly (it wins when both flags
+    are given).
 
     Args:
-        args: Parsed CLI arguments with ``file``, ``output``, ``text``, ``html``.
+        file: Markdown file path, or ``-`` for stdin.
+        output: Destination file; stdout when omitted.
+        text: Emit the plain Markdown source instead of HTML.
+        html: Emit HTML explicitly.
 
     """
     from amail_md import markdown_to_email
 
-    source = _read_input(args.file)
+    source = _read_input(file)
     result = markdown_to_email(source)
 
-    output = result["text"] if args.text else result["html"]
+    content = result["text"] if text and not html else result["html"]
 
-    if args.output:
-        from pathlib import Path
-
-        Path(args.output).write_text(output, encoding="utf-8")
+    if output is not None:
+        output.write_text(content, encoding="utf-8")
     else:
-        print(output)
+        typer.echo(content)
 
 
 def main() -> None:
-    """Parse arguments and dispatch to the appropriate subcommand."""
-    parser = argparse.ArgumentParser(
-        prog="amail-md",
-        description="Markdown to email HTML converter",
-    )
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    # lint subcommand
-    lint_parser = subparsers.add_parser("lint", help="Validate markdown email template")
-    lint_parser.add_argument("file", help="Markdown file (or - for stdin)")
-    lint_parser.set_defaults(func=cmd_lint)
-
-    # render subcommand
-    render_parser = subparsers.add_parser("render", help="Convert markdown to HTML")
-    render_parser.add_argument("file", help="Markdown file (or - for stdin)")
-    render_parser.add_argument("-o", "--output", help="Output file (default: stdout)")
-    render_parser.add_argument(
-        "--text", action="store_true", help="Output text/plain only"
-    )
-    render_parser.add_argument("--html", action="store_true", help="Output HTML only")
-    render_parser.set_defaults(func=cmd_render)
-
-    args = parser.parse_args()
-    args.func(args)
+    """Run the amail-md command-line application."""
+    app()
 
 
 if __name__ == "__main__":

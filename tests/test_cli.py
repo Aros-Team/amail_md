@@ -1,8 +1,9 @@
 """
-Tests for amail-md CLI.
+Tests for the amail-md command-line interface.
 
-These tests define the contract for the CLI module.
-They should FAIL until the module is implemented (test-first workflow).
+The CLI is a thin ``typer`` wrapper around the public library. These tests pin
+the user-facing contract (commands, flags, exit codes) and the library/CLI
+boundary: importing ``amail_md`` must not pull ``typer`` into the process.
 
 Test naming: test_<unit>_<behavior>_<condition>.
 AAA pattern: Arrange → Act → Assert.
@@ -10,193 +11,206 @@ AAA pattern: Arrange → Act → Assert.
 
 import subprocess
 import sys
+from pathlib import Path
+
+
+def _run_cli(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+    """
+    Run the CLI module in a fresh interpreter.
+
+    Args:
+        *args: Command-line arguments passed after ``amail_md.cli``.
+        stdin: Optional text written to the subprocess stdin.
+
+    Returns:
+        The completed subprocess with captured text output.
+
+    """
+    return subprocess.run(
+        [sys.executable, "-m", "amail_md.cli", *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+    )
 
 
 class TestCLILintCommand:
     """Tests for amail-md lint command."""
 
-    def test_lint_valid_file_returns_zero(self) -> None:
-        """Lint of valid markdown should exit with code 0."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "lint", "-"],
-            input="# Hello World",
-            capture_output=True,
-            text=True,
-        )
+    def test_lint_valid_stdin_returns_zero(self) -> None:
+        """Lint of valid markdown from stdin should exit with code 0."""
+        result = _run_cli("lint", "-", stdin="# Hello World")
         assert result.returncode == 0
 
-    def test_lint_invalid_file_returns_one(self) -> None:
+    def test_lint_valid_stdin_shows_success_message(self) -> None:
+        """Lint should report success with the check-mark message."""
+        result = _run_cli("lint", "-", stdin="# Hello World")
+        assert "✓ no errors found" in result.stdout
+
+    def test_lint_invalid_stdin_returns_one(self) -> None:
         """Lint of invalid markdown should exit with code 1."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "lint", "-"],
-            input="[Click](/relative)",
-            capture_output=True,
-            text=True,
-        )
+        result = _run_cli("lint", "-", stdin="[Click](/relative)")
         assert result.returncode == 1
 
-    def test_lint_shows_errors(self) -> None:
-        """Lint should show error details."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "lint", "-"],
-            input="[Click](/relative)",
-            capture_output=True,
-            text=True,
-        )
-        assert (
-            "LINK_RELATIVE_URL" in result.stdout or "relative" in result.stdout.lower()
-        )
+    def test_lint_invalid_stdin_shows_finding(self) -> None:
+        """Lint should print the rule code and source line of the finding."""
+        result = _run_cli("lint", "-", stdin="[Click](/relative)")
+        assert "LINK_RELATIVE_URL" in result.stdout
+        assert "Line 1" in result.stdout
 
-    def test_lint_shows_success_message(self) -> None:
-        """Lint should show success message for valid markdown."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "lint", "-"],
-            input="# Hello World",
-            capture_output=True,
-            text=True,
-        )
-        assert "no errors" in result.stdout.lower() or "✓" in result.stdout
+    def test_lint_valid_file_returns_zero(self, tmp_path: Path) -> None:
+        """Lint should read markdown from a file path."""
+        source = tmp_path / "valid.md"
+        source.write_text("# Hello World", encoding="utf-8")
+        result = _run_cli("lint", str(source))
+        assert result.returncode == 0
 
     def test_lint_nonexistent_file_returns_two(self) -> None:
-        """Lint of nonexistent file should exit with code 2."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "lint", "nonexistent.md"],
-            capture_output=True,
-            text=True,
-        )
+        """Lint of a nonexistent file should exit with code 2."""
+        result = _run_cli("lint", "nonexistent.md")
         assert result.returncode == 2
+        assert "file not found" in result.stderr.lower()
 
-    def test_lint_no_arguments_returns_error(self) -> None:
-        """Lint without arguments should show usage."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "lint"],
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode != 0
+    def test_lint_missing_argument_returns_two(self) -> None:
+        """Lint without a file argument should fail with a usage error."""
+        result = _run_cli("lint")
+        assert result.returncode == 2
 
 
 class TestCLIRenderCommand:
     """Tests for amail-md render command."""
 
-    def test_render_valid_file_returns_zero(self) -> None:
+    def test_render_valid_stdin_returns_zero(self) -> None:
         """Render of valid markdown should exit with code 0."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "render", "-"],
-            input="# Hello World",
-            capture_output=True,
-            text=True,
-        )
+        result = _run_cli("render", "-", stdin="# Hello World")
         assert result.returncode == 0
 
-    def test_render_produces_html(self) -> None:
-        """Render should produce HTML output."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "render", "-"],
-            input="# Hello World",
-            capture_output=True,
-            text=True,
-        )
-        assert "<html" in result.stdout.lower() or "<h1" in result.stdout.lower()
+    def test_render_default_outputs_html(self) -> None:
+        """Render should output email HTML by default."""
+        result = _run_cli("render", "-", stdin="# Hello World")
+        assert result.stdout.lower().startswith("<!doctype html>")
+        assert "<h1" in result.stdout.lower()
 
-    def test_render_text_flag(self) -> None:
-        """Render with --text should produce text/plain only."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "render", "-", "--text"],
-            input="# Hello World",
-            capture_output=True,
-            text=True,
-        )
+    def test_render_text_flag_outputs_plain_source(self) -> None:
+        """Render with --text should output the plain Markdown source."""
+        result = _run_cli("render", "-", "--text", stdin="# Hello World")
+        assert result.stdout.strip() == "# Hello World"
         assert "<html" not in result.stdout.lower()
 
-    def test_render_html_flag(self) -> None:
-        """Render with --html should produce HTML only."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "render", "-", "--html"],
-            input="# Hello World",
-            capture_output=True,
-            text=True,
-        )
-        assert "<html" in result.stdout.lower() or "<h1" in result.stdout.lower()
+    def test_render_html_flag_outputs_html(self) -> None:
+        """Render with --html should output email HTML."""
+        result = _run_cli("render", "-", "--html", stdin="# Hello World")
+        assert result.stdout.lower().startswith("<!doctype html>")
 
-    def test_render_output_flag(self) -> None:
-        """Render with -o should write to file."""
-        import os
-        import tempfile
+    def test_render_output_flag_writes_file(self, tmp_path: Path) -> None:
+        """Render with -o should write HTML to the given file."""
+        output = tmp_path / "email.html"
+        result = _run_cli("render", "-", "-o", str(output), stdin="# Hello World")
+        assert result.returncode == 0
+        assert output.read_text(encoding="utf-8").lower().startswith("<!doctype html>")
 
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".html", delete=False) as f:
-            output_path = f.name
+    def test_render_valid_file_returns_zero(self, tmp_path: Path) -> None:
+        """Render should read markdown from a file path."""
+        source = tmp_path / "valid.md"
+        source.write_text("# Hello World", encoding="utf-8")
+        result = _run_cli("render", str(source))
+        assert result.returncode == 0
+        assert "<h1" in result.stdout.lower()
 
-        try:
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "amail_md.cli",
-                    "render",
-                    "-",
-                    "-o",
-                    output_path,
-                ],
-                input="# Hello World",
-                capture_output=True,
-                text=True,
-            )
-            assert result.returncode == 0
-            assert os.path.exists(output_path)
-            with open(output_path) as f:
-                content = f.read()
-            assert "<html" in content.lower() or "<h1" in content.lower()
-        finally:
-            if os.path.exists(output_path):
-                os.unlink(output_path)
+    def test_render_nonexistent_file_returns_two(self) -> None:
+        """Render of a nonexistent file should exit with code 2."""
+        result = _run_cli("render", "nonexistent.md")
+        assert result.returncode == 2
 
-    def test_render_nonexistent_file_returns_error(self) -> None:
-        """Render of nonexistent file should exit with error."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "render", "nonexistent.md"],
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode != 0
-
-    def test_render_no_arguments_returns_error(self) -> None:
-        """Render without arguments should show usage."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "render"],
-            capture_output=True,
-            text=True,
-        )
-        assert result.returncode != 0
+    def test_render_missing_argument_returns_two(self) -> None:
+        """Render without a file argument should fail with a usage error."""
+        result = _run_cli("render")
+        assert result.returncode == 2
 
 
 class TestCLIHelp:
     """Tests for CLI help output."""
 
-    def test_help_shows_commands(self) -> None:
-        """Help should show available commands."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "--help"],
-            capture_output=True,
-            text=True,
-        )
-        assert "lint" in result.stdout.lower()
-        assert "render" in result.stdout.lower()
+    def test_help_lists_lint_and_render(self) -> None:
+        """Top-level help should list the available commands."""
+        result = _run_cli("--help")
+        assert result.returncode == 0
+        assert "lint" in result.stdout
+        assert "render" in result.stdout
 
-    def test_lint_help_shows_options(self) -> None:
-        """Lint help should show available options."""
-        result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "lint", "--help"],
-            capture_output=True,
-            text=True,
-        )
-        assert "file" in result.stdout.lower() or "input" in result.stdout.lower()
+    def test_lint_help_shows_file_argument(self) -> None:
+        """Lint help should document the file argument."""
+        result = _run_cli("lint", "--help")
+        assert result.returncode == 0
+        assert "Markdown file, or - for stdin." in result.stdout
 
-    def test_render_help_shows_options(self) -> None:
-        """Render help should show available options."""
+    def test_render_help_shows_output_and_text_options(self) -> None:
+        """Render help should document the output and text options."""
+        result = _run_cli("render", "--help")
+        assert result.returncode == 0
+        assert "--output" in result.stdout
+        assert "--text" in result.stdout
+
+
+class TestCLIEntryPoint:
+    """Tests for the amail-md entry point and the typer boundary."""
+
+    def test_main_invokes_typer_app(self) -> None:
+        """The console-script callable ``main`` should run the typer app."""
         result = subprocess.run(
-            [sys.executable, "-m", "amail_md.cli", "render", "--help"],
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import sys; "
+                    "from amail_md.cli import main; "
+                    "sys.argv = ['amail-md', '--help']; "
+                    "main()"
+                ),
+            ],
             capture_output=True,
             text=True,
         )
-        assert "output" in result.stdout.lower() or "-o" in result.stdout
+        assert result.returncode == 0
+        assert "lint" in result.stdout
+        assert "render" in result.stdout
+
+    def test_cli_module_exposes_typer_app(self) -> None:
+        """The CLI module should expose a ``typer.Typer`` application."""
+        import typer
+
+        from amail_md import cli
+
+        assert isinstance(cli.app, typer.Typer)
+
+
+class TestLibraryIsolation:
+    """Tests that the library import stays free of the CLI stack."""
+
+    def test_import_library_does_not_import_typer(self) -> None:
+        """Importing ``amail_md`` must not import ``typer``."""
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import sys, amail_md; print('typer' in sys.modules)",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert result.stdout.strip() == "False"
+
+    def test_import_cli_module_imports_typer(self) -> None:
+        """Importing ``amail_md.cli`` is the only place that pulls ``typer``."""
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import sys, amail_md.cli; print('typer' in sys.modules)",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0
+        assert result.stdout.strip() == "True"

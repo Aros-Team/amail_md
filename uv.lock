@@ -27,6 +27,7 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "ty" },
+    { name = "typer" },
 ]
 docs = [
     { name = "mkdocstrings-python" },
@@ -48,6 +49,7 @@ dev = [
     { name = "pytest", specifier = "==8.3.3" },
     { name = "ruff", specifier = "==0.6.9" },
     { name = "ty", specifier = ">=0.0.24" },
+    { name = "typer", specifier = ">=0.9.0" },
 ]
 docs = [
     { name = "mkdocstrings-python", specifier = ">=0.26" },
