@@ -63,9 +63,58 @@ def verify_markdown(source: str) -> list[ValidationError]:
     """
 ```
 
----
+### `format_markdown`
 
-## Data Classes
+```python
+def format_markdown(source: str) -> str:
+    """Normalize Markdown to the canonical house style.
+
+    A pure function: it maps a Markdown string to another Markdown string
+    with no I/O or hidden state. It normalizes block spacing, headings,
+    lists, tables, inline emphasis and attribute lists while leaving the
+    meaning of the document unchanged. Leading YAML frontmatter and the
+    content of fenced code blocks are preserved byte-for-byte.
+
+    Args:
+        source: Markdown source with optional YAML frontmatter.
+
+    Returns:
+        The same document in canonical Markdown form.
+    """
+```
+
+**Example:**
+
+```python
+from amail_md import format_markdown
+
+source = "#   Title\n\n\nSome __bold__ and *italic* text.\n"
+print(format_markdown(source))
+# # Title
+#
+# Some **bold** and _italic_ text.
+```
+
+**Rule summary:**
+
+- **Blocks:** exactly one blank line between blocks, no leading blank lines,
+  exactly one trailing newline.
+- **Headings:** ATX (`#`) with a single space, closing hashes removed.
+- **Lists:** `-` bullets, two-space nesting, ordered lists renumbered.
+- **Tables:** cells padded to column width, `>= 3` dashes, alignment preserved.
+- **Inline (non-code text only):** `**bold**`, `_italic_`, `[text](url)` without
+  internal padding, minimal inline-code backticks, space-separated `{.attrs}`.
+- **Preserved:** YAML frontmatter and fenced-code content are copied
+  byte-for-byte; prose is never hard-wrapped.
+
+**Guarantees:**
+
+- **Idempotent:** `format_markdown(format_markdown(x)) == format_markdown(x)`.
+- **Semantically equivalent:** formatting does not change the rendered elements.
+- **Parser-independent:** it reuses the shared canonical rules but never calls
+  the parser, so `AMAIL_PARSER` does not affect its output.
+
+---
 
 ### `ValidationError`
 
@@ -333,6 +382,7 @@ class CompilerError(AmailError):
 ```bash
 amail-md lint <file>       # Validate markdown email template
 amail-md render <file>     # Convert markdown to HTML
+amail-md format <file>     # Normalize markdown to the house style
 ```
 
 ### Subcommands
@@ -341,6 +391,15 @@ amail-md render <file>     # Convert markdown to HTML
 |---------|-------------|
 | `lint` | Validate markdown and report errors with suggestions |
 | `render` | Convert markdown to email-safe HTML |
+| `format` | Normalize markdown to canonical house style |
+
+### `format` flags
+
+| Flag | Description |
+|------|-------------|
+| `file` | Markdown file (or `-` for stdin) |
+| `--write` | Rewrite the file in place |
+| `--check` | Exit `1` if the file would change, `0` if already canonical |
 
 ### `lint` flags
 

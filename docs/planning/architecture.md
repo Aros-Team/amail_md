@@ -40,11 +40,13 @@ See `docs/planning/c4/container.puml`.
 - **Linter** (`core/services/linter`): rule engine over input (currently
   regex-based in the public `verify_markdown`; refactor to segmenter is a
   planned story).
-- **Formatter** (`core/services/formatter`): token-driven canonicalizer that
-  consumes the same `GenericToken` stream as the segmenter and re-emits Markdown
-  in one house style. It reuses the Parser Factory (native comrak default,
-  markdown-it fallback) and adds no new dependency. Frontmatter is split off and
-  rejoined unchanged; fenced code content is copied byte-for-byte. See
+- **Formatter** (`core/services/formatter`): block-aware canonicalizer over raw
+  Markdown. It splits off the YAML frontmatter, groups the body into typed blocks
+  (fence, heading, table, list, paragraph) and re-emits them in one house style;
+  inline normalization runs only on non-code text. It reuses the same canonical
+  rules as the render pipeline but does not call the parser, so its output does
+  not depend on parser selection and it adds no new dependency. Frontmatter and
+  fenced-code content are copied byte-for-byte. See
   `docs/planning/contracts.md` for the rules and guarantees.
 - **MJML renderer** (`infrastructure/adapters/mjml`): per-element node
   renderers registered in a registry; `compile_mjml` assembles MJML and calls
@@ -70,17 +72,23 @@ Main render flow (Markdown -> HTML):
 
 See `docs/planning/sequences/main-flow.puml`.
 
-Format flow (Markdown -> canonical Markdown), an alternate entry that shares the
-parser factory:
+Format flow (Markdown -> canonical Markdown), an alternate entry that does not
+use the parser:
 
 1. Host calls `format_markdown(source)` (or the `amail-md format` CLI command).
-2. Public API splits the YAML frontmatter from the body (if present).
-3. `get_parser()` selects the parser (native comrak by default, markdown-it
-   fallback) and returns a `GenericToken` list for the body.
-4. The Formatter engine walks the token stream and re-emits Markdown: structural
-   spacing, heading/list/table normalization, and canonical inline emphasis.
-5. Public API reassembles frontmatter (unchanged) + formatted body and returns
-   the canonical Markdown.
+2. The public API delegates to the formatter engine.
+3. The engine splits the YAML frontmatter from the body (if present), keeping
+   the block byte-for-byte.
+4. It groups the body into typed blocks (fence, heading, table, list, paragraph)
+   and re-emits each block with one explicit rule: structural spacing,
+   heading/list/table normalization, and canonical inline markers on non-code
+   text. Fenced-code content is copied unchanged.
+5. The frontmatter (unchanged) and the formatted body are reassembled and the
+   canonical Markdown is returned.
+
+The formatter reuses the canonical rules shared with the render pipeline but
+does not call the parser, so parser selection (`AMAIL_PARSER`) does not affect
+its output.
 
 See `docs/planning/sequences/formatter-flow.puml`.
 

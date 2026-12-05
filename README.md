@@ -52,6 +52,7 @@ print(result.text)   # text/plain fallback
 | **Deterministic** | Pure functions, same input always yields the same output |
 | **Email-first** | Inline styles, table-based layout, responsive via MJML |
 | **Dual output** | HTML and text/plain generated in one pass |
+| **Formatting** | `format_markdown` normalizes Markdown to a canonical, idempotent style |
 | **Themeable** | YAML frontmatter plus a customizable `Theme` dataclass |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
@@ -155,6 +156,29 @@ Your content here.
 """
 
 result = markdown_to_email(md)
+```
+
+## Format Markdown
+
+Normalize a template to the canonical house style without changing its meaning.
+Frontmatter and fenced-code content are preserved byte-for-byte.
+
+```python
+from amail_md import format_markdown
+
+print(format_markdown("#   Title\n\n\nSome __bold__ and *italic* text.\n"))
+# # Title
+#
+# Some **bold** and _italic_ text.
+```
+
+```bash
+# Print canonical Markdown to stdout (default)
+amail-md format email.md
+
+# Rewrite in place, or check in CI (exit 1 if it would change)
+amail-md format --write email.md
+amail-md format --check email.md
 ```
 
 ## What You Get

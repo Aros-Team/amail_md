@@ -76,8 +76,13 @@ Thresholds:
 
 - **Entrada:** Markdown de email (puede incluir frontmatter YAML).
 - **Salida:** el mismo documento en Markdown canónico (estilo de la casa).
-- **Motor:** token-driven sobre el parser reutilizado (Parser Factory: comrak
-  nativo por defecto, markdown-it como fallback). No añade dependencias nuevas.
+- **Motor:** block-aware sobre el Markdown crudo, no un round-trip de tokens del
+  parser. El motor separa el frontmatter, agrupa el cuerpo en bloques tipados
+  (fence, encabezado, tabla, lista, párrafo) y reemite cada bloque con una regla
+  explícita. La normalización inline corre solo sobre texto que no es código.
+  Reutiliza las mismas reglas canónicas que el pipeline de render, pero **no
+  llama al parser** ni depende de la selección de parser, así que no añade
+  dependencias nuevas.
 - **Función pura:** misma entrada -> misma salida; sin I/O ni estado oculto.
 - **No reescribe el significado:** solo normaliza espaciado y sintaxis inline.
 

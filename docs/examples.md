@@ -100,3 +100,32 @@ result = markdown_to_email("# Hello\n\nWorld")
 email_body = result["html"]
 email_text = result["text"]
 ```
+
+## Format Markdown
+
+Normalize a template to the canonical house style without changing its
+meaning. Frontmatter and fenced-code content are preserved byte-for-byte.
+
+```python
+from amail_md import format_markdown
+
+source = "#   Title\n\n\nSome __bold__ and *italic* text.\n"
+print(format_markdown(source))
+# # Title
+#
+# Some **bold** and _italic_ text.
+```
+
+From the CLI:
+
+```bash
+# Print the canonical Markdown to stdout (default)
+amail-md format bienvenida.md
+
+# Rewrite in place
+amail-md format --write bienvenida.md
+
+# Check in CI: exit 1 if the file would change
+amail-md format --check bienvenida.md
+```
+
