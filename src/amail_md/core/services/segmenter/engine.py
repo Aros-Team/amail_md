@@ -247,10 +247,16 @@ def _build_text_block(
     """
     Build a heading/paragraph block from its opening token and inner tokens.
 
-    The inline token between open/close carries the content.  If the inline
-    children contain standalone elements (image, link_open) those are emitted
-    as their own structures; otherwise the text block is emitted with its
-    inline children serialized to email-safe inline HTML.
+    The inline token between open/close carries the content. A paragraph whose
+    inline content is exactly one standalone element (an image, or a single
+    link/button) is emitted as that element. Every other paragraph becomes one
+    text block whose inline children are serialized to email-safe inline HTML,
+    so mixed prose keeps every text run and renders links, autolinks and images
+    in place instead of discarding the surrounding text.
+
+    Headings never extract standalone elements: they always stay one heading
+    with inline HTML, so a lone link inside a heading does not lose the
+    heading level.
 
     Args:
         open_token: The opening token (heading_open or paragraph_open).
@@ -264,10 +270,15 @@ def _build_text_block(
         elements.append(element)
         return
 
-    if _has_standalone_inline_elements(inline.children):
-        # Emit standalone inline elements (image/button/link) instead of an
-        # empty text wrapper. This preserves image/button extraction.
-        _process_inline_children(inline.children, elements)
+    standalone = None
+    if open_token.type == "paragraph_open":
+        standalone = _standalone_inline_element(inline.children)
+
+    if standalone is not None:
+        # Emit the single standalone element (image/button/link) instead of a
+        # paragraph wrapper. Mixed content never reaches this branch, so its
+        # text is preserved below.
+        _process_inline_children(standalone, elements)
         return
 
     if not open_token.content:
@@ -276,23 +287,67 @@ def _build_text_block(
     elements.append(element)
 
 
-def _has_standalone_inline_elements(children: list[GenericToken]) -> bool:
+def _standalone_inline_element(
+    children: list[GenericToken],
+) -> list[GenericToken] | None:
     """
-    Return True if inline children contain elements emitted as own structures.
+    Return the single standalone element in inline children, if any.
+
+    A standalone element is extracted only when the inline content is exactly
+    one element after ignoring leading and trailing whitespace: a lone
+    ``image`` or one ``link_open`` whose matching close is the last significant
+    token. The link may contain text and inline formatting; it still counts as
+    a single element. Anything mixed with other text is not standalone and
+    must stay in the paragraph's inline HTML.
 
     Args:
         children: Inline token children.
 
     Returns:
-        True when an image or a registered opening link is present.
+        The significant slice holding the single standalone element, or
+        ``None`` when the content is mixed or empty.
 
     """
-    for child in children:
-        if child.type == "image":
-            return True
-        if child.type == "link_open" and child.type in BUILDER_REGISTRY:
-            return True
-    return False
+    start, end = 0, len(children)
+    while start < end and _is_whitespace_text(children[start]):
+        start += 1
+    while end > start and _is_whitespace_text(children[end - 1]):
+        end -= 1
+
+    meaningful = children[start:end]
+    if not meaningful:
+        return None
+
+    first = meaningful[0]
+    if len(meaningful) == 1 and first.type == "image":
+        return meaningful
+
+    if first.type != "link_open" or first.type not in BUILDER_REGISTRY:
+        return None
+
+    depth = 0
+    for offset, child in enumerate(meaningful):
+        if child.nesting == 1:
+            depth += 1
+        elif child.nesting == -1:
+            depth -= 1
+            if depth == 0:
+                return meaningful if offset == len(meaningful) - 1 else None
+    return None
+
+
+def _is_whitespace_text(token: GenericToken) -> bool:
+    """
+    Report whether a token is a text token with only whitespace.
+
+    Args:
+        token: One inline child token.
+
+    Returns:
+        True for text tokens whose content is empty or whitespace-only.
+
+    """
+    return token.type == "text" and not token.content.strip()
 
 
 def _find_close(tokens: list[GenericToken], open_index: int) -> int:

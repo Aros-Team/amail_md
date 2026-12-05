@@ -28,6 +28,12 @@ Allowed output (the complete subset):
   parsers may emit ``del_open``/``del_close``; both map to ``del``);
 - ``<code>`` for inline code spans;
 - ``<a href="...">`` for links and autolinks (email autolinks use ``mailto:``);
+  button-marked links render as plain anchors here, never as block buttons, so
+  a button inside prose does not split the paragraph;
+- ``<img src="..." alt="..." style="max-width:100%;height:auto">`` for images
+  that appear inside mixed inline content; ``src`` and ``alt`` are escaped and
+  only inline styles are emitted. A lone image is extracted as an Image
+  element before serialization;
 - ``<sup><a href="#fn-N" id="fnref-N">N</a></sup>`` for footnote references,
   where ``N`` is the number assigned by the segmenter in first-reference
   order (never the authored label);
@@ -145,9 +151,14 @@ def _serialize_token(token: GenericToken, parts: list[str]) -> None:
         return
 
     if token_type == "image":
-        # Images are normally extracted as standalone elements before this
-        # point; if one arrives, keep its alt text as escaped content.
-        parts.append(escape(token.content, quote=False))
+        # Mixed inline content keeps the image in place as an inline <img>.
+        # Lone images are extracted as Image elements before this point. Only
+        # inline styles are emitted, and both attributes are escaped.
+        src = escape(token.attrs.get("src", ""), quote=True)
+        alt = escape(token.attrs.get("alt") or token.content, quote=True)
+        parts.append(
+            f'<img src="{src}" alt="{alt}" style="max-width:100%;height:auto">'
+        )
         return
 
     if token.children:

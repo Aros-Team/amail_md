@@ -3,8 +3,13 @@ How paragraph and heading inline content renders to email-safe HTML.
 
 Covers the inline HTML model from ADR-012: the segmenter serializes the
 parser's inline token children into a small, escaped HTML subset
-(``strong``, ``em``, ``del``, ``code``, ``a``, ``br``). Text is HTML-escaped
-and arbitrary user HTML is never passed through.
+(``strong``, ``em``, ``del``, ``code``, ``a``, ``img``, ``br``). Text is
+HTML-escaped and arbitrary user HTML is never passed through.
+
+Standalone inline elements (a lone image, link or button) are extracted as
+their own elements. Mixed content stays one paragraph with every text run
+preserved and links/autolinks/images rendered in place; headings never extract
+standalone elements.
 
 Both parsers are exercised where practical: the default comrak path through
 ``markdown_to_email`` and the ``MarkdownItParser`` fallback through the
@@ -17,6 +22,11 @@ AAA pattern: Arrange -> Act -> Assert.
 from __future__ import annotations
 
 from amail_md import markdown_to_email
+from amail_md.core.models.email_structure.button import Button
+from amail_md.core.models.email_structure.heading import Heading
+from amail_md.core.models.email_structure.image import Image
+from amail_md.core.models.email_structure.link import Link
+from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.ports.generic_token import GenericToken
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.core.services.segmenter.inline import serialize_inline
@@ -29,6 +39,11 @@ def _inline_children(parser: object, source: str) -> list[GenericToken]:
     tokens = parser.parse(source)  # type: ignore[attr-defined]
     inline = next(t for t in tokens if t.type == "inline")
     return inline.children
+
+
+def _segment(parser: object, source: str) -> list[object]:
+    """Parse ``source`` with ``parser`` and run the segmenter."""
+    return list(segment(parser.parse(source)))  # type: ignore[attr-defined]
 
 
 def _html(source: str) -> str:
@@ -187,3 +202,168 @@ class TestInlineFallbackParserParity:
 
         assert serialize_inline(comrak) == serialize_inline(fallback)
         assert "<script>" not in serialize_inline(fallback)
+
+
+class TestMixedInlineParagraphs:
+    """Mixed prose keeps all text and renders inline elements in place."""
+
+    def test_text_with_link_stays_one_paragraph(self) -> None:
+        """Text around an inline link must not be discarded."""
+        elements = _segment(ComrakParser(), "Visit [our site](https://example.com) now")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Paragraph
+        assert elements[0].text == (
+            'Visit <a href="https://example.com">our site</a> now'
+        )
+
+    def test_text_with_autolink_stays_one_paragraph(self) -> None:
+        """Text around URL and email autolinks must be preserved."""
+        elements = _segment(
+            ComrakParser(), "Visit https://example.com or email x@y.com"
+        )
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Paragraph
+        assert elements[0].text == (
+            'Visit <a href="https://example.com">https://example.com</a> '
+            'or email <a href="mailto:x@y.com">x@y.com</a>'
+        )
+
+    def test_text_with_image_stays_one_paragraph(self) -> None:
+        """An image inside prose must stay inline with the surrounding text."""
+        elements = _segment(
+            ComrakParser(), "Text before ![A cat](https://e.com/a.png) after"
+        )
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Paragraph
+        assert elements[0].text == (
+            'Text before <img src="https://e.com/a.png" alt="A cat" '
+            'style="max-width:100%;height:auto"> after'
+        )
+
+    def test_text_with_button_link_renders_plain_anchor(self) -> None:
+        """A button link in prose must be a plain anchor, not a block button."""
+        elements = _segment(
+            ComrakParser(), "Click [Buy](https://example.com){.button} now"
+        )
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Paragraph
+        assert elements[0].text == 'Click <a href="https://example.com">Buy</a> now'
+
+    def test_inline_image_escapes_src_and_alt(self) -> None:
+        """Inline image attributes must be escaped, including quotes."""
+        children = _inline_children(
+            ComrakParser(), 'Pic ![a"b](https://e.com/a.png?x=1&y=2) end'
+        )
+
+        assert serialize_inline(children) == (
+            'Pic <img src="https://e.com/a.png?x=1&amp;y=2" alt="a&quot;b" '
+            'style="max-width:100%;height:auto"> end'
+        )
+
+    def test_mixed_paragraph_end_to_end_keeps_visible_text(self) -> None:
+        """The compiled email must still show the words around the link."""
+        html = _html("Visit [our site](https://example.com) now")
+
+        assert "Visit " in html
+        assert " now" in html
+        assert '<a href="https://example.com"' in html
+
+
+class TestStandaloneInlineExtraction:
+    """A lone inline element is still extracted as its own structure."""
+
+    def test_lone_image_builds_image_element(self) -> None:
+        """A paragraph that is only an image must produce an Image."""
+        elements = _segment(ComrakParser(), "![A cat](https://e.com/a.png)")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Image
+        assert elements[0].src == "https://e.com/a.png"
+        assert elements[0].alt == "A cat"
+
+    def test_lone_link_builds_link_element(self) -> None:
+        """A paragraph that is only a plain link must produce a Link."""
+        elements = _segment(ComrakParser(), "[our site](https://example.com)")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Link
+        assert elements[0].href == "https://example.com"
+        assert elements[0].text == "our site"
+
+    def test_lone_button_builds_button_element(self) -> None:
+        """A paragraph that is only a button link must produce a Button."""
+        elements = _segment(ComrakParser(), "[Buy](https://example.com){.button}")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Button
+        assert elements[0].href == "https://example.com"
+        assert elements[0].text == "Buy"
+
+    def test_lone_link_with_surrounding_whitespace_builds_link(self) -> None:
+        """Whitespace around a lone link must not turn it into a paragraph."""
+        elements = _segment(ComrakParser(), "   [our site](https://example.com)   ")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Link
+
+
+class TestHeadingMixedInline:
+    """Headings never extract standalone elements."""
+
+    def test_heading_with_link_keeps_surrounding_text(self) -> None:
+        """A heading with a link must keep its text and heading level."""
+        elements = _segment(
+            ComrakParser(), "# Visit [our site](https://example.com) now"
+        )
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Heading
+        assert elements[0].level == 1
+        assert elements[0].text == (
+            'Visit <a href="https://example.com">our site</a> now'
+        )
+
+    def test_heading_with_only_link_stays_a_heading(self) -> None:
+        """A heading that is only a link must stay a Heading, not a Link."""
+        elements = _segment(ComrakParser(), "# [our site](https://example.com)")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Heading
+        assert elements[0].text == '<a href="https://example.com">our site</a>'
+
+
+class TestMixedInlineFallbackParserParity:
+    """The markdown-it fallback keeps mixed content identical to comrak."""
+
+    def test_fallback_mixed_link_paragraph_parity(self) -> None:
+        """Both parsers keep text and the inline link in one paragraph."""
+        source = "Visit [our site](https://example.com) now"
+
+        comrak = _segment(ComrakParser(), source)
+        fallback = _segment(MarkdownItParser(), source)
+
+        assert len(fallback) == 1
+        assert type(fallback[0]) is Paragraph
+        assert fallback[0].text == comrak[0].text
+        assert fallback[0].text == (
+            'Visit <a href="https://example.com">our site</a> now'
+        )
+
+    def test_fallback_mixed_image_paragraph_parity(self) -> None:
+        """Both parsers keep text and the inline image in one paragraph."""
+        source = "Text before ![A cat](https://e.com/a.png) after"
+
+        comrak = _segment(ComrakParser(), source)
+        fallback = _segment(MarkdownItParser(), source)
+
+        assert len(fallback) == 1
+        assert type(fallback[0]) is Paragraph
+        assert fallback[0].text == comrak[0].text
+        assert fallback[0].text == (
+            'Text before <img src="https://e.com/a.png" alt="A cat" '
+            'style="max-width:100%;height:auto"> after'
+        )
