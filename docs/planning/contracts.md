@@ -12,17 +12,27 @@
   buttons) and missing image alt text. (Planned refactor to segmenter-based
   rules — see backlog US-001/US-003.)
 
-### `markdown_to_email(source: str) -> dict[str, Any]`
+### `markdown_to_email(source: str, config: dict | None = None, config_override: bool = False) -> dict[str, Any]`
 
-- **Input:** Markdown source string.
-- **Output:** dict with keys:
-  - `html` (str): email-safe HTML.
-  - `text` (str): currently the original source (plain-text rendering is a
-    future concern).
-  - `meta` (dict): parsed frontmatter metadata (currently placeholder `{}`).
-  - `warnings` (list): lint/parse warnings (currently placeholder `[]`).
-- **Stability:** key names are the public contract; values may become richer
-  as US-002 is implemented.
+- **Input:** Markdown source string (puede incluir frontmatter YAML para configuración de tema/renderizado).
+- **Config:** `config` es un bloque de configuración (dict/YAML equivalente) con el mismo esquema que el frontmatter.
+  - Si el documento **no** tiene frontmatter: se usa `config`.
+  - Si el documento **sí** tiene frontmatter y `config_override=True`: `config` reemplaza el frontmatter.
+  - Si el documento **sí** tiene frontmatter y `config_override=False`: se ignora `config` (se respeta el frontmatter).
+- **Output:** dict con claves:
+  - `html` (str): HTML seguro para email.
+  - `text` (str): actualmente la fuente original (texto plano es tema futuro).
+  - `meta` (dict): configuración resuelta (actualmente placeholder `{}`).
+  - `warnings` (list): warnings de lint/parseo (actualmente placeholder `[]`).
+- **Frontmatter/config:** solo configuración del correo (tema/layout/estilos/componentes/variables de plantilla).
+  No incluye metadata de envío como `subject`, `preheader`, destinatarios o headers.
+- **Recursos:** se puede declarar `resources-origin` (opcional). Si existe, los recursos relativos se
+  resuelven contra ese origen; las URLs absolutas externas siguen permitidas. La librería no aloja ni
+  descarga assets, solo resuelve/aplica rutas.
+- **Fuentes:** las fuentes pueden declararse como nombre (`"Arial, sans-serif"`) o como recurso/ruta
+  (`fonts/worksans.woff2`, URL absoluta o relativa). Las rutas relativas se resuelven con `resources-origin`.
+- **Defaults de estilo:** los encabezados (`h1`-`h6`) se renderizan en negrita por defecto.
+- **Stability:** nombres de claves = contrato público; valores pueden enriquecerse.
 
 ## Internal pipeline contract
 

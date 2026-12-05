@@ -27,10 +27,14 @@ content as Markdown without hand-authoring MJML.
 ## Out of scope (current)
 
 - Sending email (no SMTP/ESP integration).
-- Full frontmatter/configuration resolution (planned; `meta`/`warnings` are
-  currently placeholders in the public result).
-- A complete lint rule set (only a small subset is implemented today).
-- Template storage, personalization engines, or campaign management.
+- Metadata de envío (subject, preheader, destinatarios, headers SMTP/ESP): no es responsabilidad de la librería.
+- Un conjunto completo de reglas de lint (solo hay un subconjunto pequeño implementado hoy).
+- Almacenamiento de plantillas, motores de personalización o gestión de campañas.
+
+## Frontmatter (alcance)
+
+El frontmatter YAML (cuando se soporte) es **solo para configuración de renderizado/tema del correo**
+(layout, estilos, componentes, variables de plantilla). No debe usarse para metadata de envío.
 
 ## Current status
 

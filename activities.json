@@ -1,6 +1,0 @@
-{
-  "$schema": "./docs/harness/activities.schema.json",
-  "project": "amail-md",
-  "description": "Markdown email tool",
-  "activities": []
-}
