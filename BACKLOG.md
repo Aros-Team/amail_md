@@ -130,7 +130,7 @@
 
 ## US-010 — Soporte completo de Markdown + elementos personalizados
 
-- status: active
+- status: done
 - value: `amail-md` cubre todo el Markdown que un autor espera y los elementos propios de email, con renderizado profesional y eficiente.
 - acceptance:
   - Tablas GFM end-to-end (headers, filas, alineación, email-safe).

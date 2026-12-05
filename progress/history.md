@@ -308,3 +308,25 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Formatter is block-aware over raw Markdown (not a parser-token round-trip); documented in the contract.
   - `--write` with stdin `-` is an intentional no-op.
   - "native" wording remains only for mrml and historical rename notes.
+
+## US-010 — Soporte completo de Markdown + elementos personalizados
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Real inline rendering, task lists, footnotes, GFM tables, optional Pygments highlighting and inline-aware linting, with parser parity between comrak and the markdown-it fallback.
+- changes:
+  - ADR-012 + contract: Paragraph/Heading carry email-safe inline HTML.
+  - `core/services/segmenter/inline.py`: serializer (strong/em/del/code/a/br/img) with escaping and InlineRef positions.
+  - `Segmenter`: task list `checked` state, footnote numbering and `Footnotes` element, mixed text+link/image paragraphs preserved.
+  - Parser layer: comrak emits task/footnote tokens; markdown-it enables tasklists/footnote/table plugins and normalizes meta to attrs.
+  - Tables: inline cells, alignment, row normalization, padding.
+  - `infrastructure/adapters/highlight.py`: optional Pygments (`[highlight]`), inline styles, allowlist, warnings `CODE_HIGHLIGHT_UNAVAILABLE` / `CODE_HIGHLIGHT_UNSUPPORTED_LANGUAGE`.
+  - Linter: rules also inspect `Paragraph`/`Heading` inline refs with real line/column.
+  - Public re-export of `Footnote`/`Footnotes`/`InlineRef`; user docs and changelog.
+- evidence:
+  - Full suite 604 passed, 0 failures; both parsers exercised.
+  - 10 activities green (ACT-01..ACT-10); story gate green after approval.
+- notes:
+  - Emoji shortcodes documented as not supported yet.
+  - Mermaid/LaTeX moved out to US-019 (HTML-only approach).
+  - User added US-020 (web playground) + mockup asset; committed separately.
