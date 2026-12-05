@@ -20,62 +20,55 @@ Pure functions only — no I/O, no global state.
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from amail_md.core.models.email_structure.base import EmailStructure
+from amail_md.core.models.theme import Theme
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
-from amail_md.infrastructure.adapters.mjml.compiler import compile_mjml
+from amail_md.infrastructure.adapters.mjml.compiler import build_mjml, compile_mjml
 
 
-def markdown_to_email_parts(source: str) -> dict[str, object]:
+class PipelineResult(TypedDict):
     """
-    Convert markdown to EmailStructure list and MJML.
+    Output of :func:`markdown_to_email_parts`.
 
-    This is the internal pipeline orchestrator.  It parses markdown,
-    segments into EmailStructure objects, and compiles to MJML/HTML.
+    Attributes:
+        elements: Typed EmailStructure objects produced by the segmenter.
+        mjml: Assembled MJML document, before compilation.
+        html: Email-safe HTML rendered by mrml.
+
+    """
+
+    elements: list[EmailStructure]
+    mjml: str
+    html: str
+
+
+def markdown_to_email_parts(source: str, theme: Theme | None = None) -> PipelineResult:
+    """
+    Convert markdown to EmailStructure list, MJML, and HTML.
+
+    This is the internal pipeline orchestrator. It parses the already
+    frontmatter-free markdown, segments into EmailStructure objects, and
+    compiles to MJML/HTML with the resolved theme applied.
 
     Args:
-        source: Markdown source string.
+        source: Markdown body (frontmatter already stripped by the caller).
+        theme: Resolved theme; ``None`` uses the documented defaults.
 
     Returns:
-        Dict with 'elements' (list[EmailStructure]), 'mjml' (str),
-        and 'html' (str).
+        A :class:`PipelineResult` with ``elements``, ``mjml``, and ``html``.
 
     """
+    active_theme = theme if theme is not None else Theme()
     parser = MarkdownItParser()
     tokens = parser.parse(source)
     elements = segment(tokens)
-    html = compile_mjml(elements)
+    html = compile_mjml(elements, active_theme)
 
     return {
         "elements": elements,
-        "mjml": _build_mjml(elements),
+        "mjml": build_mjml(elements, active_theme),
         "html": html,
     }
-
-
-def _build_mjml(elements: list[EmailStructure]) -> str:
-    """
-    Build MJML string from EmailStructure list (for inspection).
-
-    Args:
-        elements: List of EmailStructure objects.
-
-    Returns:
-        MJML string.
-
-    """
-    from amail_md.infrastructure.adapters.mjml.registry import RENDER_REGISTRY
-
-    lines = [
-        "<mjml>",
-        "<mj-body>",
-    ]
-
-    for element in elements:
-        model_type = type(element)
-        if model_type in RENDER_REGISTRY:
-            render_func = RENDER_REGISTRY[model_type]
-            lines.append(render_func(element))
-
-    lines.extend(["</mj-body>", "</mjml>"])
-    return "\n".join(lines)

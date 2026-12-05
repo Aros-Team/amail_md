@@ -40,7 +40,7 @@
 
 ## US-002 — Configurar frontmatter de tema y exponer warnings en `markdown_to_email`
 
-- status: active
+- status: done
 - value: los consumidores pueden configurar el tema/renderizado del email por frontmatter y recibir warnings de lint desde la misma llamada.
 - acceptance:
   - `markdown_to_email()` parsea frontmatter YAML como configuración de tema/renderizado (no metadata de envío).

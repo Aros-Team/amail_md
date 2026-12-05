@@ -18,15 +18,19 @@ amail-md: Markdown to email HTML converter.
 Public API:
     - ``verify_markdown(source)`` — validate markdown through the
       segmenter and linter pipeline.
-    - ``markdown_to_email(source)`` — convert markdown to email-safe HTML.
+    - ``markdown_to_email(source, config=None, config_override=False)`` —
+      convert markdown to email-safe HTML with a resolved theme and warnings.
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import asdict
 from typing import Any
 
+from amail_md.core.models.email_structure.base import EmailStructure
 from amail_md.core.models.lint.errors import ValidationError
+from amail_md.core.services.configurer.engine import parse_frontmatter, resolve_theme
 from amail_md.core.services.linter.engine import Linter
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
@@ -148,29 +152,117 @@ def verify_markdown(source: str) -> list[ValidationError]:
     return errors
 
 
-def markdown_to_email(source: str) -> dict[str, Any]:
+def markdown_to_email(
+    source: str,
+    config: dict[str, Any] | None = None,
+    config_override: bool = False,
+) -> dict[str, Any]:
     """
-    Convert markdown to email-safe HTML.
+    Convert markdown to email-safe HTML with a resolved theme.
 
-    Takes a markdown document and returns a dict with html, text, meta,
-    and optional warnings.
+    Leading YAML frontmatter is render/theme configuration only. It never
+    carries send metadata such as ``subject``, ``preheader``, recipients, or
+    headers; unknown keys are ignored. The rendered document is produced from
+    the body with the frontmatter block removed.
+
+    Configuration precedence:
+
+    - No frontmatter: ``config`` feeds the theme.
+    - Frontmatter present and ``config_override=False``: ``config`` is ignored.
+    - Frontmatter present and ``config_override=True``: ``config`` replaces the
+      frontmatter theme.
+
+    The resolved theme is applied to the generated HTML: body background and
+    content width, body text color and font family, boxed border radius, accent
+    color, per-heading font families, and bold headings. Relative image ``src``
+    values are resolved against ``resources-origin`` when configured; absolute
+    URLs are preserved.
 
     Args:
         source: Markdown source with optional YAML frontmatter.
+        config: Theme configuration with the same keys as frontmatter.
+        config_override: Whether ``config`` replaces an existing frontmatter
+            theme.
 
     Returns:
-        Dict with 'html', 'text', 'meta', and optional 'warnings' keys.
+        Dict with ``html`` (email-safe HTML), ``text`` (the original source,
+        plaintext generation is pending), ``meta`` (the resolved theme as a
+        mapping), and ``warnings`` (linter findings mapped to source lines).
 
     """
     from amail_md.core.orchestrator import markdown_to_email_parts
 
-    result = markdown_to_email_parts(source)
+    frontmatter = parse_frontmatter(source)
+    has_frontmatter = frontmatter.line_offset > 0
+    effective_config = _effective_config(
+        frontmatter.config, has_frontmatter, config, config_override
+    )
+    theme = resolve_theme(effective_config)
+    result = markdown_to_email_parts(frontmatter.body, theme)
+
     return {
         "html": result["html"],
         "text": source,
-        "meta": {},
-        "warnings": [],
+        "meta": asdict(theme),
+        "warnings": _lint_warnings(
+            result["elements"], frontmatter.body, frontmatter.line_offset
+        ),
     }
+
+
+def _effective_config(
+    frontmatter_config: dict[str, Any] | None,
+    has_frontmatter: bool,
+    config: dict[str, Any] | None,
+    config_override: bool,
+) -> dict[str, Any] | None:
+    """
+    Select the raw configuration that feeds the theme.
+
+    Args:
+        frontmatter_config: Mapping parsed from the frontmatter block, if any.
+        has_frontmatter: Whether a closed frontmatter block was present.
+        config: Configuration passed to the public API.
+        config_override: Whether ``config`` replaces an existing frontmatter.
+
+    Returns:
+        The mapping to resolve into a theme.
+
+    """
+    if not has_frontmatter:
+        return config
+    if config_override:
+        return config
+    return frontmatter_config
+
+
+def _lint_warnings(
+    elements: list[EmailStructure], body: str, line_offset: int
+) -> list[ValidationError]:
+    """
+    Run the linter and map findings to their source lines.
+
+    Args:
+        elements: Typed EmailStructure objects produced by the segmenter.
+        body: Markdown body after frontmatter was removed.
+        line_offset: Number of source lines occupied by the frontmatter.
+
+    Returns:
+        Linter findings with one-based source line numbers.
+
+    """
+    findings = Linter().run(elements)
+    return [
+        ValidationError(
+            line=_map_line(body, line_offset, _error_needle(finding)),
+            column=finding.column,
+            code=finding.code,
+            message=finding.message,
+            suggestion=finding.suggestion,
+            severity=finding.severity,
+        )
+        for finding in findings
+    ]
 
 
 def main() -> None:

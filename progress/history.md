@@ -136,3 +136,25 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - `--story US-001` green + approved
 - notes:
   - Button syntax unified to `{.button}`; legacy `{{button ...}}` no longer detected.
+
+## US-002 — Configurar frontmatter de tema y exponer warnings en `markdown_to_email`
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: markdown_to_email now accepts config/config_override, resolves frontmatter theme config, returns meta and lint warnings, and applies theme/resources-origin to MJML/HTML.
+- changes:
+  - `src/amail_md/core/models/theme.py`: Theme model + resolve_resource.
+  - `src/amail_md/core/services/configurer/`: frontmatter parsing + resolve_theme.
+  - `src/amail_md/__init__.py`: config precedence, meta/warnings, line remap.
+  - `src/amail_md/core/orchestrator.py`: markdown_to_email_parts(source, theme) + PipelineResult.
+  - `src/amail_md/infrastructure/adapters/mjml/compiler.py`: themed MJML, bold headings, hN fonts, resources-origin for images.
+  - `src/amail_md/infrastructure/adapters/mjml/compiler.py`: build_mjml/compile_mjml theme support.
+  - `tests/test_configurer.py`, `tests/test_markdown_to_email_config.py`: new.
+- evidence:
+  - RED: 17 failed (configurer), 14 failed (integration)
+  - GREEN: 17 passed, 14 passed, full suite 374 passed
+  - `--activity ACT-01` / `--activity ACT-02` green
+  - `--story US-002` green + approved
+- notes:
+  - `meta` is resolved Theme as mapping; no send metadata (subject/preheader).
+  - `text` remains the original source for now.
