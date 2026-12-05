@@ -23,6 +23,7 @@ from .divider import Divider
 from .footnotes import Footnote, Footnotes
 from .heading import Heading
 from .image import Image
+from .inline_ref import InlineRef
 from .link import Link
 from .list import List
 from .paragraph import Paragraph
@@ -41,6 +42,7 @@ __all__ = [
     "Footnotes",
     "Heading",
     "Image",
+    "InlineRef",
     "Link",
     "List",
     "Paragraph",

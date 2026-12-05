@@ -683,3 +683,88 @@ class TestFootnotes:
 
         section = Footnotes()
         assert section.notes == []
+
+
+# ─── InlineRef ────────────────────────────────────────────────────────────────
+
+
+class TestInlineRef:
+    """Tests for the InlineRef value type."""
+
+    def test_inline_ref_can_be_imported(self) -> None:
+        """InlineRef must be importable from email_structure."""
+        from amail_md.email_structure import InlineRef
+
+        assert callable(InlineRef)
+
+    def test_inline_ref_link_fields(self) -> None:
+        """An InlineRef must carry a link's href, text and position."""
+        from amail_md.email_structure import InlineRef
+
+        ref = InlineRef(
+            kind="link",
+            href="/page",
+            text="Click",
+            line=3,
+            column=5,
+        )
+        assert ref.kind == "link"
+        assert ref.href == "/page"
+        assert ref.text == "Click"
+        assert (ref.line, ref.column) == (3, 5)
+
+    def test_inline_ref_image_fields(self) -> None:
+        """An InlineRef must carry an image's src, alt and position."""
+        from amail_md.email_structure import InlineRef
+
+        ref = InlineRef(
+            kind="image",
+            src="/photo.jpg",
+            alt="A photo",
+            line=7,
+            column=2,
+        )
+        assert ref.kind == "image"
+        assert ref.src == "/photo.jpg"
+        assert ref.alt == "A photo"
+        assert (ref.line, ref.column) == (7, 2)
+
+    def test_inline_ref_optional_fields_default_to_empty(self) -> None:
+        """Unset URLs, text, alt and positions must default to empty/zero."""
+        from amail_md.email_structure import InlineRef
+
+        ref = InlineRef(kind="link")
+        assert (ref.href, ref.src, ref.text, ref.alt) == ("", "", "", "")
+        assert (ref.line, ref.column) == (0, 0)
+
+
+class TestInlineRefsOnTextBlocks:
+    """Paragraph and Heading expose their inline references."""
+
+    def test_paragraph_inline_refs_default_to_empty(self) -> None:
+        """Paragraph.inline_refs must default to an empty list."""
+        from amail_md.email_structure import Paragraph
+
+        assert Paragraph(text="Hello").inline_refs == []
+
+    def test_heading_inline_refs_default_to_empty(self) -> None:
+        """Heading.inline_refs must default to an empty list."""
+        from amail_md.email_structure import Heading
+
+        assert Heading(level=1, text="Title").inline_refs == []
+
+    def test_paragraph_accepts_inline_refs(self) -> None:
+        """Paragraph must store the inline refs it is given."""
+        from amail_md.email_structure import InlineRef, Paragraph
+
+        ref = InlineRef(kind="link", href="https://example.com", text="x")
+        paragraph = Paragraph(text="<a>x</a>", inline_refs=[ref])
+        assert paragraph.inline_refs == [ref]
+
+    def test_heading_accepts_inline_refs(self) -> None:
+        """Heading must store the inline refs it is given."""
+        from amail_md.email_structure import Heading, InlineRef
+
+        ref = InlineRef(kind="image", src="https://example.com/a.png", alt="a")
+        heading = Heading(level=2, text="<img>", inline_refs=[ref])
+        assert heading.inline_refs == [ref]

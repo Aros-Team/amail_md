@@ -27,7 +27,9 @@ def check(elements: list[Any]) -> list[ValidationError]:
     Check that Link elements have non-empty text.
 
     A link without visible text is a broken call to action, so each empty or
-    whitespace-only text produces one error.
+    whitespace-only text produces one error. Links rendered inside a Paragraph
+    or Heading are inspected through the element's ``inline_refs``, using the
+    reference's own source position.
 
     Args:
         elements: List of EmailStructure instances to validate.
@@ -50,5 +52,18 @@ def check(elements: list[Any]) -> list[ValidationError]:
                     severity="error",
                 )
             )
+
+        for ref in getattr(elem, "inline_refs", ()):
+            if ref.kind == "link" and not ref.text.strip():
+                errors.append(
+                    ValidationError(
+                        line=ref.line,
+                        column=ref.column or 1,
+                        code="LINK_EMPTY_TEXT",
+                        message="Link has empty text",
+                        suggestion="Add text: [text](https://example.com)",
+                        severity="error",
+                    )
+                )
 
     return errors

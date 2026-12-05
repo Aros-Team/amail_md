@@ -344,3 +344,64 @@ class TestVerifyMarkdownEdgeCases:
 
         errors = verify_markdown("# Héllo Wörld 🌍")
         assert errors == []
+
+
+class TestInlineRefLinting:
+    """Rules inspect inline refs inside mixed paragraphs and headings."""
+
+    def test_relative_link_inside_mixed_paragraph_is_reported(self) -> None:
+        """A relative link surrounded by text must still be linted."""
+        from amail_md import verify_markdown
+
+        errors = verify_markdown("Visit [our site](/page) now")
+
+        assert [error.code for error in errors] == ["LINK_RELATIVE_URL"]
+        assert errors[0].message == "Link 'our site' uses relative URL: /page"
+
+    def test_relative_link_inside_heading_is_reported(self) -> None:
+        """A relative link inside a heading must be linted at its own line."""
+        from amail_md import verify_markdown
+
+        errors = verify_markdown("# Visit [our site](/page) now")
+
+        assert [error.code for error in errors] == ["LINK_RELATIVE_URL"]
+        assert errors[0].line == 1
+
+    def test_relative_image_inside_mixed_paragraph_is_reported(self) -> None:
+        """A relative inline image must produce IMAGE_RELATIVE_URL."""
+        from amail_md import verify_markdown
+
+        errors = verify_markdown("Text ![a cat](/cat.png) after")
+
+        assert [error.code for error in errors] == ["IMAGE_RELATIVE_URL"]
+        assert errors[0].message == "Image uses relative URL: /cat.png"
+
+    def test_empty_link_text_inside_paragraph_is_reported(self) -> None:
+        """A link with empty text inside prose must produce LINK_EMPTY_TEXT."""
+        from amail_md import verify_markdown
+
+        errors = verify_markdown("Text [](/page) after")
+
+        by_code = {error.code: error for error in errors}
+        assert by_code["LINK_EMPTY_TEXT"].message == "Link has empty text"
+
+    def test_missing_image_src_inside_paragraph_is_reported(self) -> None:
+        """An inline image without a src must produce IMAGE_MISSING_SRC."""
+        from amail_md import verify_markdown
+
+        errors = verify_markdown("Text ![a cat]() after")
+
+        by_code = {error.code: error for error in errors}
+        assert by_code["IMAGE_MISSING_SRC"].message == "Image is missing a src"
+
+    def test_missing_image_alt_inside_heading_is_reported(self) -> None:
+        """An inline image without alt text inside a heading must be linted."""
+        from amail_md import verify_markdown
+
+        errors = verify_markdown("# Photo ![](/cat.png)")
+
+        by_code = {error.code: error for error in errors}
+        assert by_code["IMAGE_MISSING_ALT"].message == (
+            "Image is missing alt text: /cat.png"
+        )
+        assert by_code["IMAGE_MISSING_ALT"].line == 1

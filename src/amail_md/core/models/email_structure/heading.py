@@ -14,9 +14,10 @@
 
 """Heading email structure element."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .base import EmailStructure
+from .inline_ref import InlineRef
 
 
 @dataclass
@@ -30,8 +31,15 @@ class Heading(EmailStructure):
             contain only ``strong``, ``em``, ``del``, ``code``, ``a`` and
             ``br`` tags; all other text is HTML-escaped. Raw Markdown markers
             and arbitrary user HTML are never stored here.
+        inline_refs: Links and images rendered inside ``text``, each carrying
+            its URL, visible text or alt text, and parser-provided source
+            position. Populated by the segmenter's inline serializer so lint
+            rules can inspect them without parsing the HTML or source.
 
     """
 
     level: int
     text: str
+    # Derived metadata: excluded from structural equality because its positions
+    # depend on source layout, not on the rendered content.
+    inline_refs: list[InlineRef] = field(default_factory=list, compare=False)

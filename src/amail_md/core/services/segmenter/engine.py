@@ -20,7 +20,9 @@ Uses BUILDER_REGISTRY to dispatch token types to registered builders.
 Content extraction follows markdown-it token shapes:
 - Simple blocks (heading, paragraph): text lives in the sibling ``inline``
   token's children, not on the opening token. Those children are serialized
-  into email-safe inline HTML (see :mod:`.inline` and ADR-012).
+  into email-safe inline HTML (see :mod:`.inline` and ADR-012), and the links
+  and images they contain are recorded on the element as ``inline_refs`` with
+  their parser source positions so lint rules can inspect them.
 - Container blocks (blockquote, list, table): meaningful content lives in the
   flat token stream between the opening and closing tokens.
 - Inline elements (link/button, image): handled from inline children; link
@@ -38,10 +40,12 @@ the end of the document, ordered by number.
 from __future__ import annotations
 
 from amail_md.core.models.email_structure.base import EmailStructure
+from amail_md.core.models.email_structure.heading import Heading
+from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.ports.generic_token import GenericToken
 
 from . import builders  # noqa: F401 — forces decorator execution
-from .inline import serialize_inline
+from .inline import serialize_inline_with_refs
 from .registry import BUILDER_REGISTRY
 
 # Block open tokens whose visible content is carried by a sibling inline token.
@@ -281,9 +285,12 @@ def _build_text_block(
         _process_inline_children(standalone, elements)
         return
 
+    html, refs = serialize_inline_with_refs(inline.children)
     if not open_token.content:
-        open_token.content = serialize_inline(inline.children)
+        open_token.content = html
     element = _build_element(open_token)
+    if isinstance(element, Heading | Paragraph):
+        element.inline_refs = refs
     elements.append(element)
 
 

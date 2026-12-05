@@ -79,6 +79,10 @@ def check(elements: list[Any]) -> list[ValidationError]:
     ``tel:``. The rule emits one finding per offending element and carries the
     element's source line and column.
 
+    Links and images rendered inside a Paragraph or Heading are inspected
+    through the element's ``inline_refs``, so mixed prose and headings are
+    linted with the parser position of each individual reference.
+
     Args:
         elements: List of EmailStructure instances to validate.
 
@@ -116,5 +120,25 @@ def check(elements: list[Any]) -> list[ValidationError]:
                     elem.column,
                 )
             )
+
+        for ref in getattr(elem, "inline_refs", ()):
+            if ref.kind == "link" and _is_relative(ref.href):
+                errors.append(
+                    _relative_error(
+                        "LINK_RELATIVE_URL",
+                        f"Link '{ref.text}' uses relative URL: {ref.href}",
+                        ref.line,
+                        ref.column,
+                    )
+                )
+            elif ref.kind == "image" and _is_relative(ref.src):
+                errors.append(
+                    _relative_error(
+                        "IMAGE_RELATIVE_URL",
+                        f"Image uses relative URL: {ref.src}",
+                        ref.line,
+                        ref.column,
+                    )
+                )
 
     return errors

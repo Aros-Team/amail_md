@@ -29,7 +29,10 @@ from amail_md.core.models.email_structure.link import Link
 from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.ports.generic_token import GenericToken
 from amail_md.core.services.segmenter.engine import segment
-from amail_md.core.services.segmenter.inline import serialize_inline
+from amail_md.core.services.segmenter.inline import (
+    serialize_inline,
+    serialize_inline_with_refs,
+)
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
 from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 
@@ -367,3 +370,70 @@ class TestMixedInlineFallbackParserParity:
             'Text before <img src="https://e.com/a.png" alt="A cat" '
             'style="max-width:100%;height:auto"> after'
         )
+
+
+class TestInlineRefs:
+    """The serializer records typed refs with source positions."""
+
+    def test_serializer_builds_link_ref_with_text_and_position(self) -> None:
+        """A link ref must carry its href, visible text and token position."""
+        children = _inline_children(ComrakParser(), "[label](/a) end")
+
+        _, refs = serialize_inline_with_refs(children)
+
+        assert len(refs) == 1
+        ref = refs[0]
+        assert ref.kind == "link"
+        assert (ref.href, ref.src, ref.text, ref.alt) == ("/a", "", "label", "")
+        assert (ref.line, ref.column) == (1, 1)
+
+    def test_serializer_builds_image_ref_with_alt_and_position(self) -> None:
+        """An image ref must carry its src, alt and token position."""
+        children = _inline_children(ComrakParser(), "[label](/a) and ![pic](/b.png)")
+
+        _, refs = serialize_inline_with_refs(children)
+
+        assert [ref.kind for ref in refs] == ["link", "image"]
+        image = refs[1]
+        assert (image.href, image.src, image.text, image.alt) == (
+            "",
+            "/b.png",
+            "",
+            "pic",
+        )
+        assert (image.line, image.column) == (1, 17)
+
+    def test_paragraph_records_refs_for_consecutive_lines(self) -> None:
+        """Two links on consecutive lines keep their own line positions."""
+        elements = _segment(ComrakParser(), "[Same](/page)\n[Same](/page)\n")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Paragraph
+        refs = elements[0].inline_refs
+        assert [ref.href for ref in refs] == ["/page", "/page"]
+        assert [ref.line for ref in refs] == [1, 2]
+        assert [ref.column for ref in refs] == [1, 1]
+
+    def test_heading_records_link_ref(self) -> None:
+        """A link inside a heading is recorded on the Heading element."""
+        elements = _segment(ComrakParser(), "# Intro [Bad](/relative)")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Heading
+        assert len(elements[0].inline_refs) == 1
+        ref = elements[0].inline_refs[0]
+        assert (ref.kind, ref.href, ref.text) == ("link", "/relative", "Bad")
+        assert (ref.line, ref.column) == (1, 9)
+
+    def test_plain_paragraph_has_no_refs(self) -> None:
+        """Text without links or images produces an empty ref list."""
+        elements = _segment(ComrakParser(), "Just plain text")
+
+        assert elements[0].inline_refs == []
+
+    def test_fallback_parser_records_ref_lines(self) -> None:
+        """The markdown-it fallback refines link lines like comrak does."""
+        elements = _segment(MarkdownItParser(), "[Same](/page)\n[Same](/page)\n")
+
+        assert [ref.line for ref in elements[0].inline_refs] == [1, 2]
+        assert all(ref.column >= 1 for ref in elements[0].inline_refs)

@@ -20,6 +20,13 @@ HTML subset stored in ``Paragraph.text`` and ``Heading.text`` (ADR-012). It
 walks the flat ``inline`` token children produced by either parser adapter
 (comrak or markdown-it), so the output is parser-agnostic.
 
+Alongside the HTML, :func:`serialize_inline_with_refs` records one
+:class:`~amail_md.core.models.email_structure.inline_ref.InlineRef` per link
+and image it renders. Each ref carries the URL, the visible link text or image
+alt text, and the parser-provided ``line``/``column`` of the token, so lint
+rules inspect typed references and report real positions without scanning the
+rendered HTML or the original Markdown.
+
 Allowed output (the complete subset):
 
 - ``<strong>`` for strong emphasis;
@@ -54,6 +61,7 @@ from __future__ import annotations
 
 from html import escape
 
+from amail_md.core.models.email_structure.inline_ref import InlineRef
 from amail_md.core.ports.generic_token import GenericToken
 
 # Opening format tokens mapped to the tag they emit.
@@ -90,19 +98,53 @@ def serialize_inline(children: list[GenericToken]) -> str:
         The inline HTML string for the token children.
 
     """
-    parts: list[str] = []
-    for token in children:
-        _serialize_token(token, parts)
-    return "".join(parts)
+    html, _ = serialize_inline_with_refs(children)
+    return html
 
 
-def _serialize_token(token: GenericToken, parts: list[str]) -> None:
+def serialize_inline_with_refs(
+    children: list[GenericToken],
+) -> tuple[str, list[InlineRef]]:
     """
-    Append the HTML for one inline token to ``parts``.
+    Serialize inline children and record every link and image reference.
+
+    The same walk that produces the inline HTML also builds one
+    :class:`~amail_md.core.models.email_structure.inline_ref.InlineRef` per
+    ``link_open`` and ``image`` token. Each ref carries the URL, the visible
+    link text or image alt text, and the parser-provided ``line``/``column`` of
+    the token that started it, so lint rules report real source positions
+    without parsing the rendered HTML or the original Markdown.
+
+    Args:
+        children: The ``children`` of a parser ``inline`` token.
+
+    Returns:
+        A ``(html, refs)`` tuple: the inline HTML for the token children and the
+        references in source order.
+
+    """
+    parts: list[str] = []
+    refs: list[InlineRef] = []
+    open_links: list[InlineRef] = []
+    for token in children:
+        _serialize_token(token, parts, refs, open_links)
+    return "".join(parts), refs
+
+
+def _serialize_token(
+    token: GenericToken,
+    parts: list[str],
+    refs: list[InlineRef],
+    open_links: list[InlineRef],
+) -> None:
+    """
+    Append the HTML for one inline token and record any reference it starts.
 
     Args:
         token: One inline child token.
         parts: Accumulator for the emitted HTML fragments.
+        refs: Accumulator for link and image references, in source order.
+        open_links: Stack of links whose visible text is still being collected.
 
     """
     token_type = token.type
@@ -111,20 +153,39 @@ def _serialize_token(token: GenericToken, parts: list[str]) -> None:
         parts.append(f"<{_OPEN_TAGS[token_type]}>")
         return
 
+    if token_type == "link_close":
+        if open_links:
+            open_links.pop()
+        parts.append("</a>")
+        return
+
     if token_type in _CLOSE_TAGS:
         parts.append(f"</{_CLOSE_TAGS[token_type]}>")
         return
 
     if token_type == "link_open":
-        href = escape(token.attrs.get("href", ""), quote=True)
-        parts.append(f'<a href="{href}">')
+        href = token.attrs.get("href", "")
+        open_links.append(
+            InlineRef(
+                kind="link",
+                href=href,
+                line=token.line,
+                column=token.column,
+            )
+        )
+        refs.append(open_links[-1])
+        parts.append(f'<a href="{escape(href, quote=True)}">')
         return
 
     if token_type == "text":
+        if open_links:
+            open_links[-1].text += token.content
         parts.append(escape(token.content, quote=False))
         return
 
     if token_type == "code_inline":
+        if open_links:
+            open_links[-1].text += token.content
         parts.append(f"<code>{escape(token.content, quote=False)}</code>")
         return
 
@@ -154,13 +215,24 @@ def _serialize_token(token: GenericToken, parts: list[str]) -> None:
         # Mixed inline content keeps the image in place as an inline <img>.
         # Lone images are extracted as Image elements before this point. Only
         # inline styles are emitted, and both attributes are escaped.
-        src = escape(token.attrs.get("src", ""), quote=True)
-        alt = escape(token.attrs.get("alt") or token.content, quote=True)
+        src = token.attrs.get("src", "")
+        alt = token.attrs.get("alt") or token.content
+        refs.append(
+            InlineRef(
+                kind="image",
+                src=src,
+                alt=alt,
+                line=token.line,
+                column=token.column,
+            )
+        )
         parts.append(
-            f'<img src="{src}" alt="{alt}" style="max-width:100%;height:auto">'
+            f'<img src="{escape(src, quote=True)}" '
+            f'alt="{escape(alt, quote=True)}" '
+            f'style="max-width:100%;height:auto">'
         )
         return
 
     if token.children:
         for child in token.children:
-            _serialize_token(child, parts)
+            _serialize_token(child, parts, refs, open_links)

@@ -27,7 +27,9 @@ def check(elements: list[Any]) -> list[ValidationError]:
     Check that Image elements have a non-empty src.
 
     An image without a source cannot be rendered, so each empty or
-    whitespace-only src produces one error.
+    whitespace-only src produces one error. Images rendered inside a Paragraph
+    or Heading are inspected through the element's ``inline_refs``, using the
+    reference's own source position.
 
     Args:
         elements: List of EmailStructure instances to validate.
@@ -50,5 +52,18 @@ def check(elements: list[Any]) -> list[ValidationError]:
                     severity="error",
                 )
             )
+
+        for ref in getattr(elem, "inline_refs", ()):
+            if ref.kind == "image" and not ref.src.strip():
+                errors.append(
+                    ValidationError(
+                        line=ref.line,
+                        column=ref.column or 1,
+                        code="IMAGE_MISSING_SRC",
+                        message="Image is missing a src",
+                        suggestion="Add a src: ![alt](https://example.com/image.jpg)",
+                        severity="error",
+                    )
+                )
 
     return errors

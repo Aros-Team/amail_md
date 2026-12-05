@@ -15,10 +15,10 @@
 """
 Email structure types — public re-export.
 
-This module re-exports EmailStructure types, including the ``Footnote`` and
-``Footnotes`` elements, from their canonical location in
-``core.models.email_structure`` so that downstream code can import them from
-``amail_md.email_structure``.
+This module re-exports EmailStructure types, including the ``Footnote``,
+``Footnotes`` elements and the ``InlineRef`` value type, from their canonical
+location in ``core.models.email_structure`` so that downstream code can import
+them from ``amail_md.email_structure``.
 """
 
 from amail_md.core.models.email_structure import (
@@ -32,6 +32,7 @@ from amail_md.core.models.email_structure import (
     Footnotes,
     Heading,
     Image,
+    InlineRef,
     Link,
     List,
     Paragraph,
@@ -51,6 +52,7 @@ __all__ = [
     "Footnotes",
     "Heading",
     "Image",
+    "InlineRef",
     "Link",
     "List",
     "Paragraph",

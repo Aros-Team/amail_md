@@ -28,7 +28,8 @@ def check(elements: list[Any]) -> list[ValidationError]:
 
     Missing alt text harms accessibility, so each image without a description
     produces one warning. The finding carries the image's source line and
-    column.
+    column. Images rendered inside a Paragraph or Heading are inspected through
+    the element's ``inline_refs``, using the reference's own source position.
 
     Args:
         elements: List of EmailStructure instances to validate.
@@ -52,5 +53,18 @@ def check(elements: list[Any]) -> list[ValidationError]:
                     severity="warning",
                 )
             )
+
+        for ref in getattr(elem, "inline_refs", ()):
+            if ref.kind == "image" and not ref.alt.strip():
+                errors.append(
+                    ValidationError(
+                        line=ref.line,
+                        column=ref.column or 1,
+                        code="IMAGE_MISSING_ALT",
+                        message=f"Image is missing alt text: {ref.src}",
+                        suggestion="Add description for accessibility",
+                        severity="warning",
+                    )
+                )
 
     return errors
