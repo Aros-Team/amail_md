@@ -72,6 +72,50 @@ Thresholds:
 - **Defaults de estilo:** los encabezados (`h1`-`h6`) se renderizan en negrita por defecto.
 - **Stability:** nombres de claves = contrato público; valores pueden enriquecerse.
 
+### `format_markdown(source: str) -> str`
+
+- **Entrada:** Markdown de email (puede incluir frontmatter YAML).
+- **Salida:** el mismo documento en Markdown canónico (estilo de la casa).
+- **Motor:** token-driven sobre el parser reutilizado (Parser Factory: comrak
+  nativo por defecto, markdown-it como fallback). No añade dependencias nuevas.
+- **Función pura:** misma entrada -> misma salida; sin I/O ni estado oculto.
+- **No reescribe el significado:** solo normaliza espaciado y sintaxis inline.
+
+#### Reglas de formato
+
+Reglas estructurales (bloques):
+
+| Regla | Resultado canónico |
+|-------|--------------------|
+| Espaciado entre bloques | exactamente una línea en blanco entre elementos de bloque |
+| Líneas en blanco iniciales | eliminadas (el documento no empieza con líneas en blanco) |
+| Final del archivo | exactamente un salto de línea final |
+| Encabezados ATX | `#` con un solo espacio tras el nivel y sin hashes de cierre |
+| Listas con viñetas | `-` como marcador; anidación con 2 espacios |
+| Listas ordenadas | renumeradas secuencialmente (`1.`, `2.`, ...) |
+| Tablas | celdas rellenadas al ancho de columna; separadores con `>= 3` guiones; alineación preservada |
+| Atributos `{.attrs}` | en la línea del elemento, separados por espacios |
+| Frontmatter YAML | preservado byte a byte, incluidos los delimitadores |
+| Code fences | el contenido del bloque cercado se preserva byte a byte |
+
+Reglas inline:
+
+| Regla | Resultado canónico |
+|-------|--------------------|
+| Énfasis fuerte | `**bold**` |
+| Énfasis | `_italic_` |
+| Enlaces | `[text](url)` sin espacios internos |
+| Código inline | backticks mínimos necesarios para el contenido |
+| Prosa | sin reajuste de línea (no hard wrapping) |
+
+#### Garantías
+
+- **Idempotencia:** `format(format(x)) == format(x)`.
+- **Equivalencia semántica:** `segment(format(x))` es estructuralmente
+  equivalente a `segment(x)`; el formateo no cambia los elementos renderizados.
+- **Preservación:** frontmatter y contenido de code fences se copian sin
+  modificar.
+
 ## Internal pipeline contract
 
 - `MarkdownItParser.parse(source) -> list[GenericToken]` (port-backed adapter).
@@ -87,6 +131,16 @@ Thresholds:
 - Current implementation uses `argparse` (migration to `typer` is planned,
   US-004). Commands/flags should remain user-compatible unless a story changes
   them explicitly.
+
+### `amail-md format [--write] [--check] FILE` (optional, typer)
+
+- `FILE` is a path; `-` reads Markdown from stdin.
+- Sin flags: imprime el Markdown canónico en stdout (no escribe el archivo).
+- `--write`: reescribe el archivo en su lugar.
+- `--check`: no escribe; solo comprueba. Códigos de salida:
+  - `0` — el archivo ya está formateado (no cambiaría).
+  - `1` — el archivo cambiaría al formatearse.
+  - `2` — el archivo no existe.
 
 ## Non-contracts / notes
 

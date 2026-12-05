@@ -18,7 +18,7 @@ Single deployable unit: a Python package (`amail_md`).
 - **Public API** (`amail_md.__init__`, `amail_md.cli`): entry points for
   library consumers and the CLI.
 - **Core** (`amail_md.core`): domain models, ports (protocols), services
-  (segmenter, linter), and the orchestrator.
+  (segmenter, linter, formatter), and the orchestrator.
 - **Infrastructure adapters** (`amail_md.infrastructure.adapters`): concrete
   Markdown parsers (native comrak by default, markdown-it-py fallback) and the
   MJML compiler/renderer (mrml).
@@ -40,6 +40,12 @@ See `docs/planning/c4/container.puml`.
 - **Linter** (`core/services/linter`): rule engine over input (currently
   regex-based in the public `verify_markdown`; refactor to segmenter is a
   planned story).
+- **Formatter** (`core/services/formatter`): token-driven canonicalizer that
+  consumes the same `GenericToken` stream as the segmenter and re-emits Markdown
+  in one house style. It reuses the Parser Factory (native comrak default,
+  markdown-it fallback) and adds no new dependency. Frontmatter is split off and
+  rejoined unchanged; fenced code content is copied byte-for-byte. See
+  `docs/planning/contracts.md` for the rules and guarantees.
 - **MJML renderer** (`infrastructure/adapters/mjml`): per-element node
   renderers registered in a registry; `compile_mjml` assembles MJML and calls
   `mrml.to_html`.
@@ -63,6 +69,20 @@ Main render flow (Markdown -> HTML):
 7. Result returned to host.
 
 See `docs/planning/sequences/main-flow.puml`.
+
+Format flow (Markdown -> canonical Markdown), an alternate entry that shares the
+parser factory:
+
+1. Host calls `format_markdown(source)` (or the `amail-md format` CLI command).
+2. Public API splits the YAML frontmatter from the body (if present).
+3. `get_parser()` selects the parser (native comrak by default, markdown-it
+   fallback) and returns a `GenericToken` list for the body.
+4. The Formatter engine walks the token stream and re-emits Markdown: structural
+   spacing, heading/list/table normalization, and canonical inline emphasis.
+5. Public API reassembles frontmatter (unchanged) + formatted body and returns
+   the canonical Markdown.
+
+See `docs/planning/sequences/formatter-flow.puml`.
 
 ## Boundaries and dependency rule
 

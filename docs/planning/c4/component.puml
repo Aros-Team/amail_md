@@ -12,6 +12,7 @@ Container_Boundary(core, "Core / Adapters") {
   Component(segmenter, "Segmenter Engine", "Service", "GenericToken[] -> EmailStructure[]")
   Component(builders, "Element Builders", "Registry", "Per-element token-to-model builders")
   Component(linter, "Linter Engine", "Service", "Rules over source/structure")
+  Component(formatter, "Formatter Engine", "Service", "GenericToken[] -> canonical Markdown (rules)")
   Component(mjml, "MJML Compiler", "Adapter", "EmailStructure[] -> MJML -> HTML")
   Component(nodes, "MJML Node Renderers", "Registry", "Per-element MJML fragments")
 }
@@ -28,5 +29,7 @@ Rel(orchestrator, segmenter, "segment()")
 Rel(segmenter, builders, "dispatches to")
 Rel(orchestrator, mjml, "compile_mjml()")
 Rel(mjml, nodes, "renders via")
+Rel(formatter, factory, "reuses get_parser()")
+Rel(formatter, tokens, "consumes")
 
 @enduml

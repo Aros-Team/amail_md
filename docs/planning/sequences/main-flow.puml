@@ -9,6 +9,7 @@ participant "ComrakParser\n(native default)" as Native
 participant "MarkdownItParser\n(fallback)" as Fallback
 participant "Segmenter" as Seg
 participant "MJML Compiler\n(mrml adapter)" as Mjml
+participant "Formatter Engine" as Fmt
 
 Host -> API: markdown_to_email(source)
 API -> Orch: markdown_to_email_parts(source)
@@ -28,5 +29,16 @@ Orch -> Mjml: compile_mjml(elements)
 Mjml --> Orch: html
 Orch --> API: {elements, mjml, html}
 API --> Host: {html, text, meta, warnings}
+
+== Alternate entry: canonical format ==
+
+Host -> API: format_markdown(source) / amail-md format
+API -> Factory: get_parser()
+Factory --> API: parser
+API -> Native: parse(body)
+Native --> API: list[GenericToken]
+API -> Fmt: format(tokens)
+Fmt --> API: canonical body
+API --> Host: canonical Markdown
 
 @enduml

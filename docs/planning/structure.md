@@ -53,7 +53,11 @@
 │   │   ├── models/
 │   │   └── services/
 │   │       ├── segmenter/
-│   │       └── linter/
+│   │       ├── linter/
+│   │       └── formatter/           (token-driven canonical Markdown)
+│   │           ├── __init__.py
+│   │           ├── engine.py
+│   │           └── rules.py
 │   └── infrastructure/
 │       └── adapters/
 │           ├── markdown_parser.py   (markdown-it fallback)
@@ -61,6 +65,8 @@
 │           ├── parser.py            (factory: AMAIL_PARSER selection)
 │           └── mjml/
 └── tests/                       (pytest; mirrors element/feature units)
+    ├── test_formatter.py        (formatter rule groups, idempotency, preservation)
+    └── test_cli.py              (CLI commands including `format`)
 ```
 
 ## Where code lives
@@ -69,6 +75,9 @@
 - **Domain models:** `src/amail_md/core/models/`.
 - **Ports (protocols/interfaces):** `src/amail_md/core/ports/`.
 - **Pipeline logic:** `src/amail_md/core/orchestrator.py` and `core/services/`.
+- **Formatter service:** `src/amail_md/core/services/formatter/` (engine +
+  rules; reuses the Parser Factory, no new dependency). Tested by
+  `tests/test_formatter.py` and the CLI path in `tests/test_cli.py`.
 - **Adapters (external libs):** `src/amail_md/infrastructure/adapters/`.
 - **Native parser:** `crates/comrak_parser/` builds the optional
   `amail_md_native` PyO3 extension. `infrastructure/adapters/comrak_parser.py`

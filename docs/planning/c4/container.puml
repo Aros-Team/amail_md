@@ -6,8 +6,8 @@ title amail-md - Containers
 Person(dev, "Developer / Host App", "Uses the library")
 
 System_Boundary(amail, "amail-md (Python package)") {
-  Container(api, "Public API", "Python", "verify_markdown(), markdown_to_email(), CLI")
-  Container(core, "Core", "Python", "Models, ports, orchestrator, segmenter, linter")
+  Container(api, "Public API", "Python", "verify_markdown(), markdown_to_email(), format_markdown(), CLI")
+  Container(core, "Core", "Python", "Models, ports, orchestrator, segmenter, linter, formatter")
   Container(adapters, "Infrastructure Adapters", "Python", "Parser factory (native comrak default, markdown-it fallback), MJML node renderers, mrml compiler")
 }
 
@@ -18,7 +18,7 @@ System_Ext(mrml, "mrml", "MJML compiler")
 Rel(dev, api, "Calls", "Python")
 Rel(api, core, "Uses")
 Rel(api, adapters, "Wires for convenience")
-Rel(core, adapters, "Ports implemented by", "Protocols / registry")
+Rel(core, adapters, "Ports implemented by; formatter reuses parser factory", "Protocols / registry")
 Rel(adapters, native, "Parses with (default)")
 Rel(adapters, markdownit, "Falls back to")
 Rel(adapters, mrml, "Compiles with")

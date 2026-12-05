@@ -17,12 +17,15 @@ content as Markdown without hand-authoring MJML.
 
 ## Core value
 
-- A small public API (`verify_markdown`, `markdown_to_email`) for validation
-  and rendering.
+- A small public API (`verify_markdown`, `markdown_to_email`, `format_markdown`)
+  for validation, rendering and canonical formatting.
 - A predictable, typed internal pipeline (parse -> segment -> render MJML ->
   compile HTML) that can be extended with new content elements.
 - Email-safety by construction: output is produced via MJML/MRML rather than
   ad-hoc HTML string assembly.
+- A canonical Markdown formatter that normalizes email source without changing
+  its meaning: it rewrites whitespace and inline syntax to one house style while
+  preserving frontmatter and code byte-for-byte.
 
 ## Out of scope (current)
 
@@ -40,6 +43,8 @@ El frontmatter YAML (cuando se soporte) es **solo para configuración de renderi
 
 The core pipeline works for the supported elements (headings, paragraphs,
 links, images, buttons, lists, quotes, code blocks, tables, dividers,
-spacers, columns). Some planned features exist as backlog stories (linter
-refactor to the segmenter pipeline, configurer/warnings, missing lint codes,
-CLI migration to Typer).
+spacers, columns). The library also exposes a token-driven `format_markdown`
+formatter (library function plus an optional `amail-md format` CLI command) that
+canonicalizes email Markdown in place. Some planned features exist as backlog
+stories (linter refactor to the segmenter pipeline, configurer/warnings, missing
+lint codes, CLI migration to Typer).

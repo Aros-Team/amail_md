@@ -9,6 +9,7 @@ System_Ext(markdownit, "markdown-it-py", "Markdown parser")
 System_Ext(mrml, "mrml (Rust)", "MJML to HTML compiler")
 
 Rel(dev, amailmd, "Calls verify_markdown / markdown_to_email", "Python API")
+Rel(dev, amailmd, "Calls format_markdown (canonical Markdown)", "Python API")
 Rel(amailmd, markdownit, "Parses Markdown tokens")
 Rel(amailmd, mrml, "Compiles MJML to HTML")
 
