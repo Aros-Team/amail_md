@@ -85,6 +85,10 @@ Vite fingerprints each woff2 and prefixes it with the configured base
 never hard-codes the base path. The SIL Open Font License texts are committed
 next to the fonts as `OFL-Inter.txt` and `OFL-JetBrainsMono.txt`.
 
+Page typography comes from the `body` element plus the tokens above; only form
+controls (`button`, `input`, `select`, `textarea`) use a `font: inherit` reset,
+never `body`.
+
 ## Structure
 
 ```text
