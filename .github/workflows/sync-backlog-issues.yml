@@ -1,0 +1,30 @@
+name: Sync backlog issues
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - BACKLOG.md
+      - scripts/sync_backlog_issues.py
+      - .github/workflows/sync-backlog-issues.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Sync BACKLOG.md to GitHub issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python scripts/sync_backlog_issues.py
