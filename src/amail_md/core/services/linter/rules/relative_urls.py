@@ -12,46 +12,95 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Rule: relative_urls — checks that URLs are absolute."""
+"""Rule: relative_urls — checks that element URLs are absolute."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from amail_md.core.models.email_structure.button import Button
+from amail_md.core.models.email_structure.image import Image
+from amail_md.core.models.email_structure.link import Link
 from amail_md.core.models.lint.errors import ValidationError
+
+_ABSOLUTE_PREFIXES = ("http://", "https://", "mailto:", "tel:")
+
+
+def _is_relative(url: str) -> bool:
+    """
+    Return whether a URL lacks an email-safe absolute scheme.
+
+    Args:
+        url: The URL to inspect.
+
+    Returns:
+        True when the URL is non-empty and does not start with an absolute
+        scheme such as ``https://`` or ``mailto:``.
+
+    """
+    return bool(url) and not url.startswith(_ABSOLUTE_PREFIXES)
+
+
+def _relative_error(code: str, message: str) -> ValidationError:
+    """
+    Build a relative-URL warning.
+
+    Args:
+        code: The lint error code.
+        message: Human-readable description including the offending URL.
+
+    Returns:
+        A warning-severity ValidationError with no source position.
+
+    """
+    return ValidationError(
+        line=0,
+        column=0,
+        code=code,
+        message=message,
+        suggestion="Use an absolute URL: https://example.com/page",
+        severity="warning",
+    )
 
 
 def check(elements: list[Any]) -> list[ValidationError]:
     """
-    Check that Button elements use absolute URLs.
+    Check that Link, Button, and Image elements use absolute URLs.
 
-    Email clients do not resolve relative URLs. All hrefs must start
-    with ``http://`` or ``https://``.
+    Email clients do not resolve relative URLs. All link and button hrefs and
+    all image srcs must start with ``http://``, ``https://``, ``mailto:``, or
+    ``tel:``. The rule emits one error per offending element so the caller can
+    map each finding back to its source line.
 
     Args:
         elements: List of EmailStructure instances to validate.
 
     Returns:
-        List of ValidationError for buttons with relative URLs.
+        List of ValidationError for elements with relative URLs.
 
     """
     errors: list[ValidationError] = []
 
     for elem in elements:
-        if (
-            isinstance(elem, Button)
-            and elem.href
-            and not elem.href.startswith(("http://", "https://"))
-        ):
+        if isinstance(elem, Link) and _is_relative(elem.href):
             errors.append(
-                ValidationError(
-                    line=0,
-                    column=0,
-                    code="BUTTON_RELATIVE_URL",
-                    message=f"Button '{elem.text}' uses relative URL: {elem.href}",
-                    suggestion="Use an absolute URL: https://example.com/page",
-                    severity="warning",
+                _relative_error(
+                    "LINK_RELATIVE_URL",
+                    f"Link '{elem.text}' uses relative URL: {elem.href}",
+                )
+            )
+        elif isinstance(elem, Button) and _is_relative(elem.href):
+            errors.append(
+                _relative_error(
+                    "BUTTON_RELATIVE_URL",
+                    f"Button '{elem.text}' uses relative URL: {elem.href}",
+                )
+            )
+        elif isinstance(elem, Image) and _is_relative(elem.src):
+            errors.append(
+                _relative_error(
+                    "IMAGE_RELATIVE_URL",
+                    f"Image uses relative URL: {elem.src}",
                 )
             )
 

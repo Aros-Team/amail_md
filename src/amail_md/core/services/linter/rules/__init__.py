@@ -27,10 +27,12 @@ from typing import Any
 
 from amail_md.core.models.lint.errors import ValidationError
 
+from .image_alt import check as _check_image_alt
 from .no_empty_urls import check as _check_no_empty_urls
 from .relative_urls import check as _check_relative_urls
 
 ACTIVE_RULES: list[Callable[[Any], list[ValidationError]]] = [
     _check_no_empty_urls,
     _check_relative_urls,
+    _check_image_alt,
 ]

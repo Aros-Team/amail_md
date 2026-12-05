@@ -16,7 +16,8 @@
 amail-md: Markdown to email HTML converter.
 
 Public API:
-    - ``verify_markdown(source)`` — validate markdown and return errors.
+    - ``verify_markdown(source)`` — validate markdown through the
+      segmenter and linter pipeline.
     - ``markdown_to_email(source)`` — convert markdown to email-safe HTML.
 """
 
@@ -26,28 +27,98 @@ import re
 from typing import Any
 
 from amail_md.core.models.lint.errors import ValidationError
+from amail_md.core.services.linter.engine import Linter
+from amail_md.core.services.segmenter.engine import segment
+from amail_md.infrastructure.adapters.markdown_parser import MarkdownItParser
 
 
-def _is_relative_url(url: str) -> bool:
+def _strip_frontmatter(source: str) -> tuple[str, int]:
     """
-    Check whether a URL is relative (no scheme).
+    Strip a leading YAML frontmatter block from markdown source.
 
     Args:
-        url: The URL string to check.
+        source: Markdown source that may begin with a ``---`` line.
 
     Returns:
-        True if the URL does not start with ``http://`` or ``https://``.
+        A tuple of ``(body, line_offset)``. ``line_offset`` is the number of
+        source lines occupied by the frontmatter, so body line 1 maps to
+        source line ``line_offset + 1``. When no complete frontmatter block is
+        present, returns ``(source, 0)``.
 
     """
-    return bool(url) and not url.startswith(("http://", "https://", "mailto:", "tel:"))
+    lines = source.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return source, 0
+
+    for index in range(1, len(lines)):
+        if lines[index].strip() == "---":
+            body = "\n".join(lines[index + 1 :])
+            return body, index + 1
+
+    return source, 0
+
+
+def _error_needle(error: ValidationError) -> str:
+    """
+    Extract the source value that identifies an error's location.
+
+    Relative-URL and missing-alt messages end with the offending URL or src.
+    The missing-href rule identifies the button by its text.
+
+    Args:
+        error: A ValidationError produced by the linter rules.
+
+    Returns:
+        The ``href``, ``src``, or text to search for in the source, or an empty
+        string when the message exposes no locatable value.
+
+    """
+    if error.code == "BUTTON_MISSING_HREF":
+        match = re.search(r"'([^']*)'", error.message)
+        return match.group(1) if match else ""
+
+    match = re.search(r": (\S+)$", error.message)
+    return match.group(1) if match else ""
+
+
+def _map_line(body: str, offset: int, needle: str) -> int:
+    """
+    Map a finding back to its one-based source line.
+
+    Args:
+        body: Markdown body after frontmatter was removed.
+        offset: Number of source lines occupied by the frontmatter.
+        needle: ``href``, ``src``, or text to locate in the body.
+
+    Returns:
+        The one-based source line containing the needle, or ``1`` when the
+        needle is empty or cannot be found.
+
+    """
+    if not needle:
+        return 1
+
+    for index, line in enumerate(body.splitlines(), start=1):
+        if needle in line:
+            return index + offset
+
+    return 1
 
 
 def verify_markdown(source: str) -> list[ValidationError]:
     """
-    Validate markdown and return detailed errors with suggestions.
+    Validate markdown through the segmenter and linter pipeline.
 
-    Scans the markdown source for common email pitfalls: relative URLs
-    in links, buttons, and images, and missing alt text on images.
+    Strips leading YAML frontmatter, parses the remaining document with
+    :class:`~amail_md.infrastructure.adapters.markdown_parser.MarkdownItParser`,
+    segments the tokens into ``EmailStructure`` elements, and runs the
+    :class:`~amail_md.core.services.linter.engine.Linter` rules over them.
+
+    Rules report line ``0`` because ``EmailStructure`` elements carry no
+    source position. This function maps each finding back to the original
+    source by searching for the offending ``href``/``src``/text and adding the
+    frontmatter line offset. When the value cannot be found, the error falls
+    back to line ``1`` so the contract always reports a positive line number.
 
     Args:
         source: Markdown source with optional YAML frontmatter.
@@ -56,69 +127,23 @@ def verify_markdown(source: str) -> list[ValidationError]:
         List of ValidationError (empty if valid).
 
     """
+    body, offset = _strip_frontmatter(source)
+    parser = MarkdownItParser()
+    elements = segment(parser.parse(body))
+    findings = Linter().run(elements)
+
     errors: list[ValidationError] = []
-    lines = source.splitlines()
-
-    for line_num, line in enumerate(lines, start=1):
-        # Links: [text](url) — but NOT images ![alt](url)
-        for match in re.finditer(r"(?<!!)\[([^\]]*)\]\(([^)]+)\)", line):
-            url = match.group(2)
-            if _is_relative_url(url):
-                errors.append(
-                    ValidationError(
-                        line=line_num,
-                        column=match.start(),
-                        code="LINK_RELATIVE_URL",
-                        message=f"Link uses relative URL: {url}",
-                        suggestion="Use an absolute URL: https://example.com/page",
-                        severity="warning",
-                    )
-                )
-
-        # Images: ![alt](url)
-        for match in re.finditer(r"!\[([^\]]*)\]\(([^)]+)\)", line):
-            alt = match.group(1)
-            url = match.group(2)
-            if _is_relative_url(url):
-                errors.append(
-                    ValidationError(
-                        line=line_num,
-                        column=match.start(),
-                        code="IMAGE_RELATIVE_URL",
-                        message=f"Image uses relative URL: {url}",
-                        suggestion="Use an absolute URL: https://example.com/photo.jpg",
-                        severity="warning",
-                    )
-                )
-            if not alt.strip():
-                errors.append(
-                    ValidationError(
-                        line=line_num,
-                        column=match.start(),
-                        code="IMAGE_MISSING_ALT",
-                        message="Image is missing alt text",
-                        suggestion="Add description for accessibility",
-                        severity="warning",
-                    )
-                )
-
-        # Buttons: {{button href="url" text="text"}}  or  {{button href='url'}}
-        for match in re.finditer(r"\{\{button\s+([^}]*)\}\}", line):
-            attrs_str = match.group(1)
-            href_match = re.search(r'href="([^"]*)"', attrs_str)
-            if href_match:
-                url = href_match.group(1)
-                if _is_relative_url(url):
-                    errors.append(
-                        ValidationError(
-                            line=line_num,
-                            column=match.start(),
-                            code="BUTTON_RELATIVE_URL",
-                            message=f"Button uses relative URL: {url}",
-                            suggestion="Use an absolute URL: https://example.com/page",
-                            severity="warning",
-                        )
-                    )
+    for finding in findings:
+        errors.append(
+            ValidationError(
+                line=_map_line(body, offset, _error_needle(finding)),
+                column=finding.column,
+                code=finding.code,
+                message=finding.message,
+                suggestion=finding.suggestion,
+                severity=finding.severity,
+            )
+        )
 
     return errors
 

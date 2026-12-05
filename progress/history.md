@@ -116,3 +116,23 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 - notes:
   - Table end-to-end via markdown_to_email depends on parser table extension (not enabled). Segmenter/table builder verified with markdown-it table tokens.
   - Mixed inline text + link in same paragraph remains a pre-existing model limitation.
+
+## US-001 — Refactorizar el linter al pipeline del segmenter
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: verify_markdown now strips frontmatter, parses+segments, runs the Linter over EmailStructure, and maps findings to source lines. Plain links are Link; {.button} is Button.
+- changes:
+  - `src/amail_md/__init__.py`: segmenter+Linter based verify_markdown, frontmatter stripping, line mapping.
+  - `src/amail_md/core/services/linter/rules/relative_urls.py`: Link/Button/Image relative URL checks.
+  - `src/amail_md/core/services/linter/rules/image_alt.py`: IMAGE_MISSING_ALT rule.
+  - `src/amail_md/core/services/linter/rules/__init__.py`: register image_alt.
+  - `src/amail_md/core/services/segmenter/builders/button.py` / `link.py`: link vs button classification (ACT-01).
+  - `tests/test_linter.py`, `tests/test_link_builder.py`, `tests/test_button_builder.py`, `tests/test_segmenter_link_classification.py`: updated/added.
+- evidence:
+  - RED: 10 failed / 21 passed (ACT-02), 4 failed / 29 passed (ACT-01)
+  - GREEN: 31 passed (linter), 33 passed (classification), full suite 343 passed
+  - `--activity ACT-01` / `--activity ACT-02` green
+  - `--story US-001` green + approved
+- notes:
+  - Button syntax unified to `{.button}`; legacy `{{button ...}}` no longer detected.

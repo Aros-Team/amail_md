@@ -1,12 +1,20 @@
 """
 Tests for verify_markdown() linter.
 
-These tests define the contract for the linter module.
-They should FAIL until the module is implemented (test-first workflow).
+The public linter runs the same parse -> segment -> lint pipeline as the
+renderer, so button detection uses the ``{.button}`` class syntax and findings
+are mapped back to source line numbers.
 
 Test naming: test_<unit>_<behavior>_<condition>.
 AAA pattern: Arrange → Act → Assert.
 """
+
+from __future__ import annotations
+
+from amail_md.core.models.email_structure.button import Button
+from amail_md.core.models.email_structure.image import Image
+from amail_md.core.models.email_structure.link import Link
+from amail_md.core.services.linter.engine import Linter
 
 
 class TestVerifyMarkdownImport:
@@ -51,10 +59,10 @@ class TestVerifyMarkdownValid:
         assert errors == []
 
     def test_valid_button_returns_empty(self) -> None:
-        """Valid button should return no errors."""
+        """Valid button with the segmenter syntax should return no errors."""
         from amail_md import verify_markdown
 
-        errors = verify_markdown('{{button href="https://example.com" text="Click"}}')
+        errors = verify_markdown("[Click](https://example.com){.button}")
         assert errors == []
 
     def test_valid_image_returns_empty(self) -> None:
@@ -81,17 +89,30 @@ class TestVerifyMarkdownInvalid:
 
         errors = verify_markdown("[Click](/page)")
         assert len(errors) == 1
-        assert errors[0].code == "LINK_RELATIVE_URL"
-        assert errors[0].severity == "warning"
+        error = errors[0]
+        assert error.code == "LINK_RELATIVE_URL"
+        assert error.message == "Link 'Click' uses relative URL: /page"
+        assert error.severity == "warning"
+        assert error.line == 1
 
     def test_button_relative_url_returns_warning(self) -> None:
-        """Button with relative URL should return warning."""
+        """Button using {.button} with a relative URL should return a warning."""
+        from amail_md import verify_markdown
+
+        errors = verify_markdown("[Click](/page){.button}")
+        assert len(errors) == 1
+        error = errors[0]
+        assert error.code == "BUTTON_RELATIVE_URL"
+        assert error.message == "Button 'Click' uses relative URL: /page"
+        assert error.severity == "warning"
+        assert error.line == 1
+
+    def test_legacy_button_syntax_is_not_reported(self) -> None:
+        """The old {{button}} syntax is not a segmenter button, so it is ignored."""
         from amail_md import verify_markdown
 
         errors = verify_markdown('{{button href="/page" text="Click"}}')
-        assert len(errors) == 1
-        assert errors[0].code == "BUTTON_RELATIVE_URL"
-        assert errors[0].severity == "warning"
+        assert errors == []
 
     def test_image_relative_url_returns_warning(self) -> None:
         """Image with relative URL should return warning."""
@@ -99,8 +120,11 @@ class TestVerifyMarkdownInvalid:
 
         errors = verify_markdown("![Alt](/photo.jpg)")
         assert len(errors) == 1
-        assert errors[0].code == "IMAGE_RELATIVE_URL"
-        assert errors[0].severity == "warning"
+        error = errors[0]
+        assert error.code == "IMAGE_RELATIVE_URL"
+        assert error.message == "Image uses relative URL: /photo.jpg"
+        assert error.severity == "warning"
+        assert error.line == 1
 
     def test_image_missing_alt_returns_warning(self) -> None:
         """Image without alt text should return warning."""
@@ -108,8 +132,13 @@ class TestVerifyMarkdownInvalid:
 
         errors = verify_markdown("![](https://example.com/photo.jpg)")
         assert len(errors) == 1
-        assert errors[0].code == "IMAGE_MISSING_ALT"
-        assert errors[0].severity == "warning"
+        error = errors[0]
+        assert error.code == "IMAGE_MISSING_ALT"
+        assert (
+            error.message == "Image is missing alt text: https://example.com/photo.jpg"
+        )
+        assert error.severity == "warning"
+        assert error.line == 1
 
     def test_multiple_errors_returns_all(self) -> None:
         """Multiple issues should return all errors."""
@@ -122,6 +151,89 @@ class TestVerifyMarkdownInvalid:
         errors = verify_markdown(md)
         assert len(errors) == 2
         assert all(e.code == "LINK_RELATIVE_URL" for e in errors)
+        assert [e.message for e in errors] == [
+            "Link 'Link1' uses relative URL: /page1",
+            "Link 'Link2' uses relative URL: /page2",
+        ]
+
+
+class TestRelativeUrlRules:
+    """The URL rules operate directly on EmailStructure models."""
+
+    def test_link_rule_reports_link_relative_url(self) -> None:
+        """A Link with a relative href must produce LINK_RELATIVE_URL."""
+        errors = Linter().run([Link(href="/page", text="Click")])
+
+        assert len(errors) == 1
+        error = errors[0]
+        assert error.code == "LINK_RELATIVE_URL"
+        assert error.message == "Link 'Click' uses relative URL: /page"
+        assert error.severity == "warning"
+
+    def test_button_rule_reports_button_relative_url(self) -> None:
+        """A Button with a relative href must produce BUTTON_RELATIVE_URL."""
+        errors = Linter().run([Button(href="/page", text="Click")])
+
+        assert len(errors) == 1
+        error = errors[0]
+        assert error.code == "BUTTON_RELATIVE_URL"
+        assert error.message == "Button 'Click' uses relative URL: /page"
+        assert error.severity == "warning"
+
+    def test_image_rule_reports_image_relative_url(self) -> None:
+        """An Image with a relative src must produce IMAGE_RELATIVE_URL."""
+        errors = Linter().run([Image(src="/photo.jpg", alt="Alt")])
+
+        assert len(errors) == 1
+        error = errors[0]
+        assert error.code == "IMAGE_RELATIVE_URL"
+        assert error.message == "Image uses relative URL: /photo.jpg"
+        assert error.severity == "warning"
+
+    def test_image_rule_reports_missing_alt(self) -> None:
+        """An Image without alt text must produce IMAGE_MISSING_ALT."""
+        errors = Linter().run([Image(src="https://example.com/photo.jpg", alt="")])
+
+        assert len(errors) == 1
+        error = errors[0]
+        assert error.code == "IMAGE_MISSING_ALT"
+        assert (
+            error.message == "Image is missing alt text: https://example.com/photo.jpg"
+        )
+        assert error.severity == "warning"
+
+    def test_absolute_urls_produce_no_errors(self) -> None:
+        """Absolute Link and Image URLs must not produce URL warnings."""
+        elements = [
+            Link(href="https://example.com/page", text="Click"),
+            Image(src="https://example.com/photo.jpg", alt="Alt"),
+        ]
+
+        assert Linter().run(elements) == []
+
+
+class TestLineMapping:
+    """Findings must be mapped back to the original source lines."""
+
+    def test_frontmatter_line_offset_is_applied(self) -> None:
+        """A finding after frontmatter must report its original line."""
+        from amail_md import verify_markdown
+
+        source = "---\nsubject: Test\n---\n\n[Click](/page)"
+        errors = verify_markdown(source)
+
+        assert len(errors) == 1
+        assert errors[0].line == 5
+
+    def test_multiline_link_maps_to_href_line(self) -> None:
+        """A link whose href sits on another line must map to that line."""
+        from amail_md import verify_markdown
+
+        source = "[Click](\n  /page\n)"
+        errors = verify_markdown(source)
+
+        assert len(errors) == 1
+        assert errors[0].line == 2
 
 
 class TestValidationError:
@@ -198,6 +310,14 @@ class TestVerifyMarkdownEdgeCases:
         from amail_md import verify_markdown
 
         errors = verify_markdown("---\nsubject: Test\n---")
+        assert errors == []
+
+    def test_frontmatter_link_like_metadata_ignored(self) -> None:
+        """Link-like text inside frontmatter must not be linted."""
+        from amail_md import verify_markdown
+
+        source = '---\nsubject: "[Click](/x)"\n---\n# Hello'
+        errors = verify_markdown(source)
         assert errors == []
 
     def test_unicode_text_returns_empty(self) -> None:
