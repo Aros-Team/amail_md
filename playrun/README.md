@@ -105,12 +105,26 @@ curl -s http://127.0.0.1:8080/health
 ## Published image (GHCR)
 
 The image is published to GitHub Container Registry by
-`.github/workflows/playrun.yml` on every push to `main` that touches the
-playground, the library sources or the packaging files, and on manual
-`workflow_dispatch`.
+`.github/workflows/playrun.yml`. **The workflow publishes only; it never
+deploys.**
 
-Image name: `ghcr.io/aros-team/amail-md-playrun` (the owner segment is
-lowercased from the repository owner at build time).
+| Trigger | Behavior |
+|---------|----------|
+| Push to `main` touching `playrun/**`, `src/**`, `pyproject.toml`, `uv.lock`, `README.md`, `.dockerignore` or the workflow | Build and push |
+| Pull request touching the same paths | Build only — the registry login is skipped and `push` is `false` |
+| Manual `workflow_dispatch` | Build and push |
+
+- **Image:** `ghcr.io/aros-team/amail-md-playrun` (the owner segment is
+  lowercased from the repository owner at build time).
+- **Tags:** `latest` plus an immutable commit SHA tag (`:<commit-sha>`).
+- **Platform:** `linux/amd64`, which Cloud Run requires. The workflow publishes a
+  single-platform manifest with provenance disabled (`provenance: false`), so the
+  image needs no manifest-list handling.
+- **Permissions:** `contents: read` and `packages: write`. The workflow
+  authenticates with the repository's `GITHUB_TOKEN`; no registry credentials are
+  stored in the repository.
+- **Digest:** after a push, the workflow appends the image, the registry digest
+  (`sha256:...`) and the tags to the run's job summary.
 
 Pull and run `latest`:
 
@@ -131,17 +145,27 @@ If the package is private, authenticate first:
 echo "$GITHUB_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
 ```
 
-The workflow authenticates with the repository's `GITHUB_TOKEN` and needs the
-`contents: read` and `packages: write` permissions declared in the workflow.
-No registry credentials are stored in the repository.
-
 ## Cloud Run deployment (user-owned)
 
 The repository does **not** deploy the playground. Deployment to Google Cloud
 Run is owned by the user or team that hosts the site; CI only builds and
 publishes the container image. The steps below are a runbook, not automation.
 
-### 1. Build and push the image
+### 1. Use the CI-published image (recommended)
+
+Every push to `main` publishes `ghcr.io/aros-team/amail-md-playrun` tagged with
+`latest` and the commit SHA. The job summary records the exact digest. Deploy a
+SHA tag so the Cloud Run revision is reproducible:
+
+```bash
+IMAGE="ghcr.io/aros-team/amail-md-playrun:<commit-sha>"
+```
+
+The GHCR package must be reachable from Cloud Run: make it public, or configure
+registry credentials for `ghcr.io` on the service. Another option is to mirror
+the image into Artifact Registry.
+
+### 1b. Build and push your own copy (optional)
 
 Run from the repository root. The image is always built from the root context
 (see [Build context](#build-context)).
@@ -151,17 +175,13 @@ Run from the repository root. The image is always built from the root context
 PROJECT_ID=<gcp-project>
 REGION=<region>
 REPO=<artifact-registry-repo>
-IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/amail-md-playrun"
-TAG=<tag>
+IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/amail-md-playrun:<tag>"
 
 # Build, authenticate, push.
-docker build -f playrun/Dockerfile -t "${IMAGE}:${TAG}" .
+docker build -f playrun/Dockerfile -t "${IMAGE}" .
 gcloud auth configure-docker "${REGION}-docker.pkg.dev"
-docker push "${IMAGE}:${TAG}"
+docker push "${IMAGE}"
 ```
-
-Alternatively, deploy the published GHCR image directly if Cloud Run can pull
-it: `ghcr.io/aros-team/amail-md-playrun:latest`.
 
 ### 2. Deploy with an unauthenticated public endpoint
 
@@ -170,7 +190,7 @@ must be public. Set the CORS allowlist to the Pages origin at deploy time.
 
 ```bash
 gcloud run deploy amail-md-playrun \
-  --image "${IMAGE}:${TAG}" \
+  --image "${IMAGE}" \
   --region "${REGION}" \
   --platform managed \
   --allow-unauthenticated \

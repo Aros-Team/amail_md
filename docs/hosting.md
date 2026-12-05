@@ -103,11 +103,53 @@ SITE_BASE=/amail_md/ \
   npm run build
 ```
 
+## Container image publishing (CI)
+
+`.github/workflows/playrun.yml` publishes the `playrun` API image to the GitHub
+Container Registry. **CI publishes only; it never deploys.** Google Cloud Run
+deployment remains owned by the site operator (see below).
+
+| Trigger | What runs |
+|---------|-----------|
+| Push to `main` touching `playrun/**`, `src/**`, `pyproject.toml`, `uv.lock`, `README.md`, `.dockerignore` or the workflow | Build and **publish** |
+| Pull request touching the same paths | Build only — no registry login, no push |
+| Manual `workflow_dispatch` | Build and **publish** |
+
+- **Image:** `ghcr.io/aros-team/amail-md-playrun`. The owner segment is the
+  lowercased repository owner, so a fork publishes into its own namespace.
+- **Tags:** `latest` plus the immutable commit SHA (`:<commit-sha>`).
+- **Platform:** `linux/amd64`, the architecture Cloud Run requires. The workflow
+  publishes a single-platform manifest with provenance disabled
+  (`provenance: false`), so the image needs no manifest-list handling.
+- **Permissions:** the workflow token is limited to `contents: read` and
+  `packages: write`. No registry secret is stored in the repository; the
+  workflow authenticates with `GITHUB_TOKEN`.
+- **Job summary:** after a push, the workflow appends the image reference, the
+  registry digest (`sha256:...`) and the tags to the run's job summary, so the
+  exact published artifact is auditable.
+
+Cloud Run pulls the image directly. Deploy a specific build rather than
+`latest`, so the revision is reproducible:
+
+```bash
+gcloud run deploy amail-md-playrun \
+  --image ghcr.io/aros-team/amail-md-playrun:<commit-sha> \
+  --region <region> \
+  --platform managed \
+  --allow-unauthenticated \
+  --port 8080
+```
+
+The GHCR package must be reachable from Cloud Run: make it public, or configure
+registry credentials for `ghcr.io` on the service (another option is to mirror
+the image into Artifact Registry). The workflow never pushes to Artifact
+Registry and never receives Google Cloud credentials.
+
 ## Deployment is user-owned
 
 The repository does not deploy the playground. GitHub Actions builds the static
-artifact and, separately, the `playrun` container image; Google Cloud Run
-deployment, billing, CORS origins and rate limits belong to the site operator.
-No Google Cloud credentials are stored in the repository and CI never runs
-`gcloud`. The full container runbook lives in
+artifact and, separately, publishes the `playrun` container image to GHCR; it
+never runs `gcloud`. Google Cloud Run deployment, billing, CORS origins and rate
+limits belong to the site operator. No Google Cloud credentials are stored in
+the repository. The full container runbook lives in
 [`playrun/README.md`](https://github.com/Aros-Team/amail_md/blob/main/playrun/README.md).
