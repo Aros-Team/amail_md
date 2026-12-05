@@ -250,7 +250,9 @@ allowlist. A `text` or `plaintext` fence renders as plain `<pre><code>`.
 This section is the authoritative token contract for the email-only block
 elements documented in `docs/email-structure.md`: `spacer`, `columns` and
 `column`. The comrak parser must emit these tokens with this shape. ADR-014
-records the decision; ADR-015 makes comrak the only parser.
+records the decision; ADR-015 makes comrak the only parser, so the scanner lives
+in `crates/comrak_parser` and there is no Python preprocessor or second parser
+to keep in parity.
 
 ### Token contract
 
@@ -301,13 +303,18 @@ Contenido de la columna.
   `columns` body, `::: column` openers delimit cells. Inside a `column` body,
   directives are not recognized again: nested containers are out of scope and
   stay literal.
+- Every block closes with the **same number of colons** as its opener: a line
+  containing only that run of colons plus optional whitespace. A cell opener
+  uses its own marker length, so `::::` openers close with `::::`.
 - A `columns` body may contain only whitespace and `column` directives. Anything
   else makes the whole `columns` malformed and literal.
-- `:::` inside a fenced code block (``` or ~~~) is ignored; fence content is
-  preserved byte-for-byte.
+- `:::` inside a fenced code block (``` or ~~~) is ignored at the document top
+  level and while scanning a cell body; fence content is preserved
+  byte-for-byte.
 - Malformed, unclosed or unknown containers remain literal Markdown: no
   exception, no dropped content. That includes a stray `:::`, an unknown name, a
-  top-level `::: column`, and a `spacer` with a non-whitespace body.
+  top-level `::: column`, and a `spacer` with a non-whitespace body. The whole
+  malformed block stays literal, including any markers inside it.
 
 ### Executable test matrix
 
@@ -325,6 +332,10 @@ acceptance test; the table is the source of truth for the tests.
 | 7 | Fence-safe | a fenced block whose content is `::: spacer` / `:::` | exactly one `fence` token containing both lines; no `spacer` token |
 | 8 | Unclosed fallback | `::: columns` / `::: column` / `Left` (no closers) | no directive tokens; ordinary paragraph tokens containing the literal `:::` lines; no content lost |
 | 9 | Unknown container | `::: callout` / `Body` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
+| 10 | Top-level `column` fallback | `::: column` / `Left` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
+| 11 | `spacer` body fallback | `::: spacer` / `Left` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
+| 12 | Same-length nesting | `:::: spacer` / `::::` | `[spacer]`; a `::::` opener is not closed by `:::` |
+| 13 | Fence inside a cell | a `column` whose body is a fence containing `:::` | the cell contains exactly one `fence` token; the `:::` line does not close the cell |
 
 ## Web playground ↔ render API (browser contract)
 

@@ -1,11 +1,11 @@
 # comrak_parser — comrak Markdown parser for amail-md
 
-Standalone PyO3 extension crate that exposes a [comrak](https://crates.io/crates/comrak)
+PyO3 extension crate that exposes a [comrak](https://crates.io/crates/comrak)
 CommonMark + GFM parse to Python. It is the comrak parser selected by
-[ADR-011](../../docs/adrs/011-comrak-pyo3-parser.md).
-
-> Status: standalone crate. It is **not wired into `amail_md` yet**. The Python
-> segmenter and linter stay in Python; this crate only parses.
+[ADR-011](../../docs/adrs/011-comrak-pyo3-parser.md) and, after
+[ADR-015](../../docs/adrs/015-single-comrak-parser.md), the **only** parser used
+by `amail_md`. The Python segmenter and linter stay in Python; this crate only
+parses.
 
 ## Module contract
 
@@ -92,6 +92,44 @@ becomes `id`; `key=value` becomes `key: value` with surrounding quotes removed.
 The `inline.content` keeps the raw attribute text, exactly like markdown-it.
 If no closing `}` is present the text is left untouched.
 
+### Directive containers (`:::`)
+
+`parse_tokens` recognizes the email-only `spacer`, `columns` and `column`
+directives described in `docs/email-structure.md` and the token contract in
+`docs/planning/contracts.md`. The scanner lives in this crate: there is no
+Python preprocessor and no second parser. Recognition happens **before** comrak
+is called: the source is split into literal Markdown segments and directive
+blocks, each literal segment is parsed with the normal GFM pipeline, and its
+tokens are shifted by the segment's line offset. `parse_count`,
+`parse_positions` and `parse_flat` keep describing the raw comrak AST; they do
+not see directives.
+
+- **Top level only.** A directive opener must start at column 1 with at least
+  three colons followed by whitespace and a name. Indented directives,
+  blockquote directives and directives inside a `column` body stay literal.
+- **Fence-safe.** A `:::` line inside a ``` or `~~~` fence is ignored. This is
+  true for a fence at the document top level and for a fence inside a `column`
+  body while the scanner looks for the cell closer.
+- **Same-length closers.** A block is closed by a line containing only the
+  same number of colons as its opener plus optional whitespace. Cell openers
+  close with their own marker length.
+- **Atomic tokens.** A `spacer` is one token with empty `children`; `columns`
+  carries `column` children in source order; each `column` carries the normal
+  block tokens parsed from its body.
+- **Positions.** Directive tokens report the opener line and `column = 1`.
+  Nested block tokens keep their authored lines: cell bodies are parsed as
+  their own document and every token line is shifted by the body's line offset.
+  Columns are comrak byte columns relative to the body, which equal the
+  authored columns because directive bodies start at column 1.
+- **Attrs.** Only authored keys reach the token: `height` for `spacer`, `gap`
+  for `columns`, `width` for `column`. Values may be quoted or bare; matching
+  quotes are stripped. Unknown keys are ignored and defaults are never
+  injected.
+- **Literal fallback.** Unknown names, a top-level `column`, unclosed blocks, a
+  `spacer` with a non-whitespace body and malformed content at the `columns`
+  level produce no directive tokens. The whole malformed block flows through
+  the normal block parser, interior markers included, so no content is lost.
+
 ## Layout
 
 ```text
@@ -108,7 +146,7 @@ crates/comrak_parser/
 
 ```bash
 uv venv --python 3.13 /tmp/amail-comrak-venv
-uv pip install --python /tmp/amail-comrak-venv/bin/python maturin markdown-it-py mdit-py-plugins
+uv pip install --python /tmp/amail-comrak-venv/bin/python maturin
 
 cd crates/comrak_parser
 VIRTUAL_ENV=/tmp/amail-comrak-venv \
@@ -128,9 +166,10 @@ cargo test --no-default-features
 
 ## Benchmark
 
-The benchmark compares the comrak helpers and `parse_tokens` with the current
-Python `MarkdownItParser` on the cases under `benchmarks/cases/`. The `gfm` case
-is not committed because `benchmarks/cases/` is outside this activity's scope:
+The benchmark compares the comrak helpers (`parse_count`, `parse_positions`,
+`parse_flat`, `parse_tokens`) with the Python `ComrakParser` adapter on the cases
+under `benchmarks/cases/`. The `gfm` case is not committed because
+`benchmarks/cases/` is outside this activity's scope:
 
 ```bash
 cd /home/jorge/Projects/aros/amail-md

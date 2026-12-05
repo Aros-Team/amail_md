@@ -21,11 +21,14 @@
 //! - [`parse_positions`] reports one source position per node.
 //! - [`parse_flat`] packs those positions into little-endian `u32` records.
 //! - [`parse_tokens`] converts the AST into a markdown-it-compatible token
-//!   stream, attaching `{.button}`-style attributes to the preceding link.
+//!   stream, attaching `{.button}`-style attributes to the preceding link and
+//!   emitting atomic `spacer`/`columns`/`column` directive tokens.
 //!
-//! The document root is part of the AST and therefore part of the count and the
-//! position list. The token stream omits the document root, matching
-//! markdown-it. Source positions are 1-based and columns count UTF-8 bytes.
+//! [`parse_tokens`] scans `:::` directives before comrak runs; the position and
+//! count helpers keep describing the raw comrak AST. The document root is part
+//! of the AST and therefore part of the count and the position list. The token
+//! stream omits the document root, matching markdown-it. Source positions are
+//! 1-based and columns count UTF-8 bytes.
 
 use comrak::nodes::{AstNode, ListType, NodeValue, TableAlignment};
 use comrak::options::Extension;
@@ -548,7 +551,11 @@ fn block_tokens<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Token> {
             open.set_attr("class", "task-list-item");
             open.set_attr(
                 "checked",
-                if item.symbol.is_some() { "true" } else { "false" },
+                if item.symbol.is_some() {
+                    "true"
+                } else {
+                    "false"
+                },
             );
             let mut tokens = vec![open];
             tokens.extend(block_children(node, source));
@@ -567,8 +574,7 @@ fn block_tokens<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Token> {
             open.set_attr("label", definition.name.clone());
             let mut tokens = vec![open];
             tokens.extend(block_children(node, source));
-            let mut close =
-                Token::new("footnote_definition_close", "", -1, end_line, end_column);
+            let mut close = Token::new("footnote_definition_close", "", -1, end_line, end_column);
             close.set_attr("label", definition.name.clone());
             tokens.push(close);
             tokens
@@ -823,6 +829,437 @@ fn unquote(value: &str) -> String {
     value.to_string()
 }
 
+/// Directive names recognized by the top-level scanner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DirectiveKind {
+    /// `::: spacer` — an empty block with an optional `height`.
+    Spacer,
+    /// `::: columns` — a container of `column` children with an optional `gap`.
+    Columns,
+    /// `::: column` — one cell inside `columns` with an optional `width`.
+    Column,
+}
+
+/// One recognized directive opener: kind, marker width and authored attrs.
+struct DirectiveOpener {
+    kind: DirectiveKind,
+    colon_count: usize,
+    attrs: Vec<(String, String)>,
+}
+
+/// One scanner output: literal Markdown or an already-built directive token.
+enum Segment {
+    /// Markdown to parse with the normal pipeline, starting at `start_line`.
+    Literal { start_line: u32, text: String },
+    /// A directive token to splice into the stream.
+    Directive(Token),
+}
+
+/// Return the source split into lines, keeping each trailing newline.
+fn source_lines(text: &str) -> Vec<&str> {
+    text.split_inclusive('\n').collect()
+}
+
+/// Drop a trailing `\n` or `\r\n` from one source line.
+fn strip_line_ending(line: &str) -> &str {
+    line.trim_end_matches(['\n', '\r'])
+}
+
+/// Return the marker width when `line` starts a `:::` directive attempt.
+///
+/// A candidate starts at column 1 with at least three colons, at least one
+/// space, and a non-empty name. Unknown names are still candidates so the whole
+/// block can stay literal instead of re-scanning its interior markers.
+fn directive_marker_colons(line: &str) -> Option<usize> {
+    let line = strip_line_ending(line);
+    let colon_count = line.bytes().take_while(|byte| *byte == b':').count();
+    if colon_count < 3 {
+        return None;
+    }
+
+    let rest = &line[colon_count..];
+    let first = rest.chars().next()?;
+    if first != ' ' && first != '\t' {
+        return None;
+    }
+    if rest.trim().is_empty() {
+        return None;
+    }
+    Some(colon_count)
+}
+
+/// Split a directive attribute list on whitespace while preserving quotes.
+///
+/// Returns `None` when a quote is not closed.
+fn split_directive_parts(input: &str) -> Option<Vec<String>> {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+
+    for character in input.chars() {
+        if let Some(open_quote) = quote {
+            current.push(character);
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == open_quote {
+                quote = None;
+            }
+            continue;
+        }
+        match character {
+            '"' | '\'' => {
+                quote = Some(character);
+                current.push(character);
+            }
+            character if character.is_whitespace() => {
+                if !current.is_empty() {
+                    parts.push(std::mem::take(&mut current));
+                }
+            }
+            _ => current.push(character),
+        }
+    }
+
+    if quote.is_some() {
+        return None;
+    }
+    if !current.is_empty() {
+        parts.push(current);
+    }
+    Some(parts)
+}
+
+/// Parse the `key=value` pairs that follow a directive name.
+///
+/// Values may be quoted or bare; matching quotes are stripped. A part without
+/// `=` or an empty key makes the whole opener malformed, so the caller falls
+/// back to literal Markdown.
+fn parse_directive_attrs(input: &str) -> Option<Vec<(String, String)>> {
+    let mut attrs = Vec::new();
+    for part in split_directive_parts(input)? {
+        let (key, value) = part.split_once('=')?;
+        if key.is_empty() {
+            return None;
+        }
+        attrs.push((key.to_string(), unquote(value)));
+    }
+    Some(attrs)
+}
+
+/// Parse a directive opener line at column 1.
+///
+/// The line must start with at least three colons, then whitespace, then a
+/// known directive name and optional attributes. Unknown names are not
+/// directives, so the caller keeps the line literal.
+fn parse_directive_opener(line: &str) -> Option<DirectiveOpener> {
+    let colon_count = directive_marker_colons(line)?;
+    let line = strip_line_ending(line);
+    let rest = line[colon_count..].trim_start_matches([' ', '\t']);
+    if rest.is_empty() {
+        return None;
+    }
+
+    let (name, attrs_text) = match rest.find(char::is_whitespace) {
+        Some(index) => (&rest[..index], &rest[index..]),
+        None => (rest, ""),
+    };
+    let kind = match name {
+        "spacer" => DirectiveKind::Spacer,
+        "columns" => DirectiveKind::Columns,
+        "column" => DirectiveKind::Column,
+        _ => return None,
+    };
+
+    Some(DirectiveOpener {
+        kind,
+        colon_count,
+        attrs: parse_directive_attrs(attrs_text)?,
+    })
+}
+
+/// Report whether `line` closes a block opened with `colon_count` colons.
+fn is_directive_closer(line: &str, colon_count: usize) -> bool {
+    let line = line.trim();
+    line.len() == colon_count && line.bytes().all(|byte| byte == b':')
+}
+
+/// Detect a fenced code opener and return its marker character and length.
+fn fence_open(line: &str) -> Option<(char, usize)> {
+    let line = strip_line_ending(line);
+    let spaces = line.bytes().take_while(|byte| *byte == b' ').count();
+    if spaces > 3 {
+        return None;
+    }
+
+    let rest = &line[spaces..];
+    let marker = rest.chars().next()?;
+    if marker != '`' && marker != '~' {
+        return None;
+    }
+    let count = rest
+        .chars()
+        .take_while(|character| *character == marker)
+        .count();
+    if count < 3 {
+        return None;
+    }
+    let info = &rest[count..];
+    if marker == '`' && info.contains('`') {
+        return None;
+    }
+    Some((marker, count))
+}
+
+/// Report whether `line` closes a fence opened with `marker` repeated `count`.
+fn fence_close(line: &str, marker: char, count: usize) -> bool {
+    let line = line.trim();
+    let found = line
+        .chars()
+        .take_while(|character| *character == marker)
+        .count();
+    found >= count && line[found..].trim().is_empty()
+}
+
+/// Return the index after a fenced block starting at `start`.
+fn skip_fence(lines: &[&str], start: usize, marker: char, count: usize) -> usize {
+    let mut index = start + 1;
+    while index < lines.len() {
+        if fence_close(lines[index], marker, count) {
+            return index + 1;
+        }
+        index += 1;
+    }
+    lines.len()
+}
+
+/// Copy the recognized attribute keys from an opener onto a token.
+fn apply_directive_attrs(token: &mut Token, attrs: Vec<(String, String)>, allowed: &[&str]) {
+    for (key, value) in attrs {
+        if allowed.contains(&key.as_str()) {
+            token.set_attr(&key, value);
+        }
+    }
+}
+
+/// Shift every token (and nested child) line by an absolute offset.
+fn shift_token_lines(tokens: &mut [Token], offset: u32) {
+    if offset == 0 {
+        return;
+    }
+    for token in tokens {
+        if token.line > 0 {
+            token.line += offset;
+        }
+        shift_token_lines(&mut token.children, offset);
+    }
+}
+
+/// Parse `::: spacer` until its same-length closer.
+///
+/// The body must contain only whitespace; any other line makes the block
+/// malformed and returns `None` for the literal fallback.
+fn parse_spacer(lines: &[&str], start: usize, opener: DirectiveOpener) -> Option<(Token, usize)> {
+    let DirectiveOpener {
+        colon_count, attrs, ..
+    } = opener;
+    let mut index = start + 1;
+
+    while index < lines.len() {
+        if is_directive_closer(lines[index], colon_count) {
+            let mut token = Token::new("spacer", "", 0, (start + 1) as u32, 1);
+            apply_directive_attrs(&mut token, attrs, &["height"]);
+            return Some((token, index + 1));
+        }
+        if !lines[index].trim().is_empty() {
+            return None;
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Parse `::: columns` and its `::: column` cells.
+///
+/// The columns body accepts whitespace and column directives only. Each cell
+/// body is parsed with the normal block pipeline (no directive scan) and its
+/// token lines are shifted to absolute source lines.
+fn parse_columns(lines: &[&str], start: usize, opener: DirectiveOpener) -> Option<(Token, usize)> {
+    let DirectiveOpener {
+        colon_count, attrs, ..
+    } = opener;
+    let mut index = start + 1;
+    let mut columns = Vec::new();
+
+    loop {
+        if index >= lines.len() {
+            return None;
+        }
+
+        let line = lines[index];
+        if line.trim().is_empty() {
+            index += 1;
+            continue;
+        }
+        if is_directive_closer(line, colon_count) {
+            let mut token = Token::new("columns", "", 0, (start + 1) as u32, 1);
+            apply_directive_attrs(&mut token, attrs, &["gap"]);
+            token.children = columns;
+            return Some((token, index + 1));
+        }
+
+        let cell = parse_directive_opener(line)?;
+        if cell.kind != DirectiveKind::Column {
+            return None;
+        }
+        let DirectiveOpener {
+            colon_count: cell_colons,
+            attrs: cell_attrs,
+            ..
+        } = cell;
+
+        let cell_open = index;
+        let mut cell_index = index + 1;
+        let mut cell_close = None;
+        while cell_index < lines.len() {
+            if let Some((marker, count)) = fence_open(lines[cell_index]) {
+                cell_index = skip_fence(lines, cell_index, marker, count);
+                continue;
+            }
+            if is_directive_closer(lines[cell_index], cell_colons) {
+                cell_close = Some(cell_index);
+                break;
+            }
+            cell_index += 1;
+        }
+        let cell_close = cell_close?;
+
+        let body_start = (cell_open + 2) as u32;
+        let body: String = lines[cell_open + 1..cell_close].concat();
+        let mut column = Token::new("column", "", 0, (cell_open + 1) as u32, 1);
+        apply_directive_attrs(&mut column, cell_attrs, &["width"]);
+        column.children = parse_plain_tokens(&body);
+        shift_token_lines(&mut column.children, body_start - 1);
+        columns.push(column);
+
+        index = cell_close + 1;
+    }
+}
+
+/// Parse one directive block beginning at `start`.
+fn parse_directive_block(
+    lines: &[&str],
+    start: usize,
+    opener: DirectiveOpener,
+) -> Option<(Token, usize)> {
+    match opener.kind {
+        DirectiveKind::Spacer => parse_spacer(lines, start, opener),
+        DirectiveKind::Columns => parse_columns(lines, start, opener),
+        DirectiveKind::Column => None,
+    }
+}
+
+/// Return the first line after a malformed directive block.
+///
+/// Unknown names, a top-level `column` and malformed bodies must stay literal.
+/// Consuming through the first same-length closer (or the rest of the source
+/// when there is none) keeps interior markers from being re-scanned as
+/// directives, so nothing is promoted out of a literal fallback.
+fn failed_directive_end(lines: &[&str], start: usize, colon_count: usize) -> usize {
+    let mut index = start + 1;
+    while index < lines.len() {
+        if let Some((marker, count)) = fence_open(lines[index]) {
+            index = skip_fence(lines, index, marker, count);
+            continue;
+        }
+        if is_directive_closer(lines[index], colon_count) {
+            return index + 1;
+        }
+        index += 1;
+    }
+    lines.len()
+}
+
+/// Split the source into literal Markdown segments and directive tokens.
+///
+/// The scan is top level only (openers start at column 1) and fence-safe. A
+/// malformed or unknown block leaves its whole extent in the literal stream.
+fn scan_directives(text: &str) -> Vec<Segment> {
+    let lines = source_lines(text);
+    let mut segments = Vec::new();
+    let mut literal = String::new();
+    let mut literal_start = 1u32;
+    let mut index = 0usize;
+
+    while index < lines.len() {
+        if let Some((marker, count)) = fence_open(lines[index]) {
+            if literal.is_empty() {
+                literal_start = (index + 1) as u32;
+            }
+            let next = skip_fence(&lines, index, marker, count);
+            for line in &lines[index..next] {
+                literal.push_str(line);
+            }
+            index = next;
+            continue;
+        }
+
+        if let Some(colon_count) = directive_marker_colons(lines[index]) {
+            let parsed = parse_directive_opener(lines[index])
+                .and_then(|opener| parse_directive_block(&lines, index, opener));
+
+            if let Some((token, next)) = parsed {
+                if !literal.is_empty() {
+                    segments.push(Segment::Literal {
+                        start_line: literal_start,
+                        text: std::mem::take(&mut literal),
+                    });
+                }
+                segments.push(Segment::Directive(token));
+                index = next;
+                continue;
+            }
+
+            // Malformed or unknown directive: keep the whole block literal so
+            // interior markers cannot become directives.
+            if literal.is_empty() {
+                literal_start = (index + 1) as u32;
+            }
+            let end = failed_directive_end(&lines, index, colon_count);
+            for line in &lines[index..end] {
+                literal.push_str(line);
+            }
+            index = end;
+            continue;
+        }
+
+        if literal.is_empty() {
+            literal_start = (index + 1) as u32;
+        }
+        literal.push_str(lines[index]);
+        index += 1;
+    }
+
+    if !literal.is_empty() {
+        segments.push(Segment::Literal {
+            start_line: literal_start,
+            text: literal,
+        });
+    }
+    segments
+}
+
+/// Parse a literal segment with the plain GFM pipeline (no directive scan).
+fn parse_plain_tokens(text: &str) -> Vec<Token> {
+    let arena = Arena::new();
+    let options = gfm_options();
+    let root = parse_document(&arena, text, &options);
+    let source = Source::new(text);
+    block_children(root, &source)
+}
+
 /// Parse Markdown into a flat, markdown-it-compatible token stream.
 ///
 /// The returned list contains the block tokens of the document in tree order.
@@ -835,6 +1272,12 @@ fn unquote(value: &str) -> String {
 /// `{.button-secondary}`, `{.button color="#dc2626"}`) are attached to the
 /// preceding `link_open` token as `class`/`color`/etc. attributes, and the raw
 /// text is removed from the inline children.
+///
+/// Email directives (`::: spacer`, `::: columns`, `::: column`) are scanned
+/// before comrak runs and emitted as atomic tokens with their nested content in
+/// [`Token::children`]. Only authored directive attributes are kept, directive
+/// tokens start at column 1, and malformed or unknown blocks stay literal
+/// Markdown. Fenced code is never scanned for directives.
 ///
 /// # Arguments
 ///
@@ -852,12 +1295,26 @@ fn unquote(value: &str) -> String {
 /// assert_eq!(tokens[0].token_type, "heading_open");
 /// assert_eq!(tokens[1].content, "Hello");
 /// ```
+///
+/// ```
+/// # use amail_md_comrak::parse_tokens;
+/// let tokens = parse_tokens("::: spacer\n:::\n");
+/// assert_eq!(tokens.len(), 1);
+/// assert_eq!(tokens[0].token_type, "spacer");
+/// ```
 pub fn parse_tokens(text: &str) -> Vec<Token> {
-    let arena = Arena::new();
-    let options = gfm_options();
-    let root = parse_document(&arena, text, &options);
-    let source = Source::new(text);
-    block_children(root, &source)
+    let mut tokens = Vec::new();
+    for segment in scan_directives(text) {
+        match segment {
+            Segment::Literal { start_line, text } => {
+                let mut literal = parse_plain_tokens(&text);
+                shift_token_lines(&mut literal, start_line - 1);
+                tokens.extend(literal);
+            }
+            Segment::Directive(token) => tokens.push(token),
+        }
+    }
+    tokens
 }
 
 #[cfg(test)]
@@ -1258,13 +1715,172 @@ mod token_tests {
             .iter()
             .map(|token| token.token_type)
             .collect();
-        assert_eq!(
-            inner,
-            vec!["paragraph_open", "inline", "paragraph_close"]
-        );
+        assert_eq!(inner, vec!["paragraph_open", "inline", "paragraph_close"]);
 
         let close = &tokens[close_index];
         assert_eq!(close.nesting, -1);
         assert_eq!(attr(close, "label"), Some("note"));
+    }
+
+    #[test]
+    fn directive_spacer_emits_atomic_token_at_the_opener_line() {
+        let tokens = parse_tokens("::: spacer height=\"32px\"\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["spacer"]);
+        let spacer = &tokens[0];
+        assert_eq!(spacer.tag, "");
+        assert_eq!(spacer.nesting, 0);
+        assert_eq!(spacer.content, "");
+        assert_eq!(spacer.info, "");
+        assert_eq!(attr(spacer, "height"), Some("32px"));
+        assert_eq!((spacer.line, spacer.column), (1, 1));
+        assert!(spacer.children.is_empty());
+    }
+
+    #[test]
+    fn directive_minimal_spacer_has_no_attrs() {
+        let tokens = parse_tokens("::: spacer\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["spacer"]);
+        assert!(tokens[0].attrs.is_empty());
+        assert!(tokens[0].children.is_empty());
+    }
+
+    #[test]
+    fn directive_columns_wrap_cells_with_absolute_body_lines() {
+        let tokens =
+            parse_tokens("::: columns\n::: column\nLeft\n:::\n::: column\nRight\n:::\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["columns"]);
+        let columns = &tokens[0];
+        assert_eq!((columns.line, columns.column), (1, 1));
+        assert_eq!(types(&columns.children), vec!["column", "column"]);
+
+        let first = &columns.children[0];
+        assert_eq!((first.line, first.column), (2, 1));
+        assert_eq!(
+            types(&first.children),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(first.children[1].content, "Left");
+        assert_eq!(first.children[0].line, 3);
+        assert_eq!(first.children[1].line, 3);
+        assert_eq!(first.children[1].children[0].line, 3);
+
+        let second = &columns.children[1];
+        assert_eq!((second.line, second.column), (5, 1));
+        assert_eq!(second.children[1].content, "Right");
+        assert_eq!(second.children[0].line, 6);
+    }
+
+    #[test]
+    fn directive_attrs_strip_quotes_and_drop_unknown_keys() {
+        let tokens = parse_tokens(
+            "::: columns gap='8px' ignored=\"x\"\n::: column width=\"50%\"\nA\n:::\n:::\n",
+        );
+
+        assert_eq!(attr(&tokens[0], "gap"), Some("8px"));
+        assert_eq!(attr(&tokens[0], "ignored"), None);
+        assert_eq!(attr(&tokens[0].children[0], "width"), Some("50%"));
+    }
+
+    #[test]
+    fn directive_bare_attr_value_is_accepted() {
+        let tokens = parse_tokens("::: spacer height=32px\n:::\n");
+
+        assert_eq!(attr(&tokens[0], "height"), Some("32px"));
+    }
+
+    #[test]
+    fn directive_unknown_container_is_literal() {
+        let tokens = parse_tokens("::: callout\nBody\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: callout\nBody\n:::");
+    }
+
+    #[test]
+    fn directive_markers_inside_a_fence_stay_code() {
+        let tokens = parse_tokens("```markdown\n::: spacer\n:::\n```\n");
+
+        assert_eq!(types(&tokens), vec!["fence"]);
+        assert_eq!(tokens[0].content, "::: spacer\n:::\n");
+        assert_eq!(tokens[0].info, "markdown");
+    }
+
+    #[test]
+    fn directive_unclosed_columns_is_literal() {
+        let tokens = parse_tokens("::: columns\n::: column\nLeft\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: columns\n::: column\nLeft");
+    }
+
+    #[test]
+    fn directive_top_level_column_is_literal() {
+        let tokens = parse_tokens("::: column\nLeft\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: column\nLeft\n:::");
+    }
+
+    #[test]
+    fn directive_spacer_non_whitespace_body_is_literal() {
+        let tokens = parse_tokens("::: spacer\nLeft\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: spacer\nLeft\n:::");
+    }
+
+    #[test]
+    fn directive_malformed_columns_keeps_interior_markers_literal() {
+        let tokens = parse_tokens("::: columns\n::: spacer\n:::\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: columns\n::: spacer\n:::\n:::");
+        assert!(
+            !types(&tokens).contains(&"spacer"),
+            "a malformed columns block must not emit an interior spacer"
+        );
+    }
+
+    #[test]
+    fn directive_spacer_requires_a_same_length_closer() {
+        let tokens = parse_tokens(":::: spacer\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, ":::: spacer\n:::");
+
+        let closed = parse_tokens(":::: spacer height=32px\n::::\n");
+        assert_eq!(types(&closed), vec!["spacer"]);
+        assert_eq!(attr(&closed[0], "height"), Some("32px"));
+    }
+
+    #[test]
+    fn directive_cell_fence_with_marker_does_not_close_the_cell() {
+        let tokens = parse_tokens("::: columns\n::: column\n```\n:::\n```\n:::\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["columns"]);
+        let column = &tokens[0].children[0];
+        assert_eq!(types(&column.children), vec!["fence"]);
+        assert_eq!(column.children[0].content, ":::\n");
     }
 }
