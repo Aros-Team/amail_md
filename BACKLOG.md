@@ -167,7 +167,7 @@
 
 ## US-012 — Migrar el parser a comrak + PyO3 con soporte attrs
 
-- status: active
+- status: done
 - value: reemplazar `markdown-it-py` por un parser Rust (comrak) con soporte attrs, reduciendo el coste de parseo sin romper el contrato actual.
 - acceptance:
   - Crate Rust con comrak + PyO3 (maturin) y módulo de extensión importable desde Python.

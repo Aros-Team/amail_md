@@ -12,8 +12,19 @@
 
 ## Runtime dependencies
 
-- `markdown-it-py` + `mdit-py-plugins` — Markdown parsing and attrs extension.
+- `markdown-it-py` + `mdit-py-plugins` — Markdown parsing and attrs extension
+  (fallback parser).
 - `mrml` — MJML-to-HTML compilation (Rust binding; no Node.js runtime).
+
+## Native parser (optional)
+
+- `crates/comrak_parser` — `comrak` 1.3 (CommonMark + GFM) exposed to Python as
+  `amail_md_native` through PyO3, built with `maturin` (ADR-011).
+- Parsing only: the segmenter and linter stay in Python.
+- Selected at runtime by `AMAIL_PARSER` (`auto` / `native` / `markdown-it`);
+  `auto` falls back to `markdown-it-py` when the extension is not installed.
+- Wheels are built by `.github/workflows/native-parser.yml` for Linux, macOS and
+  Windows on Python 3.13.
 
 ## Optional dependencies
 
@@ -35,7 +46,7 @@
 
 ## Decisiones clave
 
-Ver `docs/adrs/index.md` para el historial de ADRs de la librería (001-010).
+Ver `docs/adrs/index.md` para el historial de ADRs de la librería (001-011).
 Las decisiones de arquitectura relevantes incluyen: uso de MRML (Rust) en lugar
-de toolchain Node de MJML, markdown-it-py con attrs, y pipeline por registros
-(segmenter/MJML).
+de toolchain Node de MJML, parser nativo comrak + PyO3 con fallback a
+markdown-it-py, y pipeline por registros (segmenter/MJML).

@@ -9,6 +9,13 @@
 ├── activities.json              (local, gitignored)
 ├── .harness/
 │   └── state.json               (tracked)
+├── .github/
+│   └── workflows/
+│       └── native-parser.yml    (cargo + maturin wheel matrix)
+├── benchmarks/
+│   ├── bench_*.py
+│   ├── cases/
+│   └── results/                 (measured reports; tracked)
 ├── docs/
 │   ├── planning/                (foundation; tracked)
 │   │   ├── overview.md
@@ -30,7 +37,7 @@
 │   ├── harness_lib.py
 │   └── build_harness.py
 ├── crates/
-│   └── comrak_parser/           (standalone native parser; not wired into src)
+│   └── comrak_parser/           (native comrak parser; optional PyO3 wheel)
 │       ├── Cargo.toml
 │       ├── pyproject.toml       (maturin)
 │       ├── README.md
@@ -49,7 +56,9 @@
 │   │       └── linter/
 │   └── infrastructure/
 │       └── adapters/
-│           ├── markdown_parser.py
+│           ├── markdown_parser.py   (markdown-it fallback)
+│           ├── comrak_parser.py     (native adapter: token dicts -> GenericToken)
+│           ├── parser.py            (factory: AMAIL_PARSER selection)
 │           └── mjml/
 └── tests/                       (pytest; mirrors element/feature units)
 ```
@@ -61,8 +70,14 @@
 - **Ports (protocols/interfaces):** `src/amail_md/core/ports/`.
 - **Pipeline logic:** `src/amail_md/core/orchestrator.py` and `core/services/`.
 - **Adapters (external libs):** `src/amail_md/infrastructure/adapters/`.
-- **Native parser crate:** `crates/comrak_parser/` (standalone PyO3 crate; not
-  wired into the pipeline yet).
+- **Native parser:** `crates/comrak_parser/` builds the optional
+  `amail_md_native` PyO3 extension. `infrastructure/adapters/comrak_parser.py`
+  turns its token dicts into `GenericToken`; `infrastructure/adapters/parser.py`
+  selects native or markdown-it via `AMAIL_PARSER`.
+- **CI:** `.github/workflows/native-parser.yml` runs cargo fmt/clippy/test and
+  builds platform wheels (Linux, macOS, Windows) on Python 3.13.
+- **Benchmarks:** `benchmarks/` holds the scripts, cases and tracked result
+  reports.
 - **Tests:** `tests/test_*.py` (pytest, flat naming by element/feature).
 
 ## Conventions

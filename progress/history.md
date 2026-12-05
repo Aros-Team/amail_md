@@ -244,3 +244,24 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 - evidence:
   - verify small 1.104 -> 0.160 ms (6.9x); medium 2.341 -> 0.563 (4.2x); large 29.385 -> 8.105 (3.6x); stress 72.093 -> 20.699 (3.5x); many-errors 52.437 -> 9.973 (5.3x).
   - tests 426 passed; `--activity` and `--story` green.
+
+## US-012 — Migrar el parser a comrak + PyO3 con soporte attrs
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Added a native comrak parser (PyO3/maturin), markdown-it-compatible token stream with attrs and positions, Python adapter/factory with fallback, CI wheel matrix, and benchmarks.
+- changes:
+  - `docs/adrs/011-comrak-pyo3-parser.md`: accepted ADR.
+  - `crates/comrak_parser/`: comrak 1.3 + PyO3 crate (`amail_md_native`), GFM, positions, `{.button}` attrs, token stream.
+  - `src/amail_md/infrastructure/adapters/comrak_parser.py`, `parser.py`: native adapter + factory (`AMAIL_PARSER`).
+  - `src/amail_md/__init__.py`, `core/orchestrator.py`: use factory.
+  - `.github/workflows/native-parser.yml`: cargo checks + wheels Linux/macOS/Windows.
+  - `README.md`, planning stack/structure, benchmark results.
+- evidence:
+  - parse-only: 22.8x–83.5x faster.
+  - token stream: 3.3x–11x faster.
+  - end-to-end verify: 1.5x–3.1x faster.
+  - Rust: 20 unit + 4 doctests; Python suite 439 passed, 2 skipped.
+- notes:
+  - Native parser is optional; fallback to markdown-it-py remains.
+  - CI matrix not executed locally (no push).

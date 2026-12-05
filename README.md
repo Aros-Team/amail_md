@@ -19,7 +19,7 @@ Most developers end up either hand-crafting fragile HTML strings or pulling in h
 
 amail-md takes a different approach: you write Markdown, and get email-safe HTML back. The library handles the hard parts internally:
 
-- **Markdown parsing** via [markdown-it-py](https://github.com/executablebooks/markdown-it-py) (Python)
+- **Markdown parsing** via [markdown-it-py](https://github.com/executablebooks/markdown-it-py) (Python), with an optional native [comrak](https://github.com/kivikakk/comrak) parser (PyO3)
 - **MJML compilation** via [mrml](https://github.com/jolim/mrml) (Rust, no Node.js required)
 - **Dual output** -- HTML + text/plain in a single call
 - **Deterministic** -- same input always produces the same output
@@ -70,6 +70,46 @@ uv add amail-md
 ```
 
 Requires Python 3.13+.
+
+## Native parser (optional)
+
+The Markdown parsing stage can use a native [comrak](https://github.com/kivikakk/comrak)
+extension built with [PyO3](https://pyo3.rs/), selected by
+[ADR-011](docs/adrs/011-comrak-pyo3-parser.md). It lives in
+[`crates/comrak_parser`](crates/comrak_parser) and is imported as
+`amail_md_native`. It only parses; the segmenter and linter stay in Python.
+
+Installing the extension is optional. Without it the pipeline uses the
+markdown-it-py parser.
+
+### Build and install the wheel
+
+```bash
+uv venv --python 3.13
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+uv pip install maturin
+
+cd crates/comrak_parser
+maturin build --release --out dist
+uv pip install dist/*.whl
+```
+
+On an activated virtualenv that already has the project installed,
+`maturin develop --release` builds and installs the extension in one step.
+
+### Parser selection
+
+`AMAIL_PARSER` chooses the parser:
+
+| Value | Behavior |
+|---|---|
+| `auto` (default) | Use the native extension when it imports; otherwise fall back to markdown-it-py. |
+| `native` | Require the extension; raise `ParserUnavailableError` if it is missing. |
+| `markdown-it` | Always use markdown-it-py (useful for baseline tests and debugging). |
+
+An unset or empty `AMAIL_PARSER` behaves like `auto`. Selection is resolved on
+every call, so changing the variable takes effect immediately. Any other value
+raises `ValueError`.
 
 ## Quick Start
 
