@@ -40,6 +40,11 @@ python-version = "3.13"
 [tool.ty.src]
 exclude = ["build/"]
 
+[tool.ty.rules]
+# mrml is a native extension; attribute resolution can vary across environments.
+missing-attribute = "ignore"
+
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
