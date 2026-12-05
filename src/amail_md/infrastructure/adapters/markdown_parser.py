@@ -16,9 +16,18 @@
 MarkdownItParser adapter: converts markdown to GenericToken list.
 
 Uses markdown-it-py with attrs_plugin for extended syntax support.
+
+Parser reuse: markdown-it keeps no per-source state on the configured
+instance, but sharing a single parser across threads is not part of its
+contract. This adapter therefore keeps one lazily built, configured
+``MarkdownIt`` per thread in module-level thread-local storage. Every adapter
+instance in a thread shares that parser, so the pipeline does not construct a
+``MarkdownIt`` per call, while concurrent threads never share parser state.
 """
 
 from __future__ import annotations
+
+import threading
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -26,22 +35,46 @@ from mdit_py_plugins.attrs import attrs_plugin
 
 from amail_md.core.ports.generic_token import GenericToken
 
+_PARSER_LOCAL = threading.local()
+
+
+def _thread_parser() -> MarkdownIt:
+    """
+    Return the configured MarkdownIt instance for the current thread.
+
+    The parser is built and configured on first use in each thread, then
+    reused for every subsequent parse in that thread.
+
+    Returns:
+        A thread-local ``MarkdownIt`` with ``attrs_plugin`` enabled.
+
+    """
+    parser: MarkdownIt | None = getattr(_PARSER_LOCAL, "parser", None)
+    if parser is None:
+        parser = MarkdownIt().use(attrs_plugin)
+        _PARSER_LOCAL.parser = parser
+    return parser
+
 
 class MarkdownItParser:
     """
     Markdown parser adapter using markdown-it-py.
 
-    Parses markdown source into a list of GenericToken objects that
-    the segmenter engine can consume.
-    """
+    Parses markdown source into a list of GenericToken objects that the
+    segmenter engine can consume.
 
-    def __init__(self) -> None:
-        """Initialize the parser with attrs_plugin enabled."""
-        self._md = MarkdownIt().use(attrs_plugin)
+    Instances hold no parser state: the configured ``MarkdownIt`` lives in
+    thread-local storage and is built on first use in each thread. Creating an
+    adapter is therefore cheap, repeated calls reuse the same parser, and
+    concurrent threads parse independently.
+    """
 
     def parse(self, source: str) -> list[GenericToken]:
         """
         Parse markdown source to GenericToken list.
+
+        Safe to call repeatedly and from multiple threads: each thread parses
+        with its own configured ``MarkdownIt`` instance.
 
         Args:
             source: Markdown source string.
@@ -50,7 +83,7 @@ class MarkdownItParser:
             List of GenericToken representing the parsed markdown.
 
         """
-        tokens = self._md.parse(source)
+        tokens = _thread_parser().parse(source)
         return [self._convert_token(t) for t in tokens]
 
     def _convert_token(self, token: Token) -> GenericToken:
