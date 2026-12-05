@@ -8,6 +8,8 @@ on:
       - "src/**"
       - "pyproject.toml"
       - "uv.lock"
+      - "README.md"
+      - ".dockerignore"
       - ".github/workflows/playrun.yml"
   workflow_dispatch:
 

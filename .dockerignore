@@ -1,0 +1,62 @@
+# Build context filter for the repository-root build used by
+# `docker build -f playrun/Dockerfile .` and the playrun CI workflow.
+#
+# The Dockerfile only needs: pyproject.toml, uv.lock, README.md, src/ and
+# playrun/. Everything listed below is dropped before the context is sent.
+
+# Version control, CI and harness state
+.git
+.github
+.gitignore
+.harness
+.opencode
+progress
+activities.json
+BACKLOG.md
+AGENTS.md
+opencode.json
+docs
+
+# Python environments, caches and bytecode
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.ty_cache
+.cache
+
+# Build artifacts and generated docs
+build
+dist
+wheels
+**/*.egg-info
+site
+
+# Tests, scripts and local tooling
+tests
+scripts
+Taskfile.yml
+CHANGELOG.md
+LICENSE
+release-please-config.json
+.release-please-manifest.json
+zensical.toml
+
+# Markdown not needed inside the image. The root README.md must stay because
+# pyproject.toml declares it as the project readme.
+**/*.md
+!README.md
+playrun/README.md
+playrun/.dockerignore
+
+# Local noise and secrets
+*.log
+*.tmp
+.DS_Store
+.env
+.env.*
+*.pem
+*.key

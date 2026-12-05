@@ -54,6 +54,19 @@ that virtualenv plus the `src` and `playrun` directories.
 docker build -f playrun/Dockerfile -t amail-md-playrun .
 ```
 
+### Build context
+
+The image is always built from the **repository root** (`context: .` in CI),
+because the Dockerfile copies `pyproject.toml`, `uv.lock`, `README.md`, `src/`
+and `playrun/`. The root `.dockerignore` trims that context: it drops VCS
+metadata, CI files, caches, the virtualenv, tests, docs, scripts and generated
+sites, while keeping the packaging inputs the Dockerfile needs.
+
+`playrun/.dockerignore` is **not** consulted for a root-context build; the root
+`.dockerignore` is the authoritative filter. Building from another directory
+(for example `docker build playrun/`) changes the context and the Dockerfile's
+`COPY pyproject.toml`, `COPY src` and `COPY playrun` steps will not resolve.
+
 Run the container:
 
 ```bash
