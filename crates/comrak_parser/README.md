@@ -33,6 +33,7 @@ The parser enables the GFM extensions needed by the email pipeline:
 | `parse_count(text)` | `int` | Number of AST nodes. Includes the document root, so empty input returns `1`. |
 | `parse_positions(text)` | `list[tuple[int, int, int, int]]` | One `(start_line, start_col, end_line, end_col)` record per AST node, in tree order. Includes the document root. |
 | `parse_flat(text)` | `bytes` | The same records packed as little-endian `u32` values: `start_line, start_col, end_line, end_col` per node, 16 bytes per node. |
+| `parse_tokens(text)` | `list[dict]` | markdown-it-compatible block token stream. `inline` tokens nest their inline children. |
 
 Source positions come from comrak's `sourcepos`; they are 1-based. comrak counts
 columns in UTF-8 bytes by default, so a multi-byte character advances the column
@@ -42,6 +43,54 @@ by its byte width. The document node of empty input has the sourcepos
 `parse_positions(text)` and `parse_flat(text)` always describe the same nodes;
 `len(parse_flat(text)) == 16 * len(parse_positions(text))` and
 `parse_count(text) == len(parse_positions(text))`.
+
+### Token stream contract
+
+`parse_tokens(text)` returns one `dict` per block token, in tree order. It omits
+the document root, matching markdown-it. Every token has these keys:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `type` | `str` | markdown-it-compatible token type (`heading_open`, `inline`, `link_open`, `image`, `text`, ...). |
+| `tag` | `str` | HTML tag name (`h1`, `p`, `a`, `img`, `code`, `hr`, ...), or `""` when markdown-it uses an empty tag. |
+| `nesting` | `int` | `1` open, `0` self-closing, `-1` close. |
+| `content` | `str` | Raw inline source, code literal, image alt text, or HTML. |
+| `attrs` | `dict[str, str]` | Token attributes. Values are always strings. |
+| `info` | `str` | Fence info string (language) for `fence`; ordered-list ordinal for `list_item_open`. |
+| `line` | `int` | 1-based start line of the token's comrak node. |
+| `column` | `int` | 1-based start column (UTF-8 bytes) of the token's comrak node. |
+| `children` | `list[dict]` | Inline children, only populated on `inline` tokens. |
+
+Block tokens mirror markdown-it ordering: `heading_open`, `inline`,
+`heading_close`; `paragraph_open`, `inline`, `paragraph_close`; list
+`*_list_open`, `list_item_open`, `...`, `bullet_list_close`; and so on. Inline
+children use `text`, `softbreak`, `hardbreak`, `code_inline`, `em_open`/`em_close`,
+`strong_open`/`strong_close`, `s_open`/`s_close`, `link_open`/`link_close`,
+`image` and `html_inline`.
+
+For `inline` tokens, `content` is the raw inline source sliced from the first to
+the last inline child, so it keeps markdown markers (`**bold**`) but drops block
+markers (`#`, `>`, list bullets). `line`/`column` point at the first child.
+Close tokens use the comrak node end position.
+
+### Attributes contract
+
+comrak does not parse `attrs` on links, so the token stream post-processes the
+text that follows a link. These forms are supported:
+
+```text
+[Click me](https://example.com){.button}                  -> class="button"
+[Learn](https://example.com){.button-secondary}           -> class="button-secondary"
+[Shop](https://example.com){.button color="#dc2626"}      -> class="button", color="#dc2626"
+[Read](https://example.com){#cta .button data-kind="x"}   -> id="cta", data-kind="x", class="button"
+```
+
+The attribute block is removed from the inline children and merged into the
+preceding `link_open` token's `attrs`. Classes (`.name`) are joined with spaces
+into one `class` attribute appended last, matching `mdit-py-plugins`; `#id`
+becomes `id`; `key=value` becomes `key: value` with surrounding quotes removed.
+The `inline.content` keeps the raw attribute text, exactly like markdown-it.
+If no closing `}` is present the text is left untouched.
 
 ## Layout
 
@@ -79,17 +128,22 @@ cargo test --no-default-features
 
 ## Benchmark
 
-The parse-only benchmark compares the native functions with the current Python
-`MarkdownItParser` on the cases under `benchmarks/cases/`. The `gfm` case is not
-committed because `benchmarks/cases/` is outside this activity's scope:
+The benchmark compares the native helpers and `parse_tokens` with the current
+Python `MarkdownItParser` on the cases under `benchmarks/cases/`. The `gfm` case
+is not committed because `benchmarks/cases/` is outside this activity's scope:
 
 ```bash
 cd /home/jorge/Projects/aros/amail-md
 PYTHONPATH=src /tmp/amail-native-venv/bin/python benchmarks/bench_native_parser.py \
   --warmup 5 --runs 30 \
-  --json-out benchmarks/results/2026-12-05-native-parser-crate.json \
-  --markdown-out benchmarks/results/2026-12-05-native-parser-crate.md
+  --json-out benchmarks/results/2026-12-05-native-token-stream.json \
+  --markdown-out benchmarks/results/2026-12-05-native-token-stream.md
 ```
+
+The report has three comparisons: parse-only positions (`native_flat`), the
+token stream (`native_tokens` vs `MarkdownItParser.parse`) and the per-operation
+native timings. Before timing, the script validates the node/position contract
+and that every token dict has the documented keys.
 
 When `benchmarks/cases/gfm.md` does not exist, the script reads
 `/tmp/lint-bench-cases/gfm.md` and records that path in the report.

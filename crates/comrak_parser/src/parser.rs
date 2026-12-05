@@ -20,10 +20,14 @@
 //! - [`parse_count`] counts the nodes.
 //! - [`parse_positions`] reports one source position per node.
 //! - [`parse_flat`] packs those positions into little-endian `u32` records.
+//! - [`parse_tokens`] converts the AST into a markdown-it-compatible token
+//!   stream, attaching `{.button}`-style attributes to the preceding link.
 //!
 //! The document root is part of the AST and therefore part of the count and the
-//! position list.
+//! position list. The token stream omits the document root, matching
+//! markdown-it. Source positions are 1-based and columns count UTF-8 bytes.
 
+use comrak::nodes::{AstNode, ListType, NodeValue, TableAlignment};
 use comrak::options::Extension;
 use comrak::{Arena, Options, parse_document};
 
@@ -152,6 +156,674 @@ pub fn parse_flat(text: &str) -> Vec<u8> {
     bytes
 }
 
+/// One token in the native, markdown-it-compatible stream.
+///
+/// The `token_type`, `tag` and `nesting` values mirror `markdown-it-py`, so a
+/// token list can be fed to the Python segmenter. Positions are richer than
+/// markdown-it's: they come from comrak's `sourcepos` and are 1-based.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Token {
+    /// markdown-it-compatible type, e.g. `heading_open`, `inline`, `text`.
+    pub token_type: &'static str,
+    /// HTML tag name, e.g. `h1`, `p`, `a`, `img`.
+    pub tag: String,
+    /// Nesting level: `1` open, `0` self-closing, `-1` close.
+    pub nesting: i8,
+    /// Text content: raw inline source, code literal, alt text, HTML, etc.
+    pub content: String,
+    /// Ordered attributes. Rendered as a Python `dict` with string values.
+    pub attrs: Vec<(String, String)>,
+    /// Fence info string (language) for `fence` tokens, otherwise empty.
+    pub info: String,
+    /// 1-based source line of the node start.
+    pub line: u32,
+    /// 1-based source column (UTF-8 bytes) of the node start.
+    pub column: u32,
+    /// Nested inline children; only `inline` tokens populate this list.
+    pub children: Vec<Token>,
+}
+
+impl Token {
+    /// Build an empty token with the given type, tag, nesting and position.
+    fn new(
+        token_type: &'static str,
+        tag: impl Into<String>,
+        nesting: i8,
+        line: u32,
+        column: u32,
+    ) -> Self {
+        Self {
+            token_type,
+            tag: tag.into(),
+            nesting,
+            content: String::new(),
+            attrs: Vec::new(),
+            info: String::new(),
+            line,
+            column,
+            children: Vec::new(),
+        }
+    }
+
+    /// Set an attribute, replacing an existing key in place.
+    fn set_attr(&mut self, key: &str, value: impl Into<String>) {
+        let value = value.into();
+        if let Some((_, current)) = self.attrs.iter_mut().find(|(existing, _)| existing == key) {
+            *current = value;
+        } else {
+            self.attrs.push((key.to_string(), value));
+        }
+    }
+}
+
+/// UTF-8 byte offsets of the source lines, used to slice comrak positions.
+struct Source<'a> {
+    text: &'a str,
+    line_starts: Vec<usize>,
+}
+
+impl<'a> Source<'a> {
+    /// Index the start offset of every source line.
+    fn new(text: &'a str) -> Self {
+        let mut line_starts = vec![0];
+        for (index, byte) in text.bytes().enumerate() {
+            if byte == b'\n' {
+                line_starts.push(index + 1);
+            }
+        }
+        Self { text, line_starts }
+    }
+
+    /// Slice an inclusive 1-based `start_line:start_col` .. `end_line:end_col`.
+    ///
+    /// comrak columns are byte-based by default, so the offsets are valid UTF-8
+    /// boundaries. Out-of-range or empty spans return an empty string.
+    fn slice(&self, start_line: u32, start_col: u32, end_line: u32, end_col: u32) -> &'a str {
+        let line_offset = |line: u32| {
+            self.line_starts
+                .get(line.saturating_sub(1) as usize)
+                .copied()
+                .unwrap_or(self.text.len())
+        };
+        let start = line_offset(start_line).saturating_add(start_col.saturating_sub(1) as usize);
+        let end = line_offset(end_line).saturating_add(end_col as usize);
+        if start >= end || end > self.text.len() {
+            return "";
+        }
+        self.text.get(start..end).unwrap_or("")
+    }
+}
+
+/// Return the 1-based start position of a node.
+fn start_of(node: &AstNode<'_>) -> (u32, u32) {
+    let sourcepos = node.data.borrow().sourcepos;
+    (sourcepos.start.line as u32, sourcepos.start.column as u32)
+}
+
+/// Return the 1-based end position of a node.
+fn end_of(node: &AstNode<'_>) -> (u32, u32) {
+    let sourcepos = node.data.borrow().sourcepos;
+    (sourcepos.end.line as u32, sourcepos.end.column as u32)
+}
+
+/// Concatenate the raw source of a block's immediate inline children.
+///
+/// This reproduces markdown-it's `inline.content` (including markup such as
+/// `**bold**`) without the block markers (`#`, `>` or list bullets). Break
+/// nodes become a single newline.
+fn inline_content<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> String {
+    let mut content = String::new();
+    for child in node.children() {
+        let data = child.data.borrow();
+        match data.value {
+            NodeValue::SoftBreak | NodeValue::LineBreak => content.push('\n'),
+            _ => {
+                let sourcepos = data.sourcepos;
+                content.push_str(source.slice(
+                    sourcepos.start.line as u32,
+                    sourcepos.start.column as u32,
+                    sourcepos.end.line as u32,
+                    sourcepos.end.column as u32,
+                ));
+            }
+        }
+    }
+    content
+}
+
+/// Concatenate the text descendants of a node (used for image alt text).
+fn text_content<'a>(node: &'a AstNode<'a>) -> String {
+    let mut content = String::new();
+    for child in node.children() {
+        let data = child.data.borrow();
+        match &data.value {
+            NodeValue::Text(text) => content.push_str(text),
+            _ => content.push_str(&text_content(child)),
+        }
+    }
+    content
+}
+
+/// Build an `inline` token for a block whose children are inline nodes.
+fn inline_token<'a>(
+    node: &'a AstNode<'a>,
+    source: &Source<'_>,
+    fallback_line: u32,
+    fallback_column: u32,
+) -> Token {
+    let (line, column) = node
+        .first_child()
+        .map(start_of)
+        .unwrap_or((fallback_line, fallback_column));
+    let mut token = Token::new("inline", "", 0, line, column);
+    token.content = inline_content(node, source);
+    token.children = inline_children(node, source);
+    token
+}
+
+/// Build the inline children of a block-level node.
+///
+/// `{.button}`-style attribute blocks emitted by comrak as a following `Text`
+/// node are consumed and attached to the preceding `link_open` token.
+fn inline_children<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Token> {
+    let mut tokens: Vec<Token> = Vec::new();
+    let mut pending_link: Option<usize> = None;
+
+    for child in node.children() {
+        let is_text = matches!(&child.data.borrow().value, NodeValue::Text(_));
+        if is_text {
+            let (text, line, column) = {
+                let data = child.data.borrow();
+                let sourcepos = data.sourcepos;
+                let text = match &data.value {
+                    NodeValue::Text(text) => text.to_string(),
+                    _ => String::new(),
+                };
+                (
+                    text,
+                    sourcepos.start.line as u32,
+                    sourcepos.start.column as u32,
+                )
+            };
+
+            if let Some(link_index) = pending_link {
+                if let Some((attributes, consumed)) = parse_attributes(&text) {
+                    for (key, value) in attributes {
+                        tokens[link_index].set_attr(&key, value);
+                    }
+                    let remainder = &text[consumed..];
+                    if !remainder.is_empty() {
+                        let mut token = Token::new("text", "", 0, line, column);
+                        token.content = remainder.to_string();
+                        tokens.push(token);
+                    }
+                    pending_link = None;
+                    continue;
+                }
+            }
+
+            let mut token = Token::new("text", "", 0, line, column);
+            token.content = text;
+            tokens.push(token);
+            pending_link = None;
+            continue;
+        }
+
+        let mut child_tokens = inline_node_tokens(child, source);
+        if let Some(open_index) = child_tokens
+            .iter()
+            .position(|token| token.token_type == "link_open")
+        {
+            pending_link = Some(tokens.len() + open_index);
+        } else {
+            pending_link = None;
+        }
+        tokens.append(&mut child_tokens);
+    }
+
+    tokens
+}
+
+/// Build the tokens for one inline node and its descendants.
+fn inline_node_tokens<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Token> {
+    let (line, column) = start_of(node);
+    let (end_line, end_column) = end_of(node);
+    let data = node.data.borrow();
+
+    match &data.value {
+        NodeValue::SoftBreak => vec![Token::new("softbreak", "br", 0, line, column)],
+        NodeValue::LineBreak => vec![Token::new("hardbreak", "br", 0, line, column)],
+        NodeValue::Code(code) => {
+            let mut token = Token::new("code_inline", "code", 0, line, column);
+            token.content = code.literal.clone();
+            vec![token]
+        }
+        NodeValue::HtmlInline(html) => {
+            let mut token = Token::new("html_inline", "", 0, line, column);
+            token.content = html.clone();
+            vec![token]
+        }
+        NodeValue::Emph(_) => container_tokens(node, source, "em_open", "em", "em_close"),
+        NodeValue::Strong(_) => {
+            container_tokens(node, source, "strong_open", "strong", "strong_close")
+        }
+        NodeValue::Strikethrough(_) => container_tokens(node, source, "s_open", "s", "s_close"),
+        NodeValue::Link(link) => {
+            let mut open = Token::new("link_open", "a", 1, line, column);
+            open.set_attr("href", link.url.clone());
+            if !link.title.is_empty() {
+                open.set_attr("title", link.title.clone());
+            }
+            let mut tokens = vec![open];
+            tokens.extend(inline_children(node, source));
+            tokens.push(Token::new("link_close", "a", -1, end_line, end_column));
+            tokens
+        }
+        NodeValue::Image(link) => {
+            let mut image = Token::new("image", "img", 0, line, column);
+            image.content = text_content(node);
+            image.set_attr("src", link.url.clone());
+            image.set_attr("alt", "");
+            if !link.title.is_empty() {
+                image.set_attr("title", link.title.clone());
+            }
+            vec![image]
+        }
+        _ => inline_children(node, source),
+    }
+}
+
+/// Build an inline container: open token, children, close token.
+fn container_tokens<'a>(
+    node: &'a AstNode<'a>,
+    source: &Source<'_>,
+    open_type: &'static str,
+    tag: &'static str,
+    close_type: &'static str,
+) -> Vec<Token> {
+    let (line, column) = start_of(node);
+    let (end_line, end_column) = end_of(node);
+    let mut tokens = vec![Token::new(open_type, tag, 1, line, column)];
+    tokens.extend(inline_children(node, source));
+    tokens.push(Token::new(close_type, tag, -1, end_line, end_column));
+    tokens
+}
+
+/// Build the block tokens for the children of `node`.
+fn block_children<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    for child in node.children() {
+        tokens.extend(block_tokens(child, source));
+    }
+    tokens
+}
+
+/// Build the block-level tokens for one AST node.
+fn block_tokens<'a>(node: &'a AstNode<'a>, source: &Source<'_>) -> Vec<Token> {
+    let (line, column) = start_of(node);
+    let (end_line, end_column) = end_of(node);
+    let data = node.data.borrow();
+
+    match &data.value {
+        NodeValue::Document => block_children(node, source),
+        NodeValue::Paragraph => {
+            let mut tokens = vec![Token::new("paragraph_open", "p", 1, line, column)];
+            tokens.push(inline_token(node, source, line, column));
+            tokens.push(Token::new("paragraph_close", "p", -1, end_line, end_column));
+            tokens
+        }
+        NodeValue::Heading(heading) => {
+            let tag = format!("h{}", heading.level);
+            let mut tokens = vec![Token::new("heading_open", tag.clone(), 1, line, column)];
+            tokens.push(inline_token(node, source, line, column));
+            tokens.push(Token::new("heading_close", tag, -1, end_line, end_column));
+            tokens
+        }
+        NodeValue::BlockQuote => {
+            let mut tokens = vec![Token::new("blockquote_open", "blockquote", 1, line, column)];
+            tokens.extend(block_children(node, source));
+            tokens.push(Token::new(
+                "blockquote_close",
+                "blockquote",
+                -1,
+                end_line,
+                end_column,
+            ));
+            tokens
+        }
+        NodeValue::List(list) => {
+            let ordered = matches!(list.list_type, ListType::Ordered);
+            let (open_type, close_type, tag) = if ordered {
+                ("ordered_list_open", "ordered_list_close", "ol")
+            } else {
+                ("bullet_list_open", "bullet_list_close", "ul")
+            };
+            let mut open = Token::new(open_type, tag, 1, line, column);
+            if ordered && list.start != 1 {
+                open.set_attr("start", list.start.to_string());
+            }
+            let mut tokens = vec![open];
+            tokens.extend(block_children(node, source));
+            tokens.push(Token::new(close_type, tag, -1, end_line, end_column));
+            tokens
+        }
+        NodeValue::Item(item) => {
+            let mut open = Token::new("list_item_open", "li", 1, line, column);
+            if matches!(item.list_type, ListType::Ordered) {
+                open.info = item.start.to_string();
+            }
+            let mut tokens = vec![open];
+            tokens.extend(block_children(node, source));
+            tokens.push(Token::new(
+                "list_item_close",
+                "li",
+                -1,
+                end_line,
+                end_column,
+            ));
+            tokens
+        }
+        NodeValue::TaskItem(_) => {
+            let mut open = Token::new("list_item_open", "li", 1, line, column);
+            open.set_attr("class", "task-list-item");
+            let mut tokens = vec![open];
+            tokens.extend(block_children(node, source));
+            tokens.push(Token::new(
+                "list_item_close",
+                "li",
+                -1,
+                end_line,
+                end_column,
+            ));
+            tokens
+        }
+        NodeValue::CodeBlock(code) => {
+            if code.fenced {
+                let mut token = Token::new("fence", "code", 0, line, column);
+                token.content = code.literal.clone();
+                token.info = code.info.clone();
+                vec![token]
+            } else {
+                let mut token = Token::new("code_block", "code", 0, line, column);
+                token.content = code.literal.clone();
+                vec![token]
+            }
+        }
+        NodeValue::ThematicBreak(_) => {
+            vec![Token::new("hr", "hr", 0, line, column)]
+        }
+        NodeValue::HtmlBlock(html) => {
+            let mut token = Token::new("html_block", "", 0, line, column);
+            token.content = html.literal.clone();
+            vec![token]
+        }
+        NodeValue::FrontMatter(front_matter) => {
+            let mut token = Token::new("front_matter", "", 0, line, column);
+            token.content = front_matter.clone();
+            vec![token]
+        }
+        NodeValue::Table(table) => table_tokens(
+            node,
+            source,
+            &table.alignments,
+            line,
+            column,
+            end_line,
+            end_column,
+        ),
+        _ => block_children(node, source),
+    }
+}
+
+/// Build the markdown-it-style table token sequence.
+fn table_tokens<'a>(
+    node: &'a AstNode<'a>,
+    source: &Source<'_>,
+    alignments: &[TableAlignment],
+    line: u32,
+    column: u32,
+    end_line: u32,
+    end_column: u32,
+) -> Vec<Token> {
+    let mut tokens = vec![
+        Token::new("table_open", "table", 1, line, column),
+        Token::new("thead_open", "thead", 1, line, column),
+    ];
+    for row in node.children() {
+        let header = match &row.data.borrow().value {
+            NodeValue::TableRow(table_row) => table_row.header,
+            _ => continue,
+        };
+        if header {
+            tokens.extend(table_row_tokens(row, source, true, alignments));
+        }
+    }
+    tokens.push(Token::new("thead_close", "thead", -1, line, column));
+    tokens.push(Token::new("tbody_open", "tbody", 1, line, column));
+    for row in node.children() {
+        let header = match &row.data.borrow().value {
+            NodeValue::TableRow(table_row) => table_row.header,
+            _ => continue,
+        };
+        if !header {
+            tokens.extend(table_row_tokens(row, source, false, alignments));
+        }
+    }
+    tokens.push(Token::new("tbody_close", "tbody", -1, line, column));
+    tokens.push(Token::new("table_close", "table", -1, end_line, end_column));
+    tokens
+}
+
+/// Build the tokens for one table row (`tr` plus `th`/`td` cells).
+fn table_row_tokens<'a>(
+    row: &'a AstNode<'a>,
+    source: &Source<'_>,
+    header: bool,
+    alignments: &[TableAlignment],
+) -> Vec<Token> {
+    let (line, column) = start_of(row);
+    let (end_line, end_column) = end_of(row);
+    let mut tokens = vec![Token::new("tr_open", "tr", 1, line, column)];
+
+    for (index, cell) in row.children().enumerate() {
+        let (cell_line, cell_column) = start_of(cell);
+        let (cell_end_line, cell_end_column) = end_of(cell);
+        let (open_type, close_type, tag) = if header {
+            ("th_open", "th_close", "th")
+        } else {
+            ("td_open", "td_close", "td")
+        };
+        let mut open = Token::new(open_type, tag, 1, cell_line, cell_column);
+        if let Some(alignment) = alignments.get(index) {
+            if let Some(style) = alignment_style(alignment) {
+                open.set_attr("style", style);
+            }
+        }
+        tokens.push(open);
+        tokens.push(inline_token(cell, source, cell_line, cell_column));
+        tokens.push(Token::new(
+            close_type,
+            tag,
+            -1,
+            cell_end_line,
+            cell_end_column,
+        ));
+    }
+
+    tokens.push(Token::new("tr_close", "tr", -1, end_line, end_column));
+    tokens
+}
+
+/// Return the inline style used by markdown-it for a table alignment.
+fn alignment_style(alignment: &TableAlignment) -> Option<String> {
+    let value = match alignment {
+        TableAlignment::None => return None,
+        TableAlignment::Left => "left",
+        TableAlignment::Center => "center",
+        TableAlignment::Right => "right",
+    };
+    Some(format!("text-align:{value}"))
+}
+
+/// Parse a `{...}` attribute block at the start of `input`.
+///
+/// Returns the parsed attributes and the number of consumed bytes. Only a
+/// leading block is consumed; any trailing text stays as a normal text token.
+fn parse_attributes(input: &str) -> Option<(Vec<(String, String)>, usize)> {
+    if !input.starts_with('{') {
+        return None;
+    }
+
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut closing = None;
+    for (index, character) in input.char_indices().skip(1) {
+        if let Some(open_quote) = quote {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == open_quote {
+                quote = None;
+            }
+            continue;
+        }
+        match character {
+            '"' | '\'' => quote = Some(character),
+            '}' => {
+                closing = Some(index);
+                break;
+            }
+            _ => {}
+        }
+    }
+
+    let closing = closing?;
+    let body = &input[1..closing];
+    Some((parse_attribute_body(body), closing + 1))
+}
+
+/// Parse the inside of a `{...}` block into ordered attributes.
+///
+/// Classes (`.name`) are merged into one `class` attribute appended last, as
+/// `mdit-py-plugins` does. `#id` becomes `id` and `key=value` keeps the value
+/// with surrounding quotes removed.
+fn parse_attribute_body(body: &str) -> Vec<(String, String)> {
+    let mut classes: Vec<String> = Vec::new();
+    let mut attributes: Vec<(String, String)> = Vec::new();
+
+    for part in split_attributes(body) {
+        if let Some(class) = part.strip_prefix('.') {
+            if !class.is_empty() {
+                classes.push(class.to_string());
+            }
+        } else if let Some(id) = part.strip_prefix('#') {
+            if !id.is_empty() {
+                attributes.push(("id".to_string(), id.to_string()));
+            }
+        } else if let Some((key, value)) = part.split_once('=') {
+            if !key.is_empty() {
+                attributes.push((key.to_string(), unquote(value)));
+            }
+        }
+    }
+
+    if !classes.is_empty() {
+        attributes.push(("class".to_string(), classes.join(" ")));
+    }
+    attributes
+}
+
+/// Split an attribute body on whitespace, keeping quoted values intact.
+fn split_attributes(body: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = None;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+
+    for (index, character) in body.char_indices() {
+        if let Some(open_quote) = quote {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == open_quote {
+                quote = None;
+            }
+            continue;
+        }
+        match character {
+            '"' | '\'' => {
+                quote = Some(character);
+                start.get_or_insert(index);
+            }
+            character if character.is_whitespace() => {
+                if let Some(part_start) = start.take() {
+                    parts.push(&body[part_start..index]);
+                }
+            }
+            _ => {
+                start.get_or_insert(index);
+            }
+        }
+    }
+
+    if let Some(part_start) = start {
+        parts.push(&body[part_start..]);
+    }
+    parts
+}
+
+/// Remove matching quotes from an attribute value.
+fn unquote(value: &str) -> String {
+    let bytes = value.as_bytes();
+    if bytes.len() >= 2 {
+        let first = bytes[0];
+        let last = bytes[bytes.len() - 1];
+        if (first == b'"' || first == b'\'') && first == last {
+            return value[1..value.len() - 1].to_string();
+        }
+    }
+    value.to_string()
+}
+
+/// Parse Markdown into a flat, markdown-it-compatible token stream.
+///
+/// The returned list contains the block tokens of the document in tree order.
+/// `inline` tokens carry their inline children in [`Token::children`]. Tokens
+/// use markdown-it types (`heading_open`, `paragraph_open`, `link_open`,
+/// `image`, `fence`, `hr`, `text`, `em_open`, ...), plus `content`, `attrs`,
+/// `tag`, `nesting`, `info`, `line` and `column`.
+///
+/// Attribute blocks written after a link (`{.button}`,
+/// `{.button-secondary}`, `{.button color="#dc2626"}`) are attached to the
+/// preceding `link_open` token as `class`/`color`/etc. attributes, and the raw
+/// text is removed from the inline children.
+///
+/// # Arguments
+///
+/// * `text` - Markdown source.
+///
+/// # Returns
+///
+/// Block tokens in tree order. Inline children are nested under `inline`.
+///
+/// # Examples
+///
+/// ```
+/// # use amail_md_native::parse_tokens;
+/// let tokens = parse_tokens("# Hello\n");
+/// assert_eq!(tokens[0].token_type, "heading_open");
+/// assert_eq!(tokens[1].content, "Hello");
+/// ```
+pub fn parse_tokens(text: &str) -> Vec<Token> {
+    let arena = Arena::new();
+    let options = gfm_options();
+    let root = parse_document(&arena, text, &options);
+    let source = Source::new(text);
+    block_children(root, &source)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,5 +883,275 @@ mod tests {
             assert_eq!(&flat[offset + 8..offset + 12], &end_line.to_le_bytes());
             assert_eq!(&flat[offset + 12..offset + 16], &end_col.to_le_bytes());
         }
+    }
+}
+
+#[cfg(test)]
+mod token_tests {
+    use super::*;
+
+    fn types(tokens: &[Token]) -> Vec<&str> {
+        tokens.iter().map(|token| token.token_type).collect()
+    }
+
+    fn child_types(token: &Token) -> Vec<&str> {
+        types(&token.children)
+    }
+
+    fn find<'a>(tokens: &'a [Token], token_type: &str) -> &'a Token {
+        tokens
+            .iter()
+            .find(|token| token.token_type == token_type)
+            .unwrap_or_else(|| panic!("missing token {token_type} in {:?}", types(tokens)))
+    }
+
+    fn inline(tokens: &[Token]) -> &Token {
+        find(tokens, "inline")
+    }
+
+    fn attr<'a>(token: &'a Token, name: &str) -> Option<&'a str> {
+        token
+            .attrs
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    #[test]
+    fn heading_tokens_have_markdown_it_shape_and_positions() {
+        let tokens = parse_tokens("# Hello\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["heading_open", "inline", "heading_close"]
+        );
+        let open = &tokens[0];
+        assert_eq!(open.tag, "h1");
+        assert_eq!(open.nesting, 1);
+        assert_eq!((open.line, open.column), (1, 1));
+
+        let inline = &tokens[1];
+        assert_eq!(inline.content, "Hello");
+        assert_eq!((inline.line, inline.column), (1, 3));
+        assert_eq!(child_types(inline), vec!["text"]);
+        assert_eq!(inline.children[0].content, "Hello");
+        assert_eq!((inline.children[0].line, inline.children[0].column), (1, 3));
+
+        let close = &tokens[2];
+        assert_eq!(close.tag, "h1");
+        assert_eq!(close.nesting, -1);
+    }
+
+    #[test]
+    fn paragraph_tokens_carry_raw_inline_content() {
+        let tokens = parse_tokens("Hello world\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[0].tag, "p");
+        assert_eq!((tokens[0].line, tokens[0].column), (1, 1));
+        assert_eq!(inline(&tokens).content, "Hello world");
+        assert_eq!(child_types(inline(&tokens)), vec!["text"]);
+    }
+
+    #[test]
+    fn link_tokens_have_href_and_inline_children() {
+        let tokens = parse_tokens("[Click](https://example.com)\n");
+        let inline = inline(&tokens);
+
+        assert_eq!(child_types(inline), vec!["link_open", "text", "link_close"]);
+        let link = &inline.children[0];
+        assert_eq!(link.tag, "a");
+        assert_eq!(link.nesting, 1);
+        assert_eq!(attr(link, "href"), Some("https://example.com"));
+        assert_eq!((link.line, link.column), (1, 1));
+        assert_eq!(inline.children[1].content, "Click");
+        assert_eq!((inline.children[1].line, inline.children[1].column), (1, 2));
+        assert_eq!(inline.children[2].nesting, -1);
+    }
+
+    #[test]
+    fn image_token_has_src_alt_and_alt_text_content() {
+        let tokens = parse_tokens("![Alt text](https://example.com/a.png)\n");
+        let inline = inline(&tokens);
+
+        assert_eq!(child_types(inline), vec!["image"]);
+        let image = &inline.children[0];
+        assert_eq!(image.tag, "img");
+        assert_eq!(image.nesting, 0);
+        assert_eq!(image.content, "Alt text");
+        assert_eq!(attr(image, "src"), Some("https://example.com/a.png"));
+        assert_eq!(attr(image, "alt"), Some(""));
+        assert_eq!((image.line, image.column), (1, 1));
+    }
+
+    #[test]
+    fn button_attr_class_is_attached_to_the_link() {
+        let tokens = parse_tokens("[Click me](https://example.com){.button}\n");
+        let inline = inline(&tokens);
+        let link = &inline.children[0];
+
+        assert_eq!(link.token_type, "link_open");
+        assert_eq!(attr(link, "class"), Some("button"));
+        assert!(
+            inline
+                .children
+                .iter()
+                .all(|child| !child.content.contains("{.button}")),
+            "attrs text must be removed from the inline children"
+        );
+        assert_eq!(inline.content, "[Click me](https://example.com){.button}");
+    }
+
+    #[test]
+    fn button_attr_variant_is_attached_to_the_link() {
+        let tokens = parse_tokens("[Learn](https://example.com){.button-secondary}\n");
+
+        let link = &inline(&tokens).children[0];
+
+        assert_eq!(attr(link, "class"), Some("button-secondary"));
+    }
+
+    #[test]
+    fn button_attr_color_is_attached_to_the_link() {
+        let tokens = parse_tokens("[Shop](https://example.com){.button color=\"#dc2626\"}\n");
+
+        let link = &inline(&tokens).children[0];
+
+        assert_eq!(attr(link, "class"), Some("button"));
+        assert_eq!(attr(link, "color"), Some("#dc2626"));
+    }
+
+    #[test]
+    fn bullet_list_tokens_match_markdown_it_order_and_positions() {
+        let tokens = parse_tokens("- one\n- two\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec![
+                "bullet_list_open",
+                "list_item_open",
+                "paragraph_open",
+                "inline",
+                "paragraph_close",
+                "list_item_close",
+                "list_item_open",
+                "paragraph_open",
+                "inline",
+                "paragraph_close",
+                "list_item_close",
+                "bullet_list_close",
+            ]
+        );
+        assert_eq!(tokens[0].tag, "ul");
+        assert_eq!((tokens[0].line, tokens[0].column), (1, 1));
+        assert_eq!((tokens[1].line, tokens[1].column), (1, 1));
+        assert_eq!((tokens[2].line, tokens[2].column), (1, 3));
+        let second_item = &tokens[6];
+        assert_eq!((second_item.line, second_item.column), (2, 1));
+        assert_eq!(tokens[3].content, "one");
+    }
+
+    #[test]
+    fn ordered_list_tokens_carry_start_and_item_ordinal() {
+        let tokens = parse_tokens("3. three\n");
+
+        assert_eq!(tokens[0].token_type, "ordered_list_open");
+        assert_eq!(tokens[0].tag, "ol");
+        assert_eq!(attr(&tokens[0], "start"), Some("3"));
+        assert_eq!(tokens[1].token_type, "list_item_open");
+        assert_eq!(tokens[1].info, "3");
+    }
+
+    #[test]
+    fn blockquote_tokens_keep_inner_block_positions() {
+        let tokens = parse_tokens("> hello\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec![
+                "blockquote_open",
+                "paragraph_open",
+                "inline",
+                "paragraph_close",
+                "blockquote_close",
+            ]
+        );
+        assert_eq!(tokens[0].tag, "blockquote");
+        let paragraph = &tokens[1];
+        assert_eq!((paragraph.line, paragraph.column), (1, 3));
+        assert_eq!(tokens[2].content, "hello");
+    }
+
+    #[test]
+    fn fence_token_carries_info_and_literal_content() {
+        let tokens = parse_tokens("```js\nx=1\n```\n");
+
+        assert_eq!(types(&tokens), vec!["fence"]);
+        let fence = &tokens[0];
+        assert_eq!(fence.tag, "code");
+        assert_eq!(fence.nesting, 0);
+        assert_eq!(fence.info, "js");
+        assert_eq!(fence.content, "x=1\n");
+        assert_eq!((fence.line, fence.column), (1, 1));
+    }
+
+    #[test]
+    fn thematic_break_token_is_hr() {
+        let tokens = parse_tokens("---\n");
+
+        assert_eq!(types(&tokens), vec!["hr"]);
+        assert_eq!(tokens[0].tag, "hr");
+        assert_eq!(tokens[0].nesting, 0);
+    }
+
+    #[test]
+    fn inline_emphasis_strike_and_code_have_compatible_types() {
+        let tokens = parse_tokens("a **b** _c_ ~~d~~ `e`\n");
+        let inline = inline(&tokens);
+
+        assert_eq!(
+            child_types(inline),
+            vec![
+                "text",
+                "strong_open",
+                "text",
+                "strong_close",
+                "text",
+                "em_open",
+                "text",
+                "em_close",
+                "text",
+                "s_open",
+                "text",
+                "s_close",
+                "text",
+                "code_inline",
+            ]
+        );
+        assert_eq!(inline.children[1].tag, "strong");
+        assert_eq!(inline.children[5].tag, "em");
+        assert_eq!(inline.children[9].tag, "s");
+        assert_eq!(inline.children[13].content, "e");
+    }
+
+    #[test]
+    fn multiline_document_reports_each_block_and_inline_line() {
+        let tokens = parse_tokens("# Title\n\nParagraph\n\nSee [x](/page)\n");
+
+        let heading = find(&tokens, "heading_open");
+        let paragraph = find(&tokens, "paragraph_open");
+        let link = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .flat_map(|token| token.children.iter())
+            .find(|child| child.token_type == "link_open")
+            .expect("link_open child");
+
+        assert_eq!((heading.line, heading.column), (1, 1));
+        assert_eq!((paragraph.line, paragraph.column), (3, 1));
+        assert_eq!((link.line, link.column), (5, 5));
     }
 }

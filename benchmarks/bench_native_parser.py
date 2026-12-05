@@ -4,6 +4,8 @@ Benchmark the native comrak parser against the Python markdown-it parser.
 
 The native extension is parse-only and is not wired into ``amail_md`` yet, so
 this script compares ``amail_md_native`` directly with ``MarkdownItParser``.
+It measures the parse-only helpers and ``parse_tokens`` against
+``MarkdownItParser.parse`` (the markdown-it token list).
 Run it with the interpreter of the temporary venv that has the extension built:
 
     PYTHONPATH=src /tmp/amail-native-venv/bin/python \\
@@ -71,6 +73,11 @@ def native_flat(source: str) -> object:
     return amail_md_native.parse_flat(source)
 
 
+def native_tokens(source: str) -> object:
+    """Return the native markdown-it-compatible token list."""
+    return amail_md_native.parse_tokens(source)
+
+
 def size_of_list(result: object) -> int:
     """Return the number of elements in a list result."""
     return len(result) if isinstance(result, list) else 0
@@ -93,6 +100,7 @@ OPERATIONS: dict[str, tuple[Operation, SizeOf]] = {
     "native_count": (native_count, size_of_int),
     "native_positions": (native_positions, size_of_list),
     "native_flat": (native_flat, size_of_records),
+    "native_tokens": (native_tokens, size_of_list),
 }
 
 
@@ -134,6 +142,39 @@ def validate_native(case: str, source: str) -> int:
             f"count={nodes} positions={len(positions)} flat={len(flat)}"
         )
     return nodes
+
+
+TOKEN_KEYS = {
+    "type",
+    "tag",
+    "nesting",
+    "content",
+    "attrs",
+    "info",
+    "line",
+    "column",
+    "children",
+}
+
+
+def total_tokens(tokens: list[dict]) -> int:
+    """Count every token, including nested inline children."""
+    return sum(1 + total_tokens(token["children"]) for token in tokens)
+
+
+def validate_tokens(case: str, source: str) -> int:
+    """Check the native token contract for one case and return the total count."""
+    tokens = amail_md_native.parse_tokens(source)
+    if not isinstance(tokens, list) or not tokens:
+        raise SystemExit(f"native token stream is empty for {case}")
+    for token in tokens:
+        missing = TOKEN_KEYS - set(token)
+        if missing:
+            raise SystemExit(
+                f"native token contract mismatch for {case}: "
+                f"missing {sorted(missing)} in {token.get('type')!r}"
+            )
+    return total_tokens(tokens)
 
 
 def bench_operation(
@@ -195,12 +236,13 @@ def markdown_report(
     origins: dict[str, str],
     native_version: str,
     markdown_it_version: str,
+    token_totals: dict[str, int],
 ) -> str:
     """Build the Markdown report from the measured results."""
     indexed = index_results(results)
     first = results[0]
     lines = [
-        "# Native parser crate benchmark (parse-only)",
+        "# Native parser crate benchmark",
         "",
         f"- Generated: {generated_at}",
         f"- Native: {NATIVE_TOOL} {native_version} " "(comrak 1.3.0, PyO3 0.30.1)",
@@ -212,8 +254,9 @@ def markdown_report(
         "per case and operation",
         "",
         "The native extension is parse-only and is not wired into `amail_md`; "
-        "the Python segmenter and linter are out of scope. `native_flat` is the "
-        "closest comparison because it returns the parsed source positions.",
+        "the Python segmenter and linter are out of scope. `native_flat` "
+        "compares parsed source positions and `native_tokens` is the direct "
+        "comparison with `MarkdownItParser.parse`.",
         "",
         "## Cases",
         "",
@@ -253,10 +296,37 @@ def markdown_report(
     lines.extend(
         [
             "",
+            "## Python vs native (token stream)",
+            "",
+            "| Case | Python mean | Python p95 | Native mean | Native p95 "
+            "| Speedup | Top-level tokens | Total tokens |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+    )
+    for case in CASES:
+        operations = indexed[case]
+        python = operations["markdown_it"]
+        native = operations["native_tokens"]
+        speedup = float(python["meanMs"]) / float(native["meanMs"])
+        lines.append(
+            f"| {case} "
+            f"| {float(python['meanMs']):.3f} ms "
+            f"| {float(python['p95Ms']):.3f} ms "
+            f"| {float(native['meanMs']):.3f} ms "
+            f"| {float(native['p95Ms']):.3f} ms "
+            f"| {speedup:.1f}x "
+            f"| {native['resultSize']} "
+            f"| {token_totals[case]} |"
+        )
+
+    lines.extend(
+        [
+            "",
             "## Native operations",
             "",
-            "| Case | parse_count mean | parse_positions mean | parse_flat mean |",
-            "|---|---|---|---|",
+            "| Case | parse_count mean | parse_positions mean | parse_flat mean "
+            "| parse_tokens mean |",
+            "|---|---|---|---|---|",
         ]
     )
     for case in CASES:
@@ -265,7 +335,8 @@ def markdown_report(
             f"| {case} "
             f"| {float(operations['native_count']['meanMs']):.3f} ms "
             f"| {float(operations['native_positions']['meanMs']):.3f} ms "
-            f"| {float(operations['native_flat']['meanMs']):.3f} ms |"
+            f"| {float(operations['native_flat']['meanMs']):.3f} ms "
+            f"| {float(operations['native_tokens']['meanMs']):.3f} ms |"
         )
 
     lines.extend(
@@ -273,7 +344,8 @@ def markdown_report(
             "",
             "The benchmark validates before timing that "
             "`parse_count == len(parse_positions)` and "
-            "`len(parse_flat) == 16 * parse_count` for every case.",
+            "`len(parse_flat) == 16 * parse_count` for every case, and that "
+            "every `parse_tokens` token has the documented keys.",
             "",
         ]
     )
@@ -310,6 +382,9 @@ def main() -> None:
     nodes = {
         case: validate_native(case, source) for case, (source, _) in sources.items()
     }
+    token_totals = {
+        case: validate_tokens(case, source) for case, (source, _) in sources.items()
+    }
 
     native_version = package_version("amail-md-native")
     markdown_it_version = package_version("markdown-it-py")
@@ -333,7 +408,12 @@ def main() -> None:
     generated_at = datetime.now(UTC).isoformat(timespec="seconds")
     json_text = json.dumps(results) + "\n"
     markdown_text = markdown_report(
-        results, generated_at, origins, native_version, markdown_it_version
+        results,
+        generated_at,
+        origins,
+        native_version,
+        markdown_it_version,
+        token_totals,
     )
 
     if args.json_out:
