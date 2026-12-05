@@ -68,6 +68,28 @@ web/
 The playground editor and preview mount inside `<main id="playground">` in a
 later activity. Do not add a UI framework or CSS framework.
 
+## Samples
+
+The first paint and outage fallback come from six curated Markdown files in
+`samples/` at the repository root. A Python exporter renders them with the real
+library and writes `src/data/samples.generated.json`; the typed loader in
+`src/data/samples.ts` exposes them as `samples`, `DEFAULT_SAMPLE_ID` and
+`getSample(id)`.
+
+From the repository root:
+
+```bash
+# Regenerate the committed fixture with the real library
+uv run python scripts/export_playground_samples.py
+
+# Fail (exit 1) if the committed fixture is stale, without rewriting it
+uv run python scripts/export_playground_samples.py --check
+```
+
+Never edit `src/data/samples.generated.json` by hand. The field schema,
+determinism rules and drift gate are defined in
+`docs/planning/contracts.md` (Sample fixture contract).
+
 ## Design contract
 
 - Warm paper `#FAFAF8`, surface `#FFFFFF`, ink `#151A1A`, muted `#64706F`,

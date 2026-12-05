@@ -239,6 +239,91 @@ deployment runbook lives with `playrun/`.
 - Rendered email HTML is shown in a sandboxed iframe with no `allow-scripts`
   permission, so untrusted Markdown cannot execute in the site origin.
 
+### Sample fixture contract
+
+The playground's first paint and outage fallback are generated from curated
+Markdown samples rendered by the real Python library. This section defines the
+source, the generated artifact and the drift gate.
+
+**Source location**
+
+- Curated samples live in `samples/` at the repository root: one standalone
+  Markdown file per sample. The file stem is the sample `id`.
+- Each file starts with a closed YAML frontmatter block used **only** for theme
+  configuration. Allowed keys are `font_family`, `h1_font_family` through
+  `h6_font_family`, `background_color`, `text_color`, `accent_color`,
+  `border_radius`, `content_width` and `resources-origin`. Send metadata
+  (`subject`, `preheader`, recipients, headers) is not part of the contract and
+  must not appear.
+- Sample Markdown may use any construct documented in `docs/email-structure.md`
+  and the GFM contract above. External URLs must be absolute; images, when
+  present, must use an absolute `https://` URL.
+
+**Generated file**
+
+- `web/src/data/samples.generated.json` is produced by
+  `scripts/export_playground_samples.py`, which calls
+  `markdown_to_email(source)` once per sample. It is committed and never
+  hand-edited.
+- A typed loader at `web/src/data/samples.ts` imports the JSON and exposes a
+  `Sample` interface, a readonly `samples` array, `DEFAULT_SAMPLE_ID` and
+  `getSample(id)`. Unknown ids fall back to the default sample.
+
+**Field schema**
+
+```json
+{
+  "schemaVersion": 1,
+  "samples": [
+    {
+      "id": "newsletter",
+      "label": "Newsletter",
+      "description": "Human-readable summary shown in the selector.",
+      "markdown": "---\\n...\\n---\\n\\n# ...",
+      "html": "<!doctype html>...",
+      "text": "---\\n... (current public API text value)",
+      "warnings": [],
+      "meta": { "font_family": "...", "accent_color": "#0F766E" }
+    }
+  ]
+}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `schemaVersion` | `int` | Fixture schema version; currently `1`. |
+| `samples` | `array` | Ordered list; the order is fixed by the exporter. |
+| `samples[].id` | `string` | Stable kebab-case id equal to the source file stem; unique. |
+| `samples[].label` | `string` | Short display name for the selector. |
+| `samples[].description` | `string` | One-sentence summary of what the sample demonstrates. |
+| `samples[].markdown` | `string` | Exact UTF-8 source, including frontmatter. |
+| `samples[].html` | `string` | `markdown_to_email(...)["html"]`, the email-safe document. |
+| `samples[].text` | `string` | `markdown_to_email(...)["text"]` (currently the original source). |
+| `samples[].warnings` | `array` | Linter/highlight findings as objects with `line`, `column`, `code`, `message`, `suggestion`, `severity`. Curated samples must be empty. |
+| `samples[].meta` | `object` | Resolved theme mapping from `markdown_to_email`. |
+
+**Determinism rules**
+
+- The sample order is fixed by `SAMPLES` in the exporter:
+  `newsletter`, `welcome`, `product-launch`, `gfm-showcase`, `transactional`,
+  `blank`.
+- Serialization uses
+  `json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False)` plus one
+  trailing newline.
+- No timestamp, absolute path, host name, random value or other
+  machine-specific data is written. Two runs with the same library and samples
+  are byte-identical.
+
+**Drift gate**
+
+- `uv run python scripts/export_playground_samples.py` rewrites
+  `web/src/data/samples.generated.json`.
+- `uv run python scripts/export_playground_samples.py --check` compares a fresh
+  serialization with the committed file. Exit `0` means up-to-date; exit `1`
+  means the file is stale or missing. `--check` never rewrites.
+- `--out PATH` writes (or checks) an alternate path for tests.
+- CI runs `--check` so the fallback cannot drift from the library.
+
 ## Internal pipeline contract
 
 - `MarkdownItParser.parse(source) -> list[GenericToken]` (port-backed adapter).

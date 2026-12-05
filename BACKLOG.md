@@ -240,6 +240,21 @@
 
 ---
 
+## US-021 — Renderizar contenedores personalizados (spacer/columns) y alinear lenguajes documentados
+
+- status: pending
+- value: los elementos propios de email que la documentación promete —`spacer` y `columns`— se renderizan de verdad en ambos parsers, y el resaltado acepta los lenguajes que la documentación declara.
+- acceptance:
+  - `::: spacer` y `::: columns` / `::: column` producen elementos `Spacer` y `Columns` con el pipeline comrak y con el fallback markdown-it (no texto literal `:::`).
+  - Tests end-to-end por parser y por contenedor anidado.
+  - `docs/email-structure.md` y `docs/examples.md` muestran ejemplos que renderizan tal como se documentan.
+  - Los lenguajes documentados como soportados por el resaltado (`text`/`plaintext` incluidos) se aceptan, o la documentación se corrige para reflejar la lista real.
+- open questions:
+  - ¿El soporte de contenedores debe vivir en el parser (tokens `container_*`) o como preprocesado a attrs antes del AST?
+  - ¿`text` debe ser un alias sin resaltado o retirarse de la documentación?
+
+---
+
 ## How to add a story
 
 1. Append a `## US-00N — Title` section.
