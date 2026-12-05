@@ -353,3 +353,22 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Deployment is user-owned: Cloud Run image from GHCR and `VITE_PLAYGROUND_API_BASE` at site build.
   - US-021 records a real gap found while building samples: documented `::: spacer` / `::: columns` are not emitted by either parser.
   - Local commits only; not pushed at the user's request.
+
+## US-021 — Contenedores `:::` con comrak como único parser y alineación de lenguajes
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Email directive containers now parse and render on the Rust comrak parser, which is the only parser: markdown-it, its adapter and `AMAIL_PARSER` were removed. Columns render their real content and the linter reaches nested cells.
+- changes:
+  - `crates/comrak_parser/src/parser.rs`: top-level, fence-safe `:::` scanner for `spacer`, `columns` and `column`, with attrs, 1-based positions, same-length nesting and whole-block literal fallback.
+  - `segmenter/builders/columns.py` + `engine.py`: recursive cell segmentation; columns are self-contained.
+  - `mjml/nodes/columns.py`: real child rendering through the registry, width and half-gap padding.
+  - Linter: shared element walk reaches column children; `core/services/languages.py` is the single allowlist for highlighting and linting.
+  - Parser removal: `markdown_parser.py` deleted, `pyproject.toml`/`uv.lock` drop `markdown-it-py` and `mdit-py-plugins`, ADR-015 + superseded ADR-001/011, stack/architecture/C4/README/benchmarks/CI updated.
+  - Samples: `gfm-showcase` and `product-launch` use real columns/spacer; fixture regenerated.
+- evidence:
+  - 663 pytest passed; 37 Rust tests + 5 doctests; cargo clippy clean; 99 Vitest; site build 41 pages and 0 broken links.
+  - Captures: `progress/assets/us-021-final-newsletter.png`, `us-021-final-columns.png`.
+- notes:
+  - `markdown-it-py` only remains as a transitive dev-tool dependency of `rich`, never imported by the library.
+  - `markdown_to_email()["text"]` still returns the Markdown source; tracked as US-022.

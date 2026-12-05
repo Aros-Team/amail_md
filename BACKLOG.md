@@ -243,7 +243,7 @@
 
 ## US-021 — Contenedores `:::` con comrak como único parser y alineación de lenguajes
 
-- status: active
+- status: done
 - value: los elementos propios de email que la documentación promete —`spacer`, `columns` y `column`— se renderizan de verdad, sobre un único parser (comrak) sin fallback que mantenga dos comportamientos en paralelo.
 - acceptance:
   - `markdown-it-py` y `mdit-py-plugins` dejan de ser dependencias; se elimina `markdown_parser.py`, el plugin de directivas de markdown-it y `AMAIL_PARSER`.
@@ -256,6 +256,21 @@
   - Tests, benchmarks y CI dejan de parametrizar por parser y pasan con comrak.
 - open questions:
   - Ninguna. Decisiones: comrak único + ADR-015; directivas en Rust; documentación corregida (sin `text`/`plaintext`); ADR-014 aprobado.
+
+---
+
+## US-022 — Generar `text/plain` real en `markdown_to_email`
+
+- status: pending
+- value: el resultado cumple la promesa de "dual output": el campo `text` es un texto plano legible derivado del contenido, no una copia del Markdown de entrada.
+- acceptance:
+  - `markdown_to_email()["text"]` convierte encabezados, listas, enlaces, tablas, citas, código y botones a texto plano legible (sin sintaxis Markdown ni directivas `:::`).
+  - Las columnas se aplanan en orden de lectura y los `spacer` no dejan artefactos.
+  - Se documenta el formato exacto y se cubre con tests end-to-end.
+  - README, contracts y api-reference dejan de prometer un comportamiento que no existe (o lo describen correctamente).
+- open questions:
+  - ¿Anchura de línea objetivo y política de enlaces (texto + URL entre paréntesis)?
+  - ¿Debe ser determinista byte a byte para el mismo Markdown?
 
 ---
 
