@@ -8,9 +8,47 @@
 - **Output:** list of `ValidationError` (empty means no findings).
 - **Error model:** `ValidationError` has `line`, `column`, `code`, `message`,
   `suggestion`, `severity` (`"error" | "warning"`).
-- **Current behavior:** regex-based checks for relative URLs (links/images/
-  buttons) and missing image alt text. (Planned refactor to segmenter-based
-  rules — see backlog US-001/US-003.)
+- **Current behavior:** the source is parsed and segmented into
+  `EmailStructure` elements, then the linter engine runs every rule registered
+  in `ACTIVE_RULES`. Rules operate on the typed structure, not on raw markdown.
+
+#### Linter error codes
+
+Severity meaning: `error` = the email will not render correctly and must be
+fixed; `warning` = the email may render incorrectly or degrade in some clients
+and should be fixed.
+
+| Code | Severity | Condition |
+|------|----------|-----------|
+| `BUTTON_MISSING_HREF` | error | `Button.href` is empty or whitespace. |
+| `BUTTON_MISSING_TEXT` | error | `Button.text` is empty or whitespace. |
+| `IMAGE_MISSING_SRC` | error | `Image.src` is empty or whitespace. |
+| `HEADING_INVALID_LEVEL` | error | `Heading.level` is outside `1..6`. |
+| `LINK_EMPTY_TEXT` | error | `Link.text` is empty or whitespace. |
+| `TABLE_EMPTY` | warning | `Table` has no headers and no rows. |
+| `CODE_BLOCK_UNSUPPORTED` | warning | `Code.language` is set and not supported. |
+| `BUTTON_TEXT_LONG` | warning | `Button.text` is longer than 40 characters. |
+| `HEADING_EMPTY` | warning | `Heading.text` is empty or whitespace. |
+| `PARAGRAPH_EMPTY` | warning | `Paragraph.text` is empty or whitespace. |
+| `LINK_RELATIVE_URL` | warning | `Link.href` is relative (no absolute scheme). |
+| `BUTTON_RELATIVE_URL` | warning | `Button.href` is relative (no absolute scheme). |
+| `IMAGE_RELATIVE_URL` | warning | `Image.src` is relative (no absolute scheme). |
+| `IMAGE_MISSING_ALT` | warning | `Image.alt` is empty or whitespace. |
+
+Thresholds:
+
+- **Empty checks** use `str.strip()`; whitespace-only content counts as empty.
+- **Heading levels** must be integers in the inclusive range `1..6`.
+- **Button text length** is measured in characters; a text of exactly 40
+  characters is valid, 41 or more produces `BUTTON_TEXT_LONG`.
+- **Supported code languages** (case-insensitive): `python`, `javascript`,
+  `js`, `typescript`, `ts`, `bash`, `sh`, `html`, `css`, `json`, `sql`,
+  `text`, `plaintext`. An unset `Code.language` is not a finding.
+- **Table empty** means both `headers` and `rows` are empty; a table with only
+  headers or only rows is not reported.
+- **Relative URLs** allow the schemes `http://`, `https://`, `mailto:`, and
+  `tel:`; empty URLs are handled by the missing-field rules, not by the
+  relative-URL rules.
 
 ### `markdown_to_email(source: str, config: dict | None = None, config_override: bool = False) -> dict[str, Any]`
 

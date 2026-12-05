@@ -158,3 +158,17 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 - notes:
   - `meta` is resolved Theme as mapping; no send metadata (subject/preheader).
   - `text` remains the original source for now.
+
+## US-003 — Completar los códigos de error faltantes del linter
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Implemented 9 missing lint codes with agreed severities and documented the full 14-code catalog/thresholds.
+- changes:
+  - `src/amail_md/core/services/linter/rules/`: 9 new rule modules + ACTIVE_RULES registration.
+  - `docs/planning/contracts.md`: lint code catalog, severities, thresholds.
+  - `tests/test_linter_codes.py`: 26 tests.
+- evidence:
+  - RED: 16 failed / 10 passed
+  - GREEN: 26 passed; full suite 400 passed
+  - `--activity ACT-01` green; `--story US-003` green + approved

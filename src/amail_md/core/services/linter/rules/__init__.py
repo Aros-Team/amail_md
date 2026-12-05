@@ -27,12 +27,30 @@ from typing import Any
 
 from amail_md.core.models.lint.errors import ValidationError
 
+from .button_missing_text import check as _check_button_missing_text
+from .button_text_long import check as _check_button_text_long
+from .code_block_unsupported import check as _check_code_block_unsupported
+from .heading_empty import check as _check_heading_empty
+from .heading_invalid_level import check as _check_heading_invalid_level
 from .image_alt import check as _check_image_alt
+from .image_missing_src import check as _check_image_missing_src
+from .link_empty_text import check as _check_link_empty_text
 from .no_empty_urls import check as _check_no_empty_urls
+from .paragraph_empty import check as _check_paragraph_empty
 from .relative_urls import check as _check_relative_urls
+from .table_empty import check as _check_table_empty
 
 ACTIVE_RULES: list[Callable[[Any], list[ValidationError]]] = [
     _check_no_empty_urls,
     _check_relative_urls,
     _check_image_alt,
+    _check_button_missing_text,
+    _check_button_text_long,
+    _check_code_block_unsupported,
+    _check_heading_empty,
+    _check_heading_invalid_level,
+    _check_image_missing_src,
+    _check_link_empty_text,
+    _check_paragraph_empty,
+    _check_table_empty,
 ]
