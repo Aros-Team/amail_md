@@ -110,7 +110,7 @@ add a UI framework or CSS framework.
 
 ## Samples
 
-The first paint and outage fallback come from six curated Markdown files in
+The first paint and outage fallback come from seven curated Markdown files in
 `samples/` at the repository root. A Python exporter renders them with the real
 library and writes `src/data/samples.generated.json`; the typed loader in
 `src/data/samples.ts` exposes them as `samples`, `DEFAULT_SAMPLE_ID` and
@@ -118,9 +118,11 @@ library and writes `src/data/samples.generated.json`; the typed loader in
 
 The demo shows the real email elements, not approximations: `gfm-showcase` and
 `product-launch` contain working `::: columns` / `::: column` layouts and
-`::: spacer` blocks (see
-[`docs/email-structure.md`](../docs/email-structure.md)). The committed fixture
-is always regenerated from those sources with the real library, so the
+`::: spacer` blocks, while `math-diagrams` renders inline and display math plus
+a Mermaid flowchart as tables and Unicode glyphs, with no images or external
+assets (see [`docs/email-structure.md`](../docs/email-structure.md) and
+[`docs/math-and-diagrams.md`](../docs/math-and-diagrams.md)). The committed
+fixture is always regenerated from those sources with the real library, so the
 playground reflects actual renderer output instead of a hand-written table.
 
 Each sample's `text` field is the rendered plaintext produced by the library

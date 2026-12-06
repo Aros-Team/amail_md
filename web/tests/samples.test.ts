@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SAMPLE_ID, getSample, samples } from "../src/data/samples";
 
 describe("samples fixture", () => {
-  it("exposes six samples", () => {
-    expect(samples).toHaveLength(6);
+  it("exposes seven samples", () => {
+    expect(samples).toHaveLength(7);
   });
 
   it("has unique ids", () => {

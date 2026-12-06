@@ -7,7 +7,7 @@ the output survives image blocking, dark mode and text-only clients.
 
 For the full decision and exact markup contract, see
 [ADR-017](adrs/017-math-and-diagrams.md) and
-[the contracts](../planning/contracts.md). This page is the practical guide.
+[the contracts](planning/contracts.md). This page is the practical guide.
 
 ## Inline math
 
