@@ -205,7 +205,7 @@
 
 ## US-019 — Diagramas y fórmulas como HTML, sin imágenes
 
-- status: active
+- status: done
 - value: un correo puede incluir matemáticas y diagramas simples que se renderizan en todos los clientes, sin buckets, data URIs ni SVG.
 - acceptance:
   - Subconjunto matemático TeX (`x^2`, `x_i`, `\frac{a}{b}`, `\sqrt{x}`, griego y operadores) renderizado con `<sup>`/`<sub>`, Unicode y tablas con estilos inline.

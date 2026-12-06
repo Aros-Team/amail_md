@@ -389,3 +389,22 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Capture: `progress/assets/us-022-final-plaintext.png`.
 - notes:
   - 72 columns; links `text (URL)`; tab-separated tables; flattened columns; code indented 4 spaces; frontmatter excluded.
+
+## US-019 — Diagramas y fórmulas como HTML, sin imágenes
+
+- at: 2026-12-05
+- status: done (approved by Jorge)
+- summary: Emails can include a documented TeX subset and simple Mermaid flowcharts rendered entirely as email-safe HTML, with readable plaintext degradation and no images/SVG/external assets.
+- changes:
+  - `core/services/math/`: TeX subset parser, inline/display HTML renderer and plaintext (`x²`, `a/b`, `√x`); `$...$`/`$$...$$` with `\$` escaping and currency guards.
+  - `MathBlock` element + MJML node; inline `span.math[data-tex]` inside paragraphs/headings.
+  - `core/services/diagram/`: Mermaid flowchart TD/LR parser, tree-grid tables (boxes, `◇` decisions, labelled arrows) and edge-list fallback; invalid input falls back to plain Code.
+  - `Diagram` element + MJML node + plaintext edge lines; public re-export of `Diagram` and `MathBlock`.
+  - ADR-017, `docs/math-and-diagrams.md`, contracts/email-structure/examples/README.
+  - New `math-diagrams` playground sample; fixture regenerated.
+- evidence:
+  - 831 pytest passed; 99 Vitest; 44 docs pages, 0 broken links; fixture 71,760 bytes deterministic.
+  - Capture: `progress/assets/us-019-final-math-diagrams.png`.
+- notes:
+  - Math/diagrams render with tables, `<sup>/<sub>` and Unicode; some clients may simplify nested fraction tables.
+  - No images, SVG, MathML, data URIs or external renderers.
