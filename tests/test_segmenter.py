@@ -11,7 +11,9 @@ AAA pattern: Arrange -> Act -> Assert.
 
 from __future__ import annotations
 
+from amail_md.core.models.email_structure.code import Code
 from amail_md.core.models.email_structure.columns import Columns
+from amail_md.core.models.email_structure.diagram import Diagram
 from amail_md.core.models.email_structure.math import MathBlock
 from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.services.segmenter.engine import segment
@@ -132,3 +134,32 @@ class TestDisplayMathSegmentation:
         assert len(elements) == 1
         assert type(elements[0]) is Paragraph
         assert elements[0].text == "a $$x^2$$ b"
+
+
+class TestFenceDispatch:
+    """A ``mermaid`` fence builds a Diagram; other fences build Code."""
+
+    def test_mermaid_fence_builds_diagram(self) -> None:
+        """A valid ``mermaid`` fence becomes a Diagram, not Code."""
+        elements = _segment(ComrakParser(), "```mermaid\nflowchart TD\n  A --> B\n```")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Diagram
+
+    def test_invalid_mermaid_fence_builds_plain_code(self) -> None:
+        """Unsupported Mermaid falls back to Code with no language."""
+        elements = _segment(
+            ComrakParser(),
+            "```mermaid\nflowchart XY\n  A --> B\n```",
+        )
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Code
+        assert elements[0].language is None
+
+    def test_non_mermaid_fence_builds_code(self) -> None:
+        """A non-mermaid fence keeps its language and Code element."""
+        elements = _segment(ComrakParser(), "```python\nprint(1)\n```")
+
+        assert type(elements[0]) is Code
+        assert elements[0].language == "python"

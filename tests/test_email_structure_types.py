@@ -794,3 +794,51 @@ class TestMathBlock:
 
         block = MathBlock(tex=r"\frac{a}{b}")
         assert block.tex == r"\frac{a}{b}"
+
+    def test_math_block_is_re_exported_publicly(self) -> None:
+        """MathBlock is importable from the public email_structure package."""
+        from amail_md.core.models.email_structure import MathBlock
+        from amail_md.email_structure import MathBlock as PublicMathBlock
+
+        assert PublicMathBlock is MathBlock
+
+
+# ─── Diagram ──────────────────────────────────────────────────────────────────
+
+
+class TestDiagram:
+    """Tests for the Diagram email structure type."""
+
+    def test_diagram_can_be_imported_from_models(self) -> None:
+        """Diagram must be importable from the canonical model package."""
+        from amail_md.core.models.email_structure import Diagram
+
+        assert callable(Diagram)
+
+    def test_diagram_is_re_exported_publicly(self) -> None:
+        """Diagram is importable from the public email_structure package."""
+        from amail_md.core.models.email_structure import Diagram
+        from amail_md.email_structure import Diagram as PublicDiagram
+
+        assert PublicDiagram is Diagram
+
+    def test_diagram_inherits_from_email_structure(self) -> None:
+        """Diagram must inherit from EmailStructure."""
+        from amail_md.core.models.email_structure import Diagram, EmailStructure
+
+        assert issubclass(Diagram, EmailStructure)
+
+    def test_diagram_has_source_field(self) -> None:
+        """Diagram.source holds the fence body verbatim."""
+        from amail_md.core.models.email_structure import Diagram
+
+        source = "flowchart TD\n  A --> B"
+        diagram = Diagram(source=source)
+        assert diagram.source == source
+
+    def test_diagram_defaults_position_to_zero(self) -> None:
+        """A hand-built Diagram has no source position."""
+        from amail_md.core.models.email_structure import Diagram
+
+        diagram = Diagram(source="flowchart TD\n  A --> B")
+        assert (diagram.line, diagram.column) == (0, 0)

@@ -36,6 +36,7 @@ from amail_md.core.models.email_structure import (
     Button,
     Code,
     Columns,
+    Diagram,
     Divider,
     EmailStructure,
     Footnotes,
@@ -49,6 +50,7 @@ from amail_md.core.models.email_structure import (
     Spacer,
     Table,
 )
+from amail_md.core.services.diagram import diagram_to_text
 from amail_md.core.services.math import math_to_text
 
 from .inline import (
@@ -158,6 +160,12 @@ def _render_code(element: Code) -> str:
 def _render_math_block(element: MathBlock) -> str:
     """Render a display math block as readable linear math."""
     return wrap_prose(math_to_text(element.tex))
+
+
+@render_element.register
+def _render_diagram(element: Diagram) -> str:
+    """Render a diagram as one plaintext line per edge."""
+    return diagram_to_text(element.source)
 
 
 @render_element.register

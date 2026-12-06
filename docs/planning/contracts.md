@@ -563,6 +563,13 @@ Invalid input:
   top-to-bottom with `↓` arrows; `LR` flows left-to-right with `→` arrows. Node
   boxes are table cells; decision labels are prefixed with `◇`; edge labels sit
   next to the arrow glyph (`Sí →`). Node ids are never visible.
+- Layout: when the graph is a tree (exactly one root, each other node exactly
+  one incoming edge, no cycle), nodes are grouped by distance from the root and
+  laid out as a grid; a branching decision puts its outgoing branches side by
+  side. Cycles, merges (a node with more than one incoming edge) and multiple
+  roots render a deterministic edge-list table instead, with one row per edge in
+  source order and one row per isolated node. Both are HTML tables and text and
+  never raise.
 - No `img`, `svg`, `math`, `style`, `script`, data URI or external asset is
   emitted. `role="presentation"` keeps the grid out of the accessibility tree;
   the `text/plain` part is the accessible alternative.

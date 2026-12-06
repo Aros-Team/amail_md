@@ -19,6 +19,7 @@ from .button import Button
 from .code import Code
 from .column_cell import ColumnCell
 from .columns import Columns
+from .diagram import Diagram
 from .divider import Divider
 from .footnotes import Footnote, Footnotes
 from .heading import Heading
@@ -38,6 +39,7 @@ __all__ = [
     "Code",
     "ColumnCell",
     "Columns",
+    "Diagram",
     "Divider",
     "Footnote",
     "Footnotes",

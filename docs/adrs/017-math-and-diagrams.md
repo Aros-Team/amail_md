@@ -102,7 +102,7 @@ between tokens is insignificant; `\text{...}` preserves its content verbatim.
 | Subscript, one token | `x_i` | `$x_i$` | `x<sub>i</sub>` |
 | Subscript, group | `x_{i+1}` | `$x_{i+1}$` | `x<sub>i+1</sub>` |
 | Fraction | `\frac{a}{b}` | `$\frac{a}{b}$` | nested inline-table, numerator over denominator |
-| Square root | `\sqrt{x}` | `$\sqrt{x+1}$` | `√x`, or `√(x+1)` for a compound radicand |
+| Square root | `\sqrt{x}` | `$\sqrt{x+1}$` | `√` followed by an overline span around the rendered radicand |
 | Text | `\text{...}` | `$\text{per second}$` | escaped literal text |
 | Greek, lowercase | `\alpha` … | `$\alpha$` | `α` |
 | Greek, uppercase | `\Gamma` … | `$\Sigma$` | `Γ` … `Σ` |
@@ -158,7 +158,7 @@ Canonical shapes:
 <span class="math" role="math" data-tex="\frac{a}{b}"><table role="presentation" style="display:inline-table;vertical-align:middle;border-collapse:collapse;margin:0 1px"><tbody><tr><td style="border-bottom:1px solid #000;text-align:center;padding:0 3px">a</td></tr><tr><td style="text-align:center;padding:0 3px">b</td></tr></tbody></table></span>
 
 <!-- \sqrt{x+1} -->
-<span class="math" role="math" data-tex="\sqrt{x+1}">√(x+1)</span>
+<span class="math" role="math" data-tex="\sqrt{x+1}">√<span style="text-decoration:overline">x+1</span></span>
 ```
 
 `MathBlock` wraps the same rendered content in a display wrapper:
@@ -197,6 +197,22 @@ Supported grammar:
 - A node referenced only by its id and never declared takes the id as its label.
 - Nodes may be declared on their own line or inline in an edge.
 - Linear chains and simple branches are supported.
+
+#### Layout policy
+
+The renderer chooses one of two email-safe table layouts, both deterministic:
+
+- **Tree layout.** When the graph has exactly one root, every other node has
+  exactly one incoming edge and there is no cycle, nodes are grouped by their
+  distance from the root. `flowchart TD` renders those groups as rows and
+  `flowchart LR` renders them as columns. A branching node (a decision with two
+  or more outgoing edges) puts its branches side by side, so the branch reads as
+  a grid instead of a stack.
+- **Edge-list fallback.** Cycles, merges (a node with more than one incoming
+  edge) and multiple roots cannot be laid out as a tree. They render as a
+  deterministic edge-list table with one row per edge in source order, plus a
+  row per isolated node. This is still HTML tables and text; it never raises and
+  never degrades to an image.
 
 **Not supported, by decision:** subgraphs, `classDef`/`class`/`style`, `click`,
 comments, dotted/thick/bidirectional links, shapes other than `[]` and `{}`,

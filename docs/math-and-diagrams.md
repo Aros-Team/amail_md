@@ -64,7 +64,7 @@ Only this subset is supported. Anything else is rendered literally; see
 | Subscript (one character) | `x_i` | `$x_i$` | `x<sub>i</sub>` |
 | Subscript (group) | `x_{i+1}` | `$x_{i+1}$` | `x<sub>i+1</sub>` |
 | Fraction | `\frac{a}{b}` | `$\frac{a}{b}$` | numerator over denominator |
-| Square root | `\sqrt{x}` | `$\sqrt{x+1}$` | `√x` / `√(x+1)` |
+| Square root | `\sqrt{x}` | `$\sqrt{x+1}$` | `√` + overline span |
 | Literal text | `\text{...}` | `$\text{per second}$` | `per second` |
 | Greek letters | `\alpha` … | `$\alpha + \beta$` | `α + β` |
 | Operators | `\times \pm \le \ge \ne \infty` | `$a \ne b$` | `a ≠ b` |
@@ -87,8 +87,10 @@ denominator:
 <span class="math" role="math" data-tex="\frac{a}{b}"><table role="presentation" style="display:inline-table;vertical-align:middle;border-collapse:collapse"><tbody><tr><td style="border-bottom:1px solid #000;text-align:center;padding:0 3px">a</td></tr><tr><td style="text-align:center;padding:0 3px">b</td></tr></tbody></table></span>
 ```
 
-Square roots use the Unicode `√`; a compound radicand is wrapped in
-parentheses: `√x`, `√(x+1)`.
+Square roots use the Unicode `√` followed by an inline overline span around the
+rendered radicand: `√<span style="text-decoration:overline">x</span>`. The
+radicand is never parenthesized in HTML; parentheses are only used by the
+plaintext renderer (`√x`, `√(x+1)`).
 
 ## Diagrams
 
@@ -132,6 +134,13 @@ with `◇`. Node ids are never shown; only labels are visible:
 The exact cell layout depends on `TD` or `LR`, but every diagram is tables and
 text: no images, SVG or scripts.
 
+**Layout.** When the graph is a tree (one root, each other node exactly one
+incoming edge, no cycle), `TD` groups nodes into rows and `LR` into columns, and
+a branching decision puts its branches side by side. Cycles, merges (a node with
+two incoming edges) and multiple roots render a deterministic edge-list table
+with one row per edge. Both layouts are pure HTML tables and text; an invalid
+diagram never produces a broken partial drawing, it falls back to a code block.
+
 ## Examples
 
 ### Math in a sentence
@@ -145,7 +154,7 @@ If $x^2 + y^2 = r^2$, the radius is $\sqrt{x^2 + y^2}$.
 Expected HTML (trimmed):
 
 ```html
-<p>If <span class="math" role="math" data-tex="x^2 + y^2 = r^2">x<sup>2</sup> + y<sup>2</sup> = r<sup>2</sup></span>, the radius is <span class="math" role="math" data-tex="\sqrt{x^2 + y^2}">√(x<sup>2</sup> + y<sup>2</sup>)</span>.</p>
+<p>If <span class="math" role="math" data-tex="x^2 + y^2 = r^2">x<sup>2</sup> + y<sup>2</sup> = r<sup>2</sup></span>, the radius is <span class="math" role="math" data-tex="\sqrt{x^2 + y^2}">√<span style="text-decoration:overline">x<sup>2</sup> + y<sup>2</sup></span></span>.</p>
 ```
 
 Plaintext:
