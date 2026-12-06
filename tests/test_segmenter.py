@@ -12,6 +12,7 @@ AAA pattern: Arrange -> Act -> Assert.
 from __future__ import annotations
 
 from amail_md.core.models.email_structure.columns import Columns
+from amail_md.core.models.email_structure.math import MathBlock
 from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
@@ -111,3 +112,23 @@ class TestColumnsCellSegmentation:
             "Left",
             "Right",
         ]
+
+
+class TestDisplayMathSegmentation:
+    """A paragraph whose only content is ``$$...$$`` becomes a MathBlock."""
+
+    def test_display_math_becomes_one_math_block(self) -> None:
+        """A multiline display paragraph is a MathBlock, not a Paragraph."""
+        elements = _segment(ComrakParser(), "$$\n\\frac{a}{b}\n$$")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is MathBlock
+        assert elements[0].tex == r"\frac{a}{b}"
+
+    def test_mixed_dollar_paragraph_stays_a_paragraph(self) -> None:
+        """A ``$$`` sequence shared with text is literal Markdown text."""
+        elements = _segment(ComrakParser(), "a $$x^2$$ b")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Paragraph
+        assert elements[0].text == "a $$x^2$$ b"

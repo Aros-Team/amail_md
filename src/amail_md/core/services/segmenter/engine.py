@@ -43,8 +43,10 @@ from __future__ import annotations
 
 from amail_md.core.models.email_structure.base import EmailStructure
 from amail_md.core.models.email_structure.heading import Heading
+from amail_md.core.models.email_structure.math import MathBlock
 from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.ports.generic_token import GenericToken
+from amail_md.core.services.math import extract_display_tex
 
 from . import builders  # noqa: F401 — forces decorator execution
 from .inline import serialize_inline_with_refs
@@ -283,6 +285,19 @@ def _build_text_block(
         elements.append(element)
         return
 
+    if open_token.type == "paragraph_open":
+        display_tex = extract_display_tex(inline.content)
+        if display_tex is not None:
+            # A paragraph that is only ``$$...$$`` is a display math block,
+            # not prose (ADR-017).
+            element = MathBlock(tex=display_tex)
+            if open_token.line:
+                element.line = open_token.line
+            if open_token.column:
+                element.column = open_token.column
+            elements.append(element)
+            return
+
     standalone = None
     if open_token.type == "paragraph_open":
         standalone = _standalone_inline_element(inline.children)
@@ -294,7 +309,7 @@ def _build_text_block(
         _process_inline_children(standalone, elements)
         return
 
-    html, refs = serialize_inline_with_refs(inline.children)
+    html, refs = serialize_inline_with_refs(inline.children, raw=inline.content)
     if not open_token.content:
         open_token.content = html
     element = _build_element(open_token)

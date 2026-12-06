@@ -26,6 +26,8 @@ Supported inline markup:
 - ``a`` renders as ``text (href)``; when the visible text already equals the
   URL (autolinks, including ``mailto:`` addresses) the URL is emitted once.
 - ``img`` renders as ``alt (src)``, or just ``src`` when ``alt`` is blank.
+- ``span.math`` renders readable math from its ``data-tex`` attribute instead of
+  its rendered ``sup``/``sub``/table content (ADR-017).
 - ``br`` becomes a newline. Prose wrapping then collapses it to one space, as
   required by ADR-016.
 - Footnote anchors (``href="#fn-N"``) render as ``[N]`` instead of a link.
@@ -36,6 +38,8 @@ from __future__ import annotations
 
 import re
 from html.parser import HTMLParser
+
+from amail_md.core.services.math import math_to_text
 
 from .wrap import collapse_whitespace
 
@@ -98,6 +102,12 @@ def image_to_text(alt: str, src: str) -> str:
     return description or source
 
 
+def _is_math_span(attributes: dict[str, str | None]) -> bool:
+    """Report whether a ``span`` tag is the inline math wrapper."""
+    classes = (attributes.get("class") or "").split()
+    return "math" in classes and "data-tex" in attributes
+
+
 class _InlineTextParser(HTMLParser):
     """Collect plain text from the allowed inline HTML subset."""
 
@@ -106,15 +116,24 @@ class _InlineTextParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self._anchors: list[tuple[str, list[str]]] = []
+        self._math_depth = 0
 
     def handle_starttag(
         self,
         tag: str,
         attrs: list[tuple[str, str | None]],
     ) -> None:
-        """Open an anchor or emit text for ``br`` and ``img`` tags."""
+        """Open an anchor, math span or emit text for ``br`` and ``img`` tags."""
         name = tag.lower()
         attributes = dict(attrs)
+        if self._math_depth:
+            if name == "span":
+                self._math_depth += 1
+            return
+        if name == "span" and _is_math_span(attributes):
+            self._append(math_to_text(attributes.get("data-tex") or ""))
+            self._math_depth = 1
+            return
         if name == "a":
             self._anchors.append((attributes.get("href") or "", []))
         elif name == "br":
@@ -134,11 +153,15 @@ class _InlineTextParser(HTMLParser):
     ) -> None:
         """Handle a self-closing tag such as ``<br/>`` or ``<img/>``."""
         self.handle_starttag(tag, attrs)
-        if tag.lower() == "a":
+        if tag.lower() in {"a", "span"}:
             self.handle_endtag(tag)
 
     def handle_endtag(self, tag: str) -> None:
-        """Close an anchor and emit its plaintext form."""
+        """Close an anchor or math span and emit its plaintext form."""
+        if self._math_depth:
+            if tag.lower() == "span":
+                self._math_depth -= 1
+            return
         if tag.lower() != "a" or not self._anchors:
             return
         href, chunks = self._anchors.pop()
@@ -150,6 +173,8 @@ class _InlineTextParser(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         """Append text or decoded entity data to the current buffer."""
+        if self._math_depth:
+            return
         self._append(data)
 
     def _append(self, text: str) -> None:

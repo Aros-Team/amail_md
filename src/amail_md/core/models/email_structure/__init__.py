@@ -26,6 +26,7 @@ from .image import Image
 from .inline_ref import InlineRef
 from .link import Link
 from .list import List
+from .math import MathBlock
 from .paragraph import Paragraph
 from .quote import Quote
 from .spacer import Spacer
@@ -45,6 +46,7 @@ __all__ = [
     "InlineRef",
     "Link",
     "List",
+    "MathBlock",
     "Paragraph",
     "Quote",
     "Spacer",

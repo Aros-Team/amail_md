@@ -44,7 +44,11 @@ Allowed output (the complete subset):
 - ``<sup><a href="#fn-N" id="fnref-N">N</a></sup>`` for footnote references,
   where ``N`` is the number assigned by the segmenter in first-reference
   order (never the authored label);
-- ``<br>`` for hard line breaks; soft breaks become a newline.
+- ``<br>`` for hard line breaks; soft breaks become a newline;
+- ``<span class="math" role="math" data-tex="...">...</span>`` for inline
+  ``$...$`` math (ADR-017). The rendered math content is generated only from
+  the supported TeX subset; ``data-tex`` keeps the escaped source for the
+  plaintext renderer.
 
 Footnote references only render when the segmenter has attached a numeric
 ``number`` attr to the ``footnote_ref`` token; direct serialization of a raw
@@ -63,6 +67,7 @@ from html import escape
 
 from amail_md.core.models.email_structure.inline_ref import InlineRef
 from amail_md.core.ports.generic_token import GenericToken
+from amail_md.core.services.math import dollar_escape_flags, render_inline_text
 
 # Opening format tokens mapped to the tag they emit.
 _OPEN_TAGS = {
@@ -82,28 +87,36 @@ _CLOSE_TAGS = {
 }
 
 
-def serialize_inline(children: list[GenericToken]) -> str:
-    """
+def serialize_inline(
+    children: list[GenericToken],
+    raw: str | None = None,
+) -> str:
+    r"""
     Serialize inline token children into email-safe inline HTML.
 
     Walks the flat token list emitted by the parser adapters. Formatting tokens
     open and close the allowed tags, text-bearing tokens are escaped, and line
-    breaks become a newline (soft) or ``<br>`` (hard). Unknown token types with
+    breaks become a newline (soft) or ``<br>`` (hard). Inline ``$...$`` math is
+    converted to a ``span.math`` wrapper when ``raw`` supplies the parser's raw
+    inline content, which preserves ``\$`` escapes. Unknown token types with
     nested children are serialized recursively; everything else is ignored.
 
     Args:
         children: The ``children`` of a parser ``inline`` token.
+        raw: The inline token's raw content, used to distinguish escaped
+            dollar signs. ``None`` treats every ``$`` as unescaped.
 
     Returns:
         The inline HTML string for the token children.
 
     """
-    html, _ = serialize_inline_with_refs(children)
+    html, _ = serialize_inline_with_refs(children, raw=raw)
     return html
 
 
 def serialize_inline_with_refs(
     children: list[GenericToken],
+    raw: str | None = None,
 ) -> tuple[str, list[InlineRef]]:
     """
     Serialize inline children and record every link and image reference.
@@ -117,18 +130,72 @@ def serialize_inline_with_refs(
 
     Args:
         children: The ``children`` of a parser ``inline`` token.
+        raw: The inline token's raw content, used to pair escaped dollar signs
+            with the text tokens. ``None`` disables escape tracking.
 
     Returns:
         A ``(html, refs)`` tuple: the inline HTML for the token children and the
         references in source order.
 
     """
+    flags = _escape_flags(children, raw)
+    cursor = _EscapeCursor(flags)
     parts: list[str] = []
     refs: list[InlineRef] = []
     open_links: list[InlineRef] = []
     for token in children:
-        _serialize_token(token, parts, refs, open_links)
+        _serialize_token(token, parts, refs, open_links, cursor)
     return "".join(parts), refs
+
+
+class _EscapeCursor:
+    """Consume escaped-dollar flags in source order across text tokens."""
+
+    def __init__(self, flags: list[bool]) -> None:
+        """Store the flags and start at the first one."""
+        self._flags = flags
+        self._index = 0
+
+    def next(self) -> bool:
+        """Return the next flag, or ``False`` when the flags are exhausted."""
+        if self._index < len(self._flags):
+            flag = self._flags[self._index]
+            self._index += 1
+            return flag
+        return False
+
+
+def _escape_flags(
+    children: list[GenericToken],
+    raw: str | None,
+) -> list[bool]:
+    """Return escape flags only when they align with the text dollar count."""
+    if raw is None:
+        return []
+    flags = dollar_escape_flags(raw)
+    if len(flags) != _count_text_dollars(children):
+        return []
+    return flags
+
+
+def _count_text_dollars(children: list[GenericToken]) -> int:
+    """Count dollar signs in the text tokens of an inline token tree."""
+    total = 0
+    for token in children:
+        if token.type == "text":
+            total += token.content.count("$")
+        if token.children:
+            total += _count_text_dollars(token.children)
+    return total
+
+
+def _take_flags(text: str, cursor: _EscapeCursor) -> list[bool]:
+    """Consume one escape flag per dollar sign in ``text``."""
+    flags: list[bool] = []
+    for char in text:
+        if char == "$":
+            flags.append(cursor.next())
+    return flags
 
 
 def _serialize_token(
@@ -136,6 +203,7 @@ def _serialize_token(
     parts: list[str],
     refs: list[InlineRef],
     open_links: list[InlineRef],
+    cursor: _EscapeCursor,
 ) -> None:
     """
     Append the HTML for one inline token and record any reference it starts.
@@ -145,6 +213,7 @@ def _serialize_token(
         parts: Accumulator for the emitted HTML fragments.
         refs: Accumulator for link and image references, in source order.
         open_links: Stack of links whose visible text is still being collected.
+        cursor: Escape-flag cursor shared by every text token in the walk.
 
     """
     token_type = token.type
@@ -180,7 +249,8 @@ def _serialize_token(
     if token_type == "text":
         if open_links:
             open_links[-1].text += token.content
-        parts.append(escape(token.content, quote=False))
+        flags = _take_flags(token.content, cursor)
+        parts.append(render_inline_text(token.content, flags))
         return
 
     if token_type == "code_inline":
@@ -235,4 +305,4 @@ def _serialize_token(
 
     if token.children:
         for child in token.children:
-            _serialize_token(child, parts, refs, open_links)
+            _serialize_token(child, parts, refs, open_links, cursor)

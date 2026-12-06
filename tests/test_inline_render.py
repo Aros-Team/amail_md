@@ -298,6 +298,35 @@ class TestHeadingMixedInline:
         assert elements[0].text == '<a href="https://example.com">our site</a>'
 
 
+class TestInlineMath:
+    """Inline ``$...$`` math joins the inline HTML model as a span."""
+
+    def test_inline_math_renders_span_with_source_tex(self) -> None:
+        """A paragraph keeps prose and adds the math wrapper in place."""
+        elements = _segment(ComrakParser(), "The area is $x^2$.")
+
+        assert len(elements) == 1
+        assert type(elements[0]) is Paragraph
+        assert elements[0].text == (
+            'The area is <span class="math" role="math" '
+            'data-tex="x^2">x<sup>2</sup></span>.'
+        )
+
+    def test_escaped_dollar_stays_literal_in_prose(self) -> None:
+        r"""``\$`` never opens math and renders a literal dollar sign."""
+        elements = _segment(ComrakParser(), r"Price is \$5")
+
+        assert elements[0].text == "Price is $5"
+        assert 'class="math"' not in elements[0].text
+
+    def test_code_span_is_not_scanned_for_math(self) -> None:
+        """Inline code keeps dollar signs verbatim."""
+        elements = _segment(ComrakParser(), "Run `$x^2$` now")
+
+        assert elements[0].text == "Run <code>$x^2$</code> now"
+        assert 'class="math"' not in elements[0].text
+
+
 class TestInlineRefs:
     """The serializer records typed refs with source positions."""
 

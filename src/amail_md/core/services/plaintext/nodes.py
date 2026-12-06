@@ -43,11 +43,13 @@ from amail_md.core.models.email_structure import (
     Image,
     Link,
     List,
+    MathBlock,
     Paragraph,
     Quote,
     Spacer,
     Table,
 )
+from amail_md.core.services.math import math_to_text
 
 from .inline import (
     html_to_text,
@@ -150,6 +152,12 @@ def _render_code(element: Code) -> str:
     if not lines:
         return ""
     return "\n".join(("    " + line.rstrip()) if line.strip() else "" for line in lines)
+
+
+@render_element.register
+def _render_math_block(element: MathBlock) -> str:
+    """Render a display math block as readable linear math."""
+    return wrap_prose(math_to_text(element.tex))
 
 
 @render_element.register

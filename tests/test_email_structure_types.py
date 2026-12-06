@@ -768,3 +768,29 @@ class TestInlineRefsOnTextBlocks:
         ref = InlineRef(kind="image", src="https://example.com/a.png", alt="a")
         heading = Heading(level=2, text="<img>", inline_refs=[ref])
         assert heading.inline_refs == [ref]
+
+
+# ─── MathBlock ────────────────────────────────────────────────────────────────
+
+
+class TestMathBlock:
+    """Tests for the MathBlock email structure type."""
+
+    def test_math_block_can_be_imported(self) -> None:
+        """MathBlock must be importable from the canonical model package."""
+        from amail_md.core.models.email_structure import MathBlock
+
+        assert callable(MathBlock)
+
+    def test_math_block_inherits_from_email_structure(self) -> None:
+        """MathBlock must inherit from EmailStructure."""
+        from amail_md.core.models.email_structure import EmailStructure, MathBlock
+
+        assert issubclass(MathBlock, EmailStructure)
+
+    def test_math_block_has_tex_field(self) -> None:
+        """MathBlock.tex must hold the authored TeX without ``$$``."""
+        from amail_md.core.models.email_structure import MathBlock
+
+        block = MathBlock(tex=r"\frac{a}{b}")
+        assert block.tex == r"\frac{a}{b}"

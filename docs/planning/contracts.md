@@ -466,7 +466,8 @@ assets, stylesheets, scripts or Node/browser work.
 | `MathBlock` | `tex: str` | a paragraph containing only `$$...$$` |
 | `Diagram` | `source: str` | a fence whose info string is `mermaid` |
 
-- `MathBlock.tex` is the exact authored TeX without the surrounding `$$`.
+- `MathBlock.tex` is the exact authored TeX without the surrounding `$$`
+  delimiters; surrounding whitespace and newlines are trimmed.
 - `Diagram.source` is the exact fence body; the parser strips the fence lines.
 - Both are registered in the segmenter builder registry and the MJML render
   registry like every other element. A missing renderer is a hard error.
@@ -516,6 +517,11 @@ Supported TeX subset (whitespace between tokens is insignificant;
 
 Aliases: `\leq` = `\le`, `\geq` = `\ge`, `\neq` = `\ne`. The exact Greek set
 is listed in ADR-017 and the user guide.
+
+In HTML a square root is the Unicode `√` followed by an inline overline span
+around the rendered radicand (for example
+`√<span style="text-decoration:overline">x</span>`). In plaintext the same
+radicand renders `√x`, or `√(x+1)` when compound.
 
 Invalid input:
 
