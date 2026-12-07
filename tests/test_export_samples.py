@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -53,6 +54,37 @@ PASSWORD_SAMPLE_ID = "password-reset"
 
 MATH_SAMPLE_ID = "math"
 
+EMAIL_SAMPLE_IDS = tuple(EMAIL_TYPE_PALETTES)
+
+HERO_IMAGES = {
+    "newsletter": (
+        "https://images.unsplash.com/photo-1497215728101-856f4ea42174"
+        "?auto=format&fit=crop&w=1200&q=70"
+    ),
+    "welcome": (
+        "https://images.unsplash.com/photo-1521737604893-d14cc237f11d"
+        "?auto=format&fit=crop&w=1200&q=70"
+    ),
+    "product-launch": (
+        "https://images.unsplash.com/photo-1497366754035-f200968a6e72"
+        "?auto=format&fit=crop&w=1200&q=70"
+    ),
+    "transactional": (
+        "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d"
+        "?auto=format&fit=crop&w=1200&q=70"
+    ),
+    "event-invite": (
+        "https://images.unsplash.com/photo-1505373877841-8d25f7d46678"
+        "?auto=format&fit=crop&w=1200&q=70"
+    ),
+}
+
+IMAGE_TAG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+
+IMAGE_ALT = re.compile(r'\balt="([^"]*)"', re.IGNORECASE)
+
+IMAGE_SRC = re.compile(r'\bsrc="([^"]*)"', re.IGNORECASE)
+
 COLUMN_CELL_HTML = {
     "gfm-showcase": (
         "<p><strong>Author once.</strong> Keep a single Markdown source for "
@@ -91,6 +123,18 @@ def _sample_by_id(sample_id: str) -> dict[str, Any]:
         if sample["id"] == sample_id:
             return sample
     raise AssertionError(f"missing sample {sample_id}")
+
+
+def _rendered_image_tags(sample_id: str) -> list[str]:
+    """Return the raw ``<img>`` tags rendered for ``sample_id``."""
+    return IMAGE_TAG.findall(_sample_by_id(sample_id)["html"])
+
+
+def _button_pattern(text: str) -> re.Pattern[str]:
+    """Return a pattern matching an inline-block button anchor with ``text``."""
+    return re.compile(
+        r'<a [^>]*style="display:inline-block;[^"]*"[^>]*>' + re.escape(text) + r"</a>"
+    )
 
 
 def test_exporter_exposes_the_documented_functions() -> None:
@@ -135,6 +179,80 @@ def test_email_type_samples_span_distinct_palettes() -> None:
     backgrounds = {str(meta["background_color"]).upper() for meta in metas}
     assert len(accents) >= 5
     assert len(backgrounds) >= 5
+
+
+def test_email_samples_use_hero_images_with_alt_and_https_src() -> None:
+    """Five of the six emails render their authored hero image and alt text."""
+    assert len(HERO_IMAGES) == 5
+    for sample_id, url in HERO_IMAGES.items():
+        tags = _rendered_image_tags(sample_id)
+        hero = next((tag for tag in tags if url in tag), None)
+        assert hero is not None, sample_id
+        alt = IMAGE_ALT.search(hero)
+        src = IMAGE_SRC.search(hero)
+        assert alt is not None, sample_id
+        assert alt.group(1).strip(), sample_id
+        assert src is not None, sample_id
+        assert src.group(1).startswith("https://"), sample_id
+
+
+def test_password_reset_is_the_only_email_without_an_image() -> None:
+    """Password reset stays image-free while the other five use a hero image."""
+    with_images = [
+        sample_id for sample_id in EMAIL_SAMPLE_IDS if _rendered_image_tags(sample_id)
+    ]
+    assert set(with_images) == set(HERO_IMAGES)
+    assert PASSWORD_SAMPLE_ID not in with_images
+
+
+def test_newsletter_renders_two_columns_and_a_table() -> None:
+    """The digest combines two-column cards with a metrics table."""
+    html = _sample_by_id("newsletter")["html"]
+    assert html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
+    assert "<th" in html
+
+
+def test_welcome_renders_a_list_and_a_button() -> None:
+    """The onboarding email keeps its numbered steps and a primary action."""
+    html = _sample_by_id("welcome")["html"]
+    assert "<ol" in html
+    assert _button_pattern("Open the playground").search(html)
+
+
+def test_product_launch_renders_columns_and_a_table() -> None:
+    """The launch email combines benefit columns with a feature table."""
+    html = _sample_by_id("product-launch")["html"]
+    assert html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
+    assert "<th" in html
+
+
+def test_transactional_renders_a_table_and_a_button() -> None:
+    """The receipt renders a line-item table and a tracking action."""
+    html = _sample_by_id("transactional")["html"]
+    assert "<th" in html
+    assert _button_pattern("Track your order").search(html)
+
+
+def test_event_invite_renders_an_agenda_table_and_rsvp_button() -> None:
+    """The invitation renders its agenda as a table plus an RSVP action."""
+    html = _sample_by_id(EVENT_SAMPLE_ID)["html"]
+    assert "<th" in html
+    assert _button_pattern("RSVP").search(html)
+
+
+def test_password_reset_renders_a_button_and_no_image() -> None:
+    """The security email keeps its reset action and stays image-free."""
+    html = _sample_by_id(PASSWORD_SAMPLE_ID)["html"]
+    assert "<img" not in html
+    assert _button_pattern("Reset password").search(html)
+
+
+def test_email_samples_render_clean_without_container_markers() -> None:
+    """Every email lints clean and leaks no authored ``:::`` container marker."""
+    for sample_id in EMAIL_SAMPLE_IDS:
+        sample = _sample_by_id(sample_id)
+        assert sample["warnings"] == [], sample_id
+        assert ":::" not in sample["html"], sample_id
 
 
 def test_every_sample_renders_non_empty_html_and_text() -> None:

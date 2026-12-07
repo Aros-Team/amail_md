@@ -11,6 +11,8 @@ content_width: "620px"
 
 # Introducing the theme editor
 
+![A bright workspace with a long shared table and warm light](https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=70)
+
 One place to set the font, the accent and the width of every email you send.
 
 ::: spacer height="24px"
@@ -28,7 +30,16 @@ One place to set the font, the accent and the width of every email you send.
 
 :::
 
----
+## Feature highlights
+
+| Feature | What it does |
+| :------ | :----------- |
+| Shared palette | One accent, font and width for every message |
+| Live preview | Render the real HTML before you send |
+| Reusable sections | Save and reuse a block across campaigns |
+
+> The theme editor turns a folder of one-off emails into a system the whole
+> team can trust.
 
 [Try the editor](https://example.com/editor){.button}
 

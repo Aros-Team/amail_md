@@ -19,5 +19,12 @@ password with the button below.
 This link expires in 30 minutes and can be used only once. If it has expired,
 request a new one from the sign-in page.
 
-If you didn't request this change, you can safely ignore this email and keep
-your current password. Questions? [Contact support](https://example.com/support).
+::: spacer height="24px"
+:::
+
+**Didn't expect this email?** If you didn't request this change, you can safely
+ignore this email and keep your current password.
+
+---
+
+Questions? [Contact support](https://example.com/support).

@@ -121,25 +121,27 @@ different palettes, plus two neutral technical showcases. Background, ink and
 accent come from each file's theme frontmatter; the heading column names the
 heading font stack.
 
-| Sample | Type | Background | Ink | Accent | Headings |
-| --- | --- | --- | --- | --- | --- |
-| `newsletter` | Monthly digest | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia serif |
-| `welcome` | Onboarding | `#F4F7FB` | `#0F1B2D` | `#D97706` | Georgia serif |
-| `product-launch` | Launch | `#F7F4EE` | `#1F2A24` | `#E76F51` | Helvetica/Arial sans |
-| `transactional` | Receipt | `#FFFFFF` | `#111827` | `#2563EB` | Helvetica/Arial sans |
-| `event-invite` | Invitation | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Georgia serif |
-| `password-reset` | Security | `#F5F5F4` | `#1C1917` | `#65A30D` | Helvetica/Arial sans |
-| `gfm-showcase` | Technical | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia serif |
-| `math` | Technical | `#FFFFFF` | `#151A1A` | `#0F766E` | Georgia serif |
+| Sample | Type | Background | Ink | Accent | Headings | Hero image | Elements demonstrated |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `newsletter` | Monthly digest | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia serif | Office desks (Unsplash) | Two-column "What shipped" cards, pull quote, metrics table, CTA, footer note |
+| `welcome` | Onboarding | `#F4F7FB` | `#0F1B2D` | `#D97706` | Georgia serif | Team collaborating (Unsplash) | Numbered steps, two-column tips, CTA, help link |
+| `product-launch` | Launch | `#F7F4EE` | `#1F2A24` | `#E76F51` | Helvetica/Arial sans | Bright workspace (Unsplash) | Two benefit columns, spec table, quote, primary and secondary CTAs |
+| `transactional` | Receipt | `#FFFFFF` | `#111827` | `#2563EB` | Helvetica/Arial sans | Storefront counter (Unsplash) | Slim hero, line-item table, shipping note, CTA, support link |
+| `event-invite` | Invitation | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Georgia serif | Event stage (Unsplash) | Venue hero, When/Where columns, agenda table, RSVP button, closing note |
+| `password-reset` | Security | `#F5F5F4` | `#1C1917` | `#65A30D` | Helvetica/Arial sans | None | Security copy, reset button, expiry note, divider, support link |
+| `gfm-showcase` | Technical | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia serif | None | GFM inline and block syntax, columns, spacer, code, footnote, CTA |
+| `math` | Technical | `#FFFFFF` | `#151A1A` | `#0F766E` | Georgia serif | None | Inline and display math as email-safe HTML |
 
 Calls to action on dark accents (teal, blue, burgundy) use white button text
 via `{.button color="#FFFFFF"}`; amber, coral and lime keep the default dark
 button text for contrast.
 
-The demo shows the real email elements, not approximations: `gfm-showcase` and
-`product-launch` contain working `::: columns` / `::: column` layouts and
-`::: spacer` blocks, while `math` renders inline and display math as HTML with
-no images or external assets (see
+The demo shows the real email elements, not approximations. The five marketing
+and transactional emails open with a hero image and then combine working
+`::: columns` / `::: column` layouts, `::: spacer` blocks, GFM tables, quotes
+and buttons, while `password-reset` stays image-free and security-focused.
+`gfm-showcase` keeps the neutral technical tour and `math` renders inline and
+display math as HTML with no images or external assets (see
 [`docs/email-structure.md`](../docs/email-structure.md) and
 [`docs/math.md`](../docs/math.md)). The committed fixture is always regenerated
 from those sources with the real library, so the playground reflects actual
@@ -169,10 +171,14 @@ The playground mounts into `<main id="playground">` and is composed from
 DOM-free state/highlight/preview modules plus thin DOM renderers. Its behaviour
 is fixed by the following contract:
 
-- **Sample selector** — a native `<select>` lists the curated samples in fixture
-  order. Choosing one replaces the editor with that sample's Markdown, resets the
-  active tab to **Markdown**, clears the dirty flag and repaints the preview from
-  the fixture. The selected device width is preserved.
+- **Examples strip** — a visible strip of sample chips in fixture order, each
+  showing its label and a palette dot; there is no separate gallery page or
+  route. The strip is a single tab stop with `aria-pressed="true"` on the active
+  chip; a click, Enter/Space on a focused chip, or Arrow/Home/End keys select a
+  sample, and the strip scrolls horizontally on narrow screens. Selecting one
+  replaces the editor with that sample's Markdown, resets the active tab to
+  **Markdown**, clears the dirty flag and repaints the preview from the fixture.
+  The selected device width is preserved.
 - **Editable Markdown** — the left pane is a line-numbered editor. A transparent
   `<textarea>` sits over an escaped, highlighted `<pre>`; both share font metrics
   and scroll position so the caret and the highlight stay aligned. Editing marks
