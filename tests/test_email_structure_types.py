@@ -803,42 +803,32 @@ class TestMathBlock:
         assert PublicMathBlock is MathBlock
 
 
-# ─── Diagram ──────────────────────────────────────────────────────────────────
+# ─── Diagram removal ──────────────────────────────────────────────────────────
 
 
-class TestDiagram:
-    """Tests for the Diagram email structure type."""
+class TestDiagramRemoved:
+    """The Diagram element is gone from the public structure API."""
 
-    def test_diagram_can_be_imported_from_models(self) -> None:
-        """Diagram must be importable from the canonical model package."""
-        from amail_md.core.models.email_structure import Diagram
+    def test_diagram_is_not_exported_from_models(self) -> None:
+        """The canonical model package no longer exposes Diagram."""
+        import amail_md.core.models.email_structure as models
 
-        assert callable(Diagram)
+        assert "Diagram" not in models.__all__
+        assert not hasattr(models, "Diagram")
 
-    def test_diagram_is_re_exported_publicly(self) -> None:
-        """Diagram is importable from the public email_structure package."""
-        from amail_md.core.models.email_structure import Diagram
-        from amail_md.email_structure import Diagram as PublicDiagram
+    def test_diagram_is_not_exported_publicly(self) -> None:
+        """The public email_structure package no longer exposes Diagram."""
+        import amail_md.email_structure as public
 
-        assert PublicDiagram is Diagram
+        assert "Diagram" not in public.__all__
+        assert not hasattr(public, "Diagram")
 
-    def test_diagram_inherits_from_email_structure(self) -> None:
-        """Diagram must inherit from EmailStructure."""
-        from amail_md.core.models.email_structure import Diagram, EmailStructure
+    def test_diagram_modules_are_not_importable(self) -> None:
+        """The diagram model and service modules no longer exist."""
+        import importlib.util
 
-        assert issubclass(Diagram, EmailStructure)
-
-    def test_diagram_has_source_field(self) -> None:
-        """Diagram.source holds the fence body verbatim."""
-        from amail_md.core.models.email_structure import Diagram
-
-        source = "flowchart TD\n  A --> B"
-        diagram = Diagram(source=source)
-        assert diagram.source == source
-
-    def test_diagram_defaults_position_to_zero(self) -> None:
-        """A hand-built Diagram has no source position."""
-        from amail_md.core.models.email_structure import Diagram
-
-        diagram = Diagram(source="flowchart TD\n  A --> B")
-        assert (diagram.line, diagram.column) == (0, 0)
+        for module in (
+            "amail_md.core.models.email_structure.diagram",
+            "amail_md.core.services.diagram",
+        ):
+            assert importlib.util.find_spec(module) is None, module

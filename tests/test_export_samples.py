@@ -19,14 +19,14 @@ EXPECTED_IDS = [
     "welcome",
     "product-launch",
     "gfm-showcase",
-    "math-diagrams",
+    "math",
     "transactional",
     "blank",
 ]
 
 DIRECTIVE_SAMPLE_IDS = ("gfm-showcase", "product-launch")
 
-MATH_DIAGRAM_SAMPLE_ID = "math-diagrams"
+MATH_SAMPLE_ID = "math"
 
 COLUMN_CELL_HTML = {
     "gfm-showcase": (
@@ -160,33 +160,31 @@ def test_directive_samples_text_field_is_rendered_plaintext() -> None:
         assert sample["text"].strip(), sample_id
 
 
-def test_math_diagram_sample_exists_and_renders_without_warnings() -> None:
-    """The math/diagram sample is registered with its label and lints clean."""
-    sample = _sample_by_id(MATH_DIAGRAM_SAMPLE_ID)
-    assert sample["id"] == MATH_DIAGRAM_SAMPLE_ID
-    assert sample["label"] == "Math & diagrams"
+def test_math_sample_exists_and_renders_without_warnings() -> None:
+    """The math sample is registered with its label and lints clean."""
+    sample = _sample_by_id(MATH_SAMPLE_ID)
+    assert sample["id"] == MATH_SAMPLE_ID
+    assert sample["label"] == "Math"
     assert sample["warnings"] == []
 
 
-def test_math_diagram_sample_renders_inline_and_display_math() -> None:
+def test_math_sample_renders_inline_and_display_math() -> None:
     """Inline math keeps its span wrapper and display math its block wrapper."""
-    html = _sample_by_id(MATH_DIAGRAM_SAMPLE_ID)["html"]
+    html = _sample_by_id(MATH_SAMPLE_ID)["html"]
     assert '<span class="math" role="math"' in html
     assert '<div class="math math-display" role="math"' in html
 
 
-def test_math_diagram_sample_renders_a_diagram_with_branch_arrows() -> None:
-    """The flowchart is a presentation table with glyph arrows and labels."""
-    html = _sample_by_id(MATH_DIAGRAM_SAMPLE_ID)["html"]
-    assert '<table role="presentation"' in html
-    assert "◇ Valid?" in html
-    assert "Yes ↓" in html
-    assert "No ↓" in html
+def test_math_sample_has_no_diagram_source() -> None:
+    """The sample demonstrates math only; the Mermaid demo is gone."""
+    markdown = _sample_by_id(MATH_SAMPLE_ID)["markdown"]
+    assert "mermaid" not in markdown.lower()
+    assert "flowchart" not in markdown.lower()
 
 
-def test_math_diagram_sample_body_has_no_assets_or_scripts() -> None:
+def test_math_sample_body_has_no_assets_or_scripts() -> None:
     """The sample body is tables and text only, with no asset elements."""
-    html = _sample_by_id(MATH_DIAGRAM_SAMPLE_ID)["html"]
+    html = _sample_by_id(MATH_SAMPLE_ID)["html"]
     body = html.split("<body", 1)[1]
     assert "<img" not in html
     assert "<svg" not in html
@@ -195,14 +193,13 @@ def test_math_diagram_sample_body_has_no_assets_or_scripts() -> None:
     assert "<style" not in body
 
 
-def test_math_diagram_sample_text_is_readable_math_and_flow() -> None:
-    """The plaintext degrades math to Unicode and keeps diagram edges/labels."""
-    text = _sample_by_id(MATH_DIAGRAM_SAMPLE_ID)["text"]
+def test_math_sample_text_is_readable_math() -> None:
+    """The plaintext degrades math to Unicode without source syntax."""
+    text = _sample_by_id(MATH_SAMPLE_ID)["text"]
     assert "x²" in text
     assert "a/b" in text
     assert "√" in text
-    assert "Valid? → Send (Yes)" in text
-    assert "Valid? → Fix (No)" in text
+    assert "$" not in text
 
 
 def test_every_sample_markdown_has_theme_only_frontmatter() -> None:

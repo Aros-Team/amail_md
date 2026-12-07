@@ -9,10 +9,10 @@ border_radius: "10px"
 content_width: "600px"
 ---
 
-# Math & diagrams
+# Math
 
-Math and flow diagrams render as email-safe HTML: no images, no SVG and no
-external assets. Everything below is text, nested tables and Unicode glyphs.
+Math renders as email-safe HTML: no images, no SVG and no external assets.
+Everything below is text, nested tables and Unicode glyphs.
 
 ## Inline and display math
 
@@ -24,15 +24,4 @@ $$
 x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
 $$
 
-## A decision flow
-
-```mermaid
-flowchart TD
-  A[Start] --> B{Valid?}
-  B -->|Yes| C[Send]
-  B -->|No| D[Fix]
-```
-
-When the request is valid, send it. Otherwise, fix the input and try again.
-Read the [math and diagrams guide](https://example.com/math-and-diagrams) for
-the supported syntax.
+Read the [math guide](https://example.com/math) for the supported syntax.

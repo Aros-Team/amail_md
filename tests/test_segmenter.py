@@ -11,9 +11,9 @@ AAA pattern: Arrange -> Act -> Assert.
 
 from __future__ import annotations
 
+from amail_md import markdown_to_email
 from amail_md.core.models.email_structure.code import Code
 from amail_md.core.models.email_structure.columns import Columns
-from amail_md.core.models.email_structure.diagram import Diagram
 from amail_md.core.models.email_structure.math import MathBlock
 from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.services.segmenter.engine import segment
@@ -136,26 +136,36 @@ class TestDisplayMathSegmentation:
         assert elements[0].text == "a $$x^2$$ b"
 
 
-class TestFenceDispatch:
-    """A ``mermaid`` fence builds a Diagram; other fences build Code."""
+class TestMermaidFenceIsCode:
+    """A ``mermaid`` fence is ordinary ``Code``, never a ``Diagram`` element."""
 
-    def test_mermaid_fence_builds_diagram(self) -> None:
-        """A valid ``mermaid`` fence becomes a Diagram, not Code."""
+    def test_mermaid_fence_builds_code_with_language(self) -> None:
+        """A ``mermaid`` fence keeps its language and body as a Code element."""
         elements = _segment(ComrakParser(), "```mermaid\nflowchart TD\n  A --> B\n```")
 
         assert len(elements) == 1
-        assert type(elements[0]) is Diagram
-
-    def test_invalid_mermaid_fence_builds_plain_code(self) -> None:
-        """Unsupported Mermaid falls back to Code with no language."""
-        elements = _segment(
-            ComrakParser(),
-            "```mermaid\nflowchart XY\n  A --> B\n```",
-        )
-
-        assert len(elements) == 1
         assert type(elements[0]) is Code
-        assert elements[0].language is None
+        assert elements[0].language == "mermaid"
+        assert elements[0].code == "flowchart TD\n  A --> B\n"
+
+    def test_mermaid_fence_renders_plain_pre_code(self) -> None:
+        """The rendered HTML is a plain ``<pre><code>``, not a diagram table."""
+        result = markdown_to_email("```mermaid\nflowchart TD\n  A --> B\n```")
+
+        assert "<pre><code" in result["html"]
+        assert '<code class="mermaid">' in result["html"]
+        assert '<table role="presentation"' not in result["html"]
+        assert "↓" not in result["html"]
+        assert "→" not in result["html"]
+
+    def test_mermaid_fence_keeps_standard_unsupported_language_warnings(self) -> None:
+        """Like any unknown language, ``mermaid`` warns about lint/highlight."""
+        result = markdown_to_email("```mermaid\nflowchart TD\n  A --> B\n```")
+
+        assert [warning.code for warning in result["warnings"]] == [
+            "CODE_BLOCK_UNSUPPORTED",
+            "CODE_HIGHLIGHT_UNSUPPORTED_LANGUAGE",
+        ]
 
     def test_non_mermaid_fence_builds_code(self) -> None:
         """A non-mermaid fence keeps its language and Code element."""

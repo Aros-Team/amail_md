@@ -71,10 +71,10 @@ SAMPLES: tuple[SampleSpec, ...] = (
         "Every supported GFM inline and block construct in a single document.",
     ),
     SampleSpec(
-        "math-diagrams",
-        "Math & diagrams",
-        "Inline and display math plus a Mermaid decision flowchart, all rendered "
-        "as email-safe tables and Unicode glyphs.",
+        "math",
+        "Math",
+        "Inline and display math rendered as email-safe HTML with no images, "
+        "SVG or external assets.",
     ),
     SampleSpec(
         "transactional",

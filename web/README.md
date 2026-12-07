@@ -118,12 +118,12 @@ library and writes `src/data/samples.generated.json`; the typed loader in
 
 The demo shows the real email elements, not approximations: `gfm-showcase` and
 `product-launch` contain working `::: columns` / `::: column` layouts and
-`::: spacer` blocks, while `math-diagrams` renders inline and display math plus
-a Mermaid flowchart as tables and Unicode glyphs, with no images or external
-assets (see [`docs/email-structure.md`](../docs/email-structure.md) and
-[`docs/math-and-diagrams.md`](../docs/math-and-diagrams.md)). The committed
-fixture is always regenerated from those sources with the real library, so the
-playground reflects actual renderer output instead of a hand-written table.
+`::: spacer` blocks, while `math` renders inline and display math as HTML with
+no images or external assets (see
+[`docs/email-structure.md`](../docs/email-structure.md) and
+[`docs/math.md`](../docs/math.md)). The committed fixture is always regenerated
+from those sources with the real library, so the playground reflects actual
+renderer output instead of a hand-written table.
 
 Each sample's `text` field is the rendered plaintext produced by the library
 (72-column prose, links as `text (URL)`, tab-separated tables, indented code),
