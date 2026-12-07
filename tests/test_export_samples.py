@@ -206,12 +206,29 @@ THEME_KEYS = {
     "background_color",
     "surface_color",
     "text_color",
+    "muted_color",
+    "heading_color",
     "border_color",
     "code_background",
+    "quote_background",
+    "quote_border_color",
     "accent_color",
+    "h1_size",
     "border_radius",
     "content_width",
     "resources-origin",
+}
+
+BANKING_DARK_TOKENS = {
+    "background_color": "#060B14",
+    "surface_color": "#0B1220",
+    "border_color": "#1E293B",
+    "code_background": "#111C2E",
+    "heading_color": "#E5E7EB",
+    "muted_color": "#94A3B8",
+    "quote_background": "#111C2E",
+    "quote_border_color": "#38BDF8",
+    "h1_size": "28px",
 }
 
 
@@ -298,6 +315,43 @@ def test_banking_code_keeps_its_dark_card_border_and_code_background() -> None:
     assert meta["surface_color"] == "#0B1220"
     assert meta["border_color"] == "#1E293B"
     assert meta["code_background"] == "#111C2E"
+
+
+def test_banking_code_overrides_the_dark_ink_and_callout_tokens() -> None:
+    """The dark sample restates every token that defaults to a light value."""
+    meta = _sample_by_id("banking-code")["meta"]
+    for key, value in BANKING_DARK_TOKENS.items():
+        assert meta[key] == value, key
+
+
+def test_banking_code_renders_a_light_heading_on_the_dark_card() -> None:
+    """The h1 uses the dark-theme heading color and the compact 28px size."""
+    html = _sample_by_id("banking-code")["html"]
+    heading = (
+        "font-size:28px;font-weight:bold;line-height:1.25;"
+        "text-align:left;color:#E5E7EB;"
+    )
+    assert heading in html
+    assert ">Your sign-in code</h1>" in html
+
+
+def test_banking_code_renders_the_security_callout_on_dark_surfaces() -> None:
+    """The blockquote is painted #111C2E with a #38BDF8 left border."""
+    html = _sample_by_id("banking-code")["html"]
+    assert "background:#111C2E;border-left:4px solid #38BDF8;" in html
+    assert "Security check:" in html
+
+
+def test_invoice_heading_uses_the_compact_h1_size() -> None:
+    """The invoice title drops to 28px so the number never wraps mid-token."""
+    sample = _sample_by_id("invoice")
+    assert sample["meta"]["h1_size"] == "28px"
+    heading = (
+        "font-size:28px;font-weight:bold;line-height:1.25;"
+        "text-align:left;color:#111827;"
+    )
+    assert heading in sample["html"]
+    assert ">Invoice #INV-2041</h1>" in sample["html"]
 
 
 def test_email_samples_use_self_hosted_hero_images_with_alt() -> None:
@@ -628,11 +682,14 @@ def test_committed_fixture_renders_the_theme_v2_card() -> None:
 
 
 def test_committed_fixture_renders_the_theme_v2_typography() -> None:
-    """Every committed sample uses the 16px body and 32px h1 scale."""
+    """Every committed sample uses the 16px body and the intended h1 scale."""
+    compact_h1 = {"banking-code", "invoice"}
     for sample in _committed_payload()["samples"]:
         html = sample["html"]
         assert "font-size:16px" in html, sample["id"]
-        assert "font-size:32px" in html, sample["id"]
+        compact = sample["id"] in compact_h1
+        expected_h1 = "font-size:28px" if compact else "font-size:32px"
+        assert expected_h1 in html, sample["id"]
 
 
 def test_committed_fixture_renders_the_table_header_background() -> None:

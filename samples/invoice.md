@@ -6,6 +6,7 @@ background_color: "#FFFFFF"
 surface_color: "#FFFFFF"
 text_color: "#111827"
 accent_color: "#B45309"
+h1_size: "28px"
 border_radius: "6px"
 content_width: "600px"
 ---

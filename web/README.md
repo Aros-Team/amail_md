@@ -129,6 +129,18 @@ borders, `#F9FAFB` table headers and quote callouts, `#F3F4F6` code and
 `#0F766E` accents. The full token list and rendering semantics are in
 [`docs/planning/contracts.md`](../docs/planning/contracts.md#theme-v2).
 
+#### Dark theme overrides
+
+A dark sample must restate the ink tokens that default to light values, or
+headings and callouts disappear against the card. `banking-code` sets
+`heading_color: "#E5E7EB"` and `muted_color: "#94A3B8"` for legible headings
+and secondary copy, and repaints the security callout with
+`quote_background: "#111C2E"` and `quote_border_color: "#38BDF8"` on top of a
+`code_background: "#111C2E"` code surface. It also lowers `h1_size` to `28px`
+so the title fits the darker, tighter layout. Keep these overrides alongside
+`background_color`, `surface_color` and `border_color`; changing only the
+surfaces leaves the default light heading and quote colors behind.
+
 ### Demo images
 
 The sample hero images are committed as JPEG files under `web/public/images/`
