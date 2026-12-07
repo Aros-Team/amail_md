@@ -294,13 +294,13 @@
 - status: active
 - value: el playground demuestra de un vistazo que amail-md sirve para correos reales distintos, no para una sola plantilla con el mismo color.
 - acceptance:
-  - Al menos 5 tipos de correo distintos (newsletter, welcome, product launch, transactional, event invite, password reset) con paletas claramente diferentes: fondo, tinta, acento y fuentes de titular.
+  - Al menos 5 utilidades reales con **estructuras distintas**: account activation, banking code, invoice, bank statement y password reset; más newsletter, event invite y product launch. Paletas y fuentes distintas.
   - Los samples técnicos (GFM y Math) se mantienen como referencia neutra.
   - Cada sample tiene contenido propio y presentable, sin warnings, con enlaces absolutos https.
   - El fixture se regenera; tests verifican el número de samples y que hay ≥5 acentos distintos; web tests/build/link check verdes.
   - El playground muestra una tira visible de ejemplos con punto de paleta; no existe una página ni un módulo aparte de galería.
-  - Los seis correos usan imágenes reales con alt, guardadas en `web/public/images/` y servidas por el propio sitio mediante `resources-origin`; mezcla más rica de elementos (columnas, tablas, citas, botones, listas, espaciadores).
-  - Cada correo usa una pareja tipográfica distinta (cuerpo y titulares), con overrides `h1`/`h2` visibles.
+  - Las plantillas utilitarias no comparten layout: activation centrada, banking code con bloque de código oscuro, invoice con tablas y totales, bank statement con resumen y movimientos.
+  - Las imágenes viven en `web/public/images/`, se sirven con `resources-origin` y tienen alt; cada correo usa una pareja tipográfica distinta.
   - Capturas de al menos 3 ejemplos con paletas diferentes.
 - open questions:
   - Resuelto: 6 tipos (newsletter, welcome, product launch, transactional, event invite, password reset) + GFM y Math técnicos.

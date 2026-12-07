@@ -302,11 +302,11 @@ describe("example strip selection", () => {
 
     const selected = selectSample(
       initial,
-      makeSample({ id: "welcome", label: "Welcome" }),
+      makeSample({ id: "event-invite", label: "Event invite" }),
     );
     const active = items.find((item) => item.id === selected.sampleId);
 
-    expect(active?.label).toBe("Welcome");
+    expect(active?.label).toBe("Event invite");
   });
 });
 

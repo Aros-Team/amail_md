@@ -91,32 +91,38 @@ never `body`.
 
 ### Sample email typography
 
-The eight playground samples deliberately use different email-safe font stacks,
+The ten playground samples deliberately use different email-safe font stacks,
 so the per-sample theme frontmatter is visible in the preview. Every stack is a
 system font family and downloads no web font.
 
 | Sample | Body (`font_family`) | `h1` | `h2` |
 | --- | --- | --- | --- |
 | `newsletter` | Georgia, 'Times New Roman', serif | Georgia, 'Times New Roman', serif | Georgia, 'Times New Roman', serif |
-| `welcome` | Verdana, Geneva, sans-serif | 'Palatino Linotype', 'Book Antiqua', Palatino, serif | 'Palatino Linotype', Palatino, serif |
-| `product-launch` | 'Trebuchet MS', Helvetica, Arial, sans-serif | 'Arial Black', 'Arial Bold', Arial, sans-serif | 'Trebuchet MS', Helvetica, sans-serif |
-| `transactional` | 'Courier New', Courier, monospace | Verdana, Geneva, sans-serif | Verdana, Geneva, sans-serif |
-| `event-invite` | 'Palatino Linotype', 'Book Antiqua', Palatino, serif | 'Times New Roman', Times, serif | 'Palatino Linotype', Palatino, serif |
+| `account-activation` | Verdana, Geneva, sans-serif | 'Palatino Linotype', 'Book Antiqua', Palatino, serif | 'Palatino Linotype', Palatino, serif |
+| `banking-code` | 'Courier New', Courier, monospace | 'Trebuchet MS', Helvetica, sans-serif | 'Courier New', Courier, monospace |
+| `invoice` | 'Courier New', Courier, monospace | Verdana, Geneva, sans-serif | Verdana, Geneva, sans-serif |
+| `bank-statement` | Tahoma, Verdana, 'Segoe UI', sans-serif | Verdana, Geneva, sans-serif | Verdana, Geneva, sans-serif |
 | `password-reset` | Tahoma, Verdana, 'Segoe UI', sans-serif | 'Lucida Sans Unicode', 'Lucida Grande', Geneva, sans-serif | Tahoma, Verdana, sans-serif |
+| `event-invite` | 'Palatino Linotype', 'Book Antiqua', Palatino, serif | 'Times New Roman', Times, serif | 'Palatino Linotype', Palatino, serif |
+| `product-launch` | 'Trebuchet MS', Helvetica, Arial, sans-serif | 'Arial Black', 'Arial Bold', Arial, sans-serif | 'Trebuchet MS', Helvetica, sans-serif |
 | `gfm-showcase` | 'Courier New', Courier, monospace | 'Trebuchet MS', Helvetica, sans-serif | 'Trebuchet MS', Helvetica, sans-serif |
 | `math` | Georgia, 'Times New Roman', serif | Georgia, 'Times New Roman', serif | Georgia, 'Times New Roman', serif |
 
 `h1_font_family` and `h2_font_family` are set explicitly whenever a heading pair
-differs from the body stack.
+differs from the body stack. `banking-code` sets only `h1_font_family`, so its
+`h2` inherits the Courier body stack.
 
 ### Demo images
 
 The sample hero images are committed as JPEG files under `web/public/images/`
-(`newsletter.jpg`, `welcome.jpg`, `product-launch.jpg`, `transactional.jpg`,
-`event-invite.jpg` and `password-reset.jpg`). Each sample references its image
-with a relative path (`images/newsletter.jpg`) and sets
+(`newsletter.jpg`, `account-activation.jpg`, `product-launch.jpg`,
+`event-invite.jpg` and `password-reset.jpg`). Each sample that shows a hero
+references it with a relative path (`images/newsletter.jpg`) and sets
 `resources-origin: "/amail_md/"` in its frontmatter, so the library rewrites the
 `src` to `/amail_md/images/newsletter.jpg` to match the GitHub Pages base.
+`account-activation` reuses the former onboarding photo. The four utility
+layouts without a hero (`banking-code`, `invoice`, `bank-statement`) ship no
+image and set no `resources-origin`.
 
 Vite copies `web/public/` verbatim into the build root, so the same files land in
 `site/images/` and the built playground resolves them without a third-party
@@ -149,36 +155,48 @@ add a UI framework or CSS framework.
 
 ## Samples
 
-The first paint and outage fallback come from eight curated Markdown files in
+The first paint and outage fallback come from ten curated Markdown files in
 `samples/` at the repository root. A Python exporter renders them with the real
 library and writes `src/data/samples.generated.json`; the typed loader in
 `src/data/samples.ts` exposes them as `samples`, `DEFAULT_SAMPLE_ID` and
 `getSample(id)`.
 
-The gallery ships eight samples: six real email types with deliberately
-different palettes, plus two neutral technical showcases. Background, ink and
-accent come from each file's theme frontmatter; the heading column names the
-heading font stack.
+The gallery ships ten samples in a fixed order: five **utility** emails with
+genuinely different transactional layouts, three **marketing** emails that stay
+hero-led, and two neutral **technical** showcases. Background, ink and accent
+come from each file's theme frontmatter; the fonts column names the body and
+heading stacks.
 
-| Sample | Type | Background | Ink | Accent | Headings | Hero image | Elements demonstrated |
+| Sample | Type | Structure | Background | Ink | Accent | Fonts | Hero image |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `newsletter` | Monthly digest | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia serif | `images/newsletter.jpg` (office desks) | Two-column "What shipped" cards, pull quote, metrics table, CTA, footer note |
-| `welcome` | Onboarding | `#F4F7FB` | `#0F1B2D` | `#D97706` | Palatino serif | `images/welcome.jpg` (team collaborating) | Numbered steps, two-column tips, CTA, help link |
-| `product-launch` | Launch | `#F7F4EE` | `#1F2A24` | `#E76F51` | Arial Black + Trebuchet | `images/product-launch.jpg` (bright workspace) | Two benefit columns, spec table, quote, primary and secondary CTAs |
-| `transactional` | Receipt | `#FFFFFF` | `#111827` | `#2563EB` | Verdana sans | `images/transactional.jpg` (storefront counter) | Slim hero, line-item table, shipping note, CTA, support link |
-| `event-invite` | Invitation | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Times + Palatino serif | `images/event-invite.jpg` (event stage) | Venue hero, When/Where columns, agenda table, RSVP button, closing note |
-| `password-reset` | Security | `#F5F5F4` | `#1C1917` | `#65A30D` | Lucida + Tahoma sans | `images/password-reset.jpg` (security lock) | Security copy, reset button, expiry note, divider, support link |
-| `gfm-showcase` | Technical | `#FAFAF8` | `#151A1A` | `#0F766E` | Trebuchet sans | None | GFM inline and block syntax, columns, spacer, code, footnote, CTA |
-| `math` | Technical | `#FFFFFF` | `#151A1A` | `#0F766E` | Georgia serif | None | Inline and display math as email-safe HTML |
+| `newsletter` | Marketing — editorial digest | Hero, two-column "What shipped", pull quote, metrics table, CTA, footer note | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | `images/newsletter.jpg` (office desks) |
+| `account-activation` | Utility — activation | Hero, single centered column, intro, activate CTA, fallback link, expiry note; no columns, no table | `#F4F7FB` | `#0F1B2D` | `#2563EB` | Verdana body, Palatino headings | `images/account-activation.jpg` (team at a laptop) |
+| `banking-code` | Utility — one-time code | Dark theme, heading, intro, plain fenced six-digit code, expiry, blockquote security warning, support link; no image, table or columns | `#0B1220` | `#E5E7EB` | `#38BDF8` | Courier New body, Trebuchet h1 | None |
+| `invoice` | Utility — invoice | Invoice number, two-column Bill to / Payment, line-item table with right-aligned amounts, total row, Paid note, download button; no image | `#FFFFFF` | `#111827` | `#B45309` | Courier New body, Verdana headings | None |
+| `bank-statement` | Utility — statement | Period heading, two-column opening/closing balance, transactions table with right-aligned amounts, view-statement button, security note; no image | `#F8FAFC` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | None |
+| `password-reset` | Utility — security | Hero, reset button, expiry note, divider, safety note, support link; no columns, no table | `#F5F5F4` | `#1C1917` | `#65A30D` | Tahoma body, Lucida h1 | `images/password-reset.jpg` (padlock) |
+| `event-invite` | Marketing — invitation | Hero, When/Where columns, agenda table, RSVP button, closing note | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Palatino body, Times h1 | `images/event-invite.jpg` (event stage) |
+| `product-launch` | Marketing — launch | Hero, benefit columns, feature table, quote, primary and secondary CTAs | `#F7F4EE` | `#1F2A24` | `#E76F51` | Trebuchet body, Arial Black h1 | `images/product-launch.jpg` (bright workspace) |
+| `gfm-showcase` | Technical — reference | GFM inline and block syntax, columns, spacer, code, footnote, CTA | `#FAFAF8` | `#151A1A` | `#0F766E` | Courier New body, Trebuchet headings | None |
+| `math` | Technical — reference | Inline and display math as email-safe HTML | `#FFFFFF` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | None |
 
-Calls to action on dark accents (teal, blue, burgundy) use white button text
-via `{.button color="#FFFFFF"}`; amber, coral and lime keep the default dark
-button text for contrast.
+The **utility** layouts are the point of the gallery: `account-activation` is a
+single centered column, `banking-code` is a dark code-first message,
+`invoice` and `bank-statement` are data tables with a two-column summary, and
+`password-reset` is a minimal security note. The **marketing** samples
+(`newsletter`, `event-invite`, `product-launch`) keep the hero-plus-columns
+structure, and the **technical** references (`gfm-showcase`, `math`) tour the
+renderer primitives.
 
-The demo shows the real email elements, not approximations. All six email types
-open with a self-hosted hero image under `web/public/images/` and then combine
-working `::: columns` / `::: column` layouts, `::: spacer` blocks, GFM tables,
-quotes and buttons. `gfm-showcase` keeps the neutral technical tour and `math`
+Calls to action on dark accents (teal, blue, amber `#B45309`, burgundy,
+emerald) use white button text via `{.button color="#FFFFFF"}`; coral and lime
+keep the default dark button text for contrast.
+
+The demo shows the real email elements, not approximations. The hero samples
+open with a self-hosted image under `web/public/images/` and combine working
+`::: columns` / `::: column` layouts, `::: spacer` blocks, GFM tables, quotes,
+fenced code and buttons; the table-only utilities show right-aligned amounts
+without any image. `gfm-showcase` keeps the neutral technical tour and `math`
 renders inline and display math as HTML with no images or external assets (see
 [`docs/email-structure.md`](../docs/email-structure.md) and
 [`docs/math.md`](../docs/math.md)). The committed fixture is always regenerated

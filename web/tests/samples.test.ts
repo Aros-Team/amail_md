@@ -11,8 +11,8 @@ import {
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 describe("samples fixture", () => {
-  it("exposes eight samples", () => {
-    expect(samples).toHaveLength(8);
+  it("exposes ten samples", () => {
+    expect(samples).toHaveLength(10);
   });
 
   it("has unique ids", () => {
@@ -70,7 +70,7 @@ describe("exampleItems", () => {
   it("projects one chip per sample in fixture order", () => {
     const items = exampleItems(samples);
 
-    expect(items).toHaveLength(8);
+    expect(items).toHaveLength(10);
     expect(items.map((item) => item.id)).toEqual(samples.map((sample) => sample.id));
     expect(items.map((item) => item.label)).toEqual(
       samples.map((sample) => sample.label),

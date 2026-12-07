@@ -55,21 +55,34 @@ SAMPLES: tuple[SampleSpec, ...] = (
         "metrics table and a call to action.",
     ),
     SampleSpec(
-        "welcome",
-        "Welcome",
-        "An onboarding email that greets a new user and points to the first " "steps.",
+        "account-activation",
+        "Account activation",
+        "A single-column activation email with a hero image, an activate "
+        "button, a fallback link and an expiry note.",
     ),
     SampleSpec(
-        "product-launch",
-        "Product launch",
-        "A launch announcement with a two-column benefit table and primary "
-        "and secondary actions.",
+        "banking-code",
+        "Banking code",
+        "A dark one-time-code email with a fenced code block, an expiry, a "
+        "security warning and a support link.",
     ),
     SampleSpec(
-        "transactional",
-        "Transactional",
-        "An order receipt with a right-aligned line-item table and a "
-        "follow-up support link.",
+        "invoice",
+        "Invoice",
+        "An invoice with Bill to / Payment columns, a right-aligned "
+        "line-item table, a total row and a download button.",
+    ),
+    SampleSpec(
+        "bank-statement",
+        "Bank statement",
+        "A statement with opening and closing balances, a right-aligned "
+        "transactions table and a view-statement button.",
+    ),
+    SampleSpec(
+        "password-reset",
+        "Password reset",
+        "A security email with a reset button, the link expiry and a safety "
+        "note for unexpected requests.",
     ),
     SampleSpec(
         "event-invite",
@@ -78,10 +91,10 @@ SAMPLES: tuple[SampleSpec, ...] = (
         "and a closing note.",
     ),
     SampleSpec(
-        "password-reset",
-        "Password reset",
-        "A security email with a reset button, the link expiry and a safety "
-        "note for unexpected requests.",
+        "product-launch",
+        "Product launch",
+        "A launch announcement with a two-column benefit table and primary "
+        "and secondary actions.",
     ),
     SampleSpec(
         "gfm-showcase",

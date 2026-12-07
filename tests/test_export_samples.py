@@ -17,33 +17,39 @@ from amail_md.core.services.configurer.engine import parse_frontmatter
 
 EXPECTED_IDS = [
     "newsletter",
-    "welcome",
-    "product-launch",
-    "transactional",
-    "event-invite",
+    "account-activation",
+    "banking-code",
+    "invoice",
+    "bank-statement",
     "password-reset",
+    "event-invite",
+    "product-launch",
     "gfm-showcase",
     "math",
 ]
 
 EXPECTED_LABELS = {
     "newsletter": "Newsletter",
-    "welcome": "Welcome",
-    "product-launch": "Product launch",
-    "transactional": "Transactional",
-    "event-invite": "Event invite",
+    "account-activation": "Account activation",
+    "banking-code": "Banking code",
+    "invoice": "Invoice",
+    "bank-statement": "Bank statement",
     "password-reset": "Password reset",
+    "event-invite": "Event invite",
+    "product-launch": "Product launch",
     "gfm-showcase": "GFM showcase",
     "math": "Math",
 }
 
 EMAIL_TYPE_PALETTES = {
     "newsletter": {"accent_color": "#0F766E", "background_color": "#FAFAF8"},
-    "welcome": {"accent_color": "#D97706", "background_color": "#F4F7FB"},
-    "product-launch": {"accent_color": "#E76F51", "background_color": "#F7F4EE"},
-    "transactional": {"accent_color": "#2563EB", "background_color": "#FFFFFF"},
-    "event-invite": {"accent_color": "#9F1239", "background_color": "#FBF6F0"},
+    "account-activation": {"accent_color": "#2563EB", "background_color": "#F4F7FB"},
+    "banking-code": {"accent_color": "#38BDF8", "background_color": "#0B1220"},
+    "invoice": {"accent_color": "#B45309", "background_color": "#FFFFFF"},
+    "bank-statement": {"accent_color": "#047857", "background_color": "#F8FAFC"},
     "password-reset": {"accent_color": "#65A30D", "background_color": "#F5F5F4"},
+    "event-invite": {"accent_color": "#9F1239", "background_color": "#FBF6F0"},
+    "product-launch": {"accent_color": "#E76F51", "background_color": "#F7F4EE"},
 }
 
 DIRECTIVE_SAMPLE_IDS = ("gfm-showcase", "product-launch")
@@ -62,16 +68,19 @@ RESOURCES_ORIGIN = "/amail_md/"
 # ``resources-origin`` to the GitHub Pages base.
 LOCAL_IMAGES = {
     "newsletter": "images/newsletter.jpg",
-    "welcome": "images/welcome.jpg",
-    "product-launch": "images/product-launch.jpg",
-    "transactional": "images/transactional.jpg",
-    "event-invite": "images/event-invite.jpg",
+    "account-activation": "images/account-activation.jpg",
     "password-reset": "images/password-reset.jpg",
+    "event-invite": "images/event-invite.jpg",
+    "product-launch": "images/product-launch.jpg",
 }
 
 RESOLVED_IMAGES = {
     sample_id: f"/amail_md/{path}" for sample_id, path in LOCAL_IMAGES.items()
 }
+
+IMAGE_SAMPLE_IDS = tuple(LOCAL_IMAGES)
+
+NO_IMAGE_SAMPLE_IDS = ("banking-code", "invoice", "bank-statement")
 
 IMAGES_DIR = Path(__file__).resolve().parents[1] / "web" / "public" / "images"
 
@@ -82,30 +91,40 @@ EMAIL_TYPOGRAPHY = {
         "h1_font_family": "Georgia, 'Times New Roman', serif",
         "h2_font_family": "Georgia, 'Times New Roman', serif",
     },
-    "welcome": {
+    "account-activation": {
         "font_family": "Verdana, Geneva, sans-serif",
         "h1_font_family": "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
         "h2_font_family": "'Palatino Linotype', Palatino, serif",
     },
-    "product-launch": {
-        "font_family": "'Trebuchet MS', Helvetica, Arial, sans-serif",
-        "h1_font_family": "'Arial Black', 'Arial Bold', Arial, sans-serif",
-        "h2_font_family": "'Trebuchet MS', Helvetica, sans-serif",
+    "banking-code": {
+        "font_family": "'Courier New', Courier, monospace",
+        "h1_font_family": "'Trebuchet MS', Helvetica, sans-serif",
+        "h2_font_family": "'Courier New', Courier, monospace",
     },
-    "transactional": {
+    "invoice": {
         "font_family": "'Courier New', Courier, monospace",
         "h1_font_family": "Verdana, Geneva, sans-serif",
         "h2_font_family": "Verdana, Geneva, sans-serif",
+    },
+    "bank-statement": {
+        "font_family": "Tahoma, Verdana, 'Segoe UI', sans-serif",
+        "h1_font_family": "Verdana, Geneva, sans-serif",
+        "h2_font_family": "Verdana, Geneva, sans-serif",
+    },
+    "password-reset": {
+        "font_family": "Tahoma, Verdana, 'Segoe UI', sans-serif",
+        "h1_font_family": "'Lucida Sans Unicode', 'Lucida Grande', Geneva, sans-serif",
+        "h2_font_family": "Tahoma, Verdana, sans-serif",
     },
     "event-invite": {
         "font_family": "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
         "h1_font_family": "'Times New Roman', Times, serif",
         "h2_font_family": "'Palatino Linotype', Palatino, serif",
     },
-    "password-reset": {
-        "font_family": "Tahoma, Verdana, 'Segoe UI', sans-serif",
-        "h1_font_family": "'Lucida Sans Unicode', 'Lucida Grande', Geneva, sans-serif",
-        "h2_font_family": "Tahoma, Verdana, sans-serif",
+    "product-launch": {
+        "font_family": "'Trebuchet MS', Helvetica, Arial, sans-serif",
+        "h1_font_family": "'Arial Black', 'Arial Bold', Arial, sans-serif",
+        "h2_font_family": "'Trebuchet MS', Helvetica, sans-serif",
     },
     "gfm-showcase": {
         "font_family": "'Courier New', Courier, monospace",
@@ -120,10 +139,11 @@ EMAIL_TYPOGRAPHY = {
 }
 
 CONTRASTING_PAIR_IDS = (
-    "welcome",
-    "product-launch",
+    "account-activation",
+    "banking-code",
     "event-invite",
     "password-reset",
+    "product-launch",
 )
 
 IMAGE_TAG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
@@ -195,7 +215,7 @@ def test_build_payload_is_deterministic() -> None:
     assert exporter.build_payload() == exporter.build_payload()
 
 
-def test_build_payload_lists_the_eight_samples_in_fixed_order() -> None:
+def test_build_payload_lists_the_ten_samples_in_fixed_order() -> None:
     """The payload has schema version 1 and the fixed curated order."""
     payload = exporter.build_payload()
     assert payload["schemaVersion"] == 1
@@ -220,7 +240,7 @@ def test_email_type_samples_use_the_approved_palettes() -> None:
 
 
 def test_email_type_samples_span_distinct_palettes() -> None:
-    """The six email types use at least five accents and five backgrounds."""
+    """The eight email types use at least five accents and five backgrounds."""
     metas = [_sample_by_id(sample_id)["meta"] for sample_id in EMAIL_TYPE_PALETTES]
     accents = {str(meta["accent_color"]).upper() for meta in metas}
     backgrounds = {str(meta["background_color"]).upper() for meta in metas}
@@ -229,7 +249,7 @@ def test_email_type_samples_span_distinct_palettes() -> None:
 
 
 def test_email_samples_use_self_hosted_hero_images_with_alt() -> None:
-    """Every email renders its local hero image with a descriptive alt."""
+    """Every hero sample renders its local image with a descriptive alt."""
     for sample_id, expected_src in RESOLVED_IMAGES.items():
         tags = _rendered_image_tags(sample_id)
         hero = next((tag for tag in tags if f'src="{expected_src}"' in tag), None)
@@ -242,10 +262,17 @@ def test_email_samples_use_self_hosted_hero_images_with_alt() -> None:
 
 
 def test_email_samples_resolve_images_through_resources_origin() -> None:
-    """Each email exposes the Pages base as its resources origin."""
-    for sample_id in EMAIL_SAMPLE_IDS:
+    """Each hero sample exposes the Pages base as its resources origin."""
+    for sample_id in IMAGE_SAMPLE_IDS:
         meta = _sample_by_id(sample_id)["meta"]
         assert meta["resources_origin"] == RESOURCES_ORIGIN, sample_id
+
+
+def test_utility_samples_without_images_do_not_set_a_resources_origin() -> None:
+    """The image-less utilities ship no needless Pages base override."""
+    for sample_id in NO_IMAGE_SAMPLE_IDS:
+        meta = _sample_by_id(sample_id)["meta"]
+        assert meta["resources_origin"] is None, sample_id
 
 
 def test_email_samples_have_no_external_unsplash_urls() -> None:
@@ -256,7 +283,7 @@ def test_email_samples_have_no_external_unsplash_urls() -> None:
 
 
 def test_email_sample_images_exist_on_disk_and_are_non_empty() -> None:
-    """The committed JPEGs backing the six emails exist and are non-empty."""
+    """The five committed hero JPEGs exist and are non-empty."""
     for sample_id, relative in LOCAL_IMAGES.items():
         path = IMAGES_DIR / Path(relative).name
         assert path.is_file(), sample_id
@@ -285,46 +312,81 @@ def test_contrasting_pair_samples_change_h1_from_h2() -> None:
         assert meta["h1_font_family"] != meta["h2_font_family"], sample_id
 
 
-def test_newsletter_renders_two_columns_and_a_table() -> None:
-    """The digest combines two-column cards with a metrics table."""
+def test_newsletter_renders_image_two_columns_and_a_table() -> None:
+    """The digest combines a hero, two-column cards and a metrics table."""
     html = _sample_by_id("newsletter")["html"]
+    assert f'src="{RESOLVED_IMAGES["newsletter"]}"' in html
     assert html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
     assert "<th" in html
 
 
-def test_welcome_renders_a_list_and_a_button() -> None:
-    """The onboarding email keeps its numbered steps and a primary action."""
-    html = _sample_by_id("welcome")["html"]
-    assert "<ol" in html
-    assert _button_pattern("Open the playground").search(html)
+def test_account_activation_renders_a_single_column_with_a_button() -> None:
+    """The activation email is one centered column with no table or split."""
+    html = _sample_by_id("account-activation")["html"]
+    assert f'src="{RESOLVED_IMAGES["account-activation"]}"' in html
+    assert _button_pattern("Activate my account").search(html)
+    assert "<th" not in html
+    assert "mj-column-per-50" not in html
 
 
-def test_product_launch_renders_columns_and_a_table() -> None:
-    """The launch email combines benefit columns with a feature table."""
+def test_banking_code_renders_a_dark_code_block_without_images() -> None:
+    """The one-time code renders as a dark, fenced code block with no assets."""
+    sample = _sample_by_id("banking-code")
+    html = sample["html"]
+    assert sample["meta"]["background_color"] == "#0B1220"
+    assert "<pre><code>" in html
+    assert "482913" in html
+    assert "<img" not in html
+    assert "<th" not in html
+    assert "mj-column-per-50" not in html
+
+
+def test_invoice_renders_two_columns_a_table_and_a_download_button() -> None:
+    """The invoice pairs a Bill to / Payment split with a right-aligned table."""
+    html = _sample_by_id("invoice")["html"]
+    assert html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
+    assert "<th" in html
+    assert "text-align:right" in html
+    assert _button_pattern("Download invoice").search(html)
+    assert "<img" not in html
+
+
+def test_bank_statement_renders_two_columns_a_table_and_a_button() -> None:
+    """The statement pairs a balance split with a right-aligned table."""
+    html = _sample_by_id("bank-statement")["html"]
+    assert html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
+    assert "<th" in html
+    assert "text-align:right" in html
+    assert _button_pattern("View statement").search(html)
+    assert "<img" not in html
+
+
+def test_product_launch_renders_image_columns_and_a_table() -> None:
+    """The launch email combines a hero, benefit columns and a feature table."""
     html = _sample_by_id("product-launch")["html"]
+    assert f'src="{RESOLVED_IMAGES["product-launch"]}"' in html
     assert html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
     assert "<th" in html
+    assert _button_pattern("Try the editor").search(html)
+    assert "Read the announcement" in html
 
 
-def test_transactional_renders_a_table_and_a_button() -> None:
-    """The receipt renders a line-item table and a tracking action."""
-    html = _sample_by_id("transactional")["html"]
-    assert "<th" in html
-    assert _button_pattern("Track your order").search(html)
-
-
-def test_event_invite_renders_an_agenda_table_and_rsvp_button() -> None:
-    """The invitation renders its agenda as a table plus an RSVP action."""
+def test_event_invite_renders_image_columns_an_agenda_table_and_rsvp() -> None:
+    """The invitation renders a hero, When/Where columns and an RSVP action."""
     html = _sample_by_id(EVENT_SAMPLE_ID)["html"]
+    assert f'src="{RESOLVED_IMAGES[EVENT_SAMPLE_ID]}"' in html
+    assert html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
     assert "<th" in html
     assert _button_pattern("RSVP").search(html)
 
 
 def test_password_reset_renders_a_button_and_a_hero_image() -> None:
-    """The security email keeps its reset action and gains a hero image."""
+    """The security email keeps its reset action, hero image and flat layout."""
     html = _sample_by_id(PASSWORD_SAMPLE_ID)["html"]
     assert f'src="{RESOLVED_IMAGES[PASSWORD_SAMPLE_ID]}"' in html
     assert _button_pattern("Reset password").search(html)
+    assert "<th" not in html
+    assert "mj-column-per-50" not in html
 
 
 def test_email_samples_render_clean_without_container_markers() -> None:
