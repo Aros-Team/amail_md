@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 import sys
 from pathlib import Path
 from typing import Any
@@ -99,9 +100,26 @@ RESOLVED_IMAGES = {
 
 IMAGE_SAMPLE_IDS = tuple(LOCAL_IMAGES)
 
-NO_IMAGE_SAMPLE_IDS = ("banking-code", "invoice", "bank-statement")
+NO_IMAGE_SAMPLE_IDS = ("invoice",)
 
 IMAGES_DIR = Path(__file__).resolve().parents[1] / "web" / "public" / "images"
+
+BANK_BANNER = "images/northstar-bank-banner.png"
+
+BANK_BANNER_SRC = f"{RESOURCES_ORIGIN}{BANK_BANNER}"
+
+BANK_BANNER_ALT = "Northstar Bank"
+
+BANK_BANNER_SAMPLE_IDS = ("banking-code", "bank-statement")
+
+BANK_BANNER_PATH = IMAGES_DIR / Path(BANK_BANNER).name
+
+BANK_BANNER_DIMENSIONS = (1600, 320)
+
+BANK_FOOTERS = {
+    "banking-code": "Northstar Bank · Automated security message.",
+    "bank-statement": "Northstar Bank · Automated statement.",
+}
 
 FIXTURE_PATH = (
     Path(__file__).resolve().parents[1]
@@ -264,6 +282,15 @@ def _rendered_image_tags(sample_id: str) -> list[str]:
     return IMAGE_TAG.findall(_sample_by_id(sample_id)["html"])
 
 
+def _image_tag_with_src(sample_id: str, src: str) -> str | None:
+    """Return the rendered ``<img>`` tag for ``sample_id`` with ``src``."""
+    for tag in _rendered_image_tags(sample_id):
+        match = IMAGE_SRC.search(tag)
+        if match is not None and match.group(1) == src:
+            return tag
+    return None
+
+
 def _button_pattern(text: str) -> re.Pattern[str]:
     """Return a pattern matching an inline-block button anchor with ``text``."""
     return re.compile(
@@ -388,8 +415,8 @@ def test_email_samples_resolve_images_through_resources_origin() -> None:
         assert meta["resources_origin"] == RESOURCES_ORIGIN, sample_id
 
 
-def test_utility_samples_without_images_do_not_set_a_resources_origin() -> None:
-    """The image-less utilities ship no needless Pages base override."""
+def test_invoice_without_images_does_not_set_a_resources_origin() -> None:
+    """The image-less invoice ships no needless Pages base override."""
     for sample_id in NO_IMAGE_SAMPLE_IDS:
         meta = _sample_by_id(sample_id)["meta"]
         assert meta["resources_origin"] is None, sample_id
@@ -408,6 +435,61 @@ def test_email_sample_images_exist_on_disk_and_are_non_empty() -> None:
         path = IMAGES_DIR / Path(relative).name
         assert path.is_file(), sample_id
         assert path.stat().st_size > 0, sample_id
+
+
+def test_bank_samples_render_the_northstar_bank_banner() -> None:
+    """Both bank samples open with the self-hosted banner and its alt."""
+    for sample_id in BANK_BANNER_SAMPLE_IDS:
+        tag = _image_tag_with_src(sample_id, BANK_BANNER_SRC)
+        assert tag is not None, sample_id
+        alt = IMAGE_ALT.search(tag)
+        assert alt is not None, sample_id
+        assert alt.group(1) == BANK_BANNER_ALT, sample_id
+
+
+def test_bank_samples_resolve_the_banner_through_resources_origin() -> None:
+    """Both bank samples expose the Pages base so the banner resolves."""
+    for sample_id in BANK_BANNER_SAMPLE_IDS:
+        meta = _sample_by_id(sample_id)["meta"]
+        assert meta["resources_origin"] == RESOURCES_ORIGIN, sample_id
+
+
+def test_northstar_bank_banner_exists_on_disk_with_dimensions() -> None:
+    """The committed banner is a non-empty PNG with the documented size."""
+    assert BANK_BANNER_PATH.is_file(), BANK_BANNER_PATH
+    data = BANK_BANNER_PATH.read_bytes()
+    assert data.startswith(b"\x89PNG\r\n\x1a\n"), BANK_BANNER_PATH
+    assert len(data) > 1024, BANK_BANNER_PATH
+    width, height = struct.unpack(">II", data[16:24])
+    assert (width, height) == BANK_BANNER_DIMENSIONS
+
+
+def test_bank_samples_mention_northstar_bank_in_html_and_text() -> None:
+    """Every bank sample names the fictional bank in its HTML and plaintext."""
+    for sample_id in BANK_BANNER_SAMPLE_IDS:
+        sample = _sample_by_id(sample_id)
+        assert BANK_BANNER_ALT in sample["html"], sample_id
+        assert BANK_BANNER_ALT in sample["text"], sample_id
+
+
+def test_bank_samples_keep_the_northstar_bank_footer() -> None:
+    """Both bank sources, HTML and text open the footer with the brand."""
+    for sample_id, footer in BANK_FOOTERS.items():
+        sample = _sample_by_id(sample_id)
+        assert footer in sample["markdown"], sample_id
+        assert footer in sample["html"], sample_id
+        assert footer in sample["text"], sample_id
+
+
+def test_bank_samples_have_no_external_logo_url() -> None:
+    """The banner and every bank image are self-hosted, never external."""
+    for sample_id in BANK_BANNER_SAMPLE_IDS:
+        for tag in _rendered_image_tags(sample_id):
+            match = IMAGE_SRC.search(tag)
+            assert match is not None, sample_id
+            src = match.group(1)
+            assert src.startswith(RESOURCES_ORIGIN), (sample_id, src)
+            assert "http" not in src.lower(), (sample_id, src)
 
 
 def test_email_samples_use_their_exact_font_pairs() -> None:
@@ -459,8 +541,8 @@ def test_banking_code_renders_a_centered_code_box_without_a_fence() -> None:
     assert "text-align:center" in html
     assert "<pre><code>" not in html
     assert "<code>" not in html
-    assert "<img" not in html
     assert "mj-column-per-50" not in html
+    assert _image_tag_with_src("banking-code", BANK_BANNER_SRC) is not None
 
 
 def test_banking_code_warning_renders_plain_security_copy() -> None:
@@ -493,7 +575,7 @@ def test_bank_statement_renders_summary_tables_and_a_button() -> None:
     assert ">Description</th>" in html
     assert "text-align:right" in html
     assert _button_pattern("View statement").search(html)
-    assert "<img" not in html
+    assert _image_tag_with_src("bank-statement", BANK_BANNER_SRC) is not None
 
 
 def test_bank_statement_sets_the_light_bank_tokens() -> None:

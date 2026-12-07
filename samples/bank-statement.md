@@ -12,7 +12,10 @@ accent_color: "#047857"
 h1_size: "28px"
 border_radius: "10px"
 content_width: "600px"
+resources-origin: "/amail_md/"
 ---
+
+![Northstar Bank](images/northstar-bank-banner.png)
 
 # Your February statement
 
@@ -38,4 +41,4 @@ anything here looks wrong, contact us from the app.
 
 ---
 
-Automated statement. Contact support if you have questions about your account.
+Northstar Bank · Automated statement. Contact support if you have questions about your account.

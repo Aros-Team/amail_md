@@ -15,7 +15,10 @@ code_background: "#F1F5F9"
 h1_size: "28px"
 border_radius: "10px"
 content_width: "560px"
+resources-origin: "/amail_md/"
 ---
+
+![Northstar Bank](images/northstar-bank-banner.png)
 
 # Your verification code
 
@@ -34,4 +37,4 @@ website.
 
 ---
 
-Automated security message. Contact support if you need help with your account.
+Northstar Bank · Automated security message. Contact support if you need help with your account.

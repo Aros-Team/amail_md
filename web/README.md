@@ -133,11 +133,11 @@ borders, `#F9FAFB` table headers and quote callouts, `#F3F4F6` code and
 
 #### Bank email structures
 
-Both bank samples stay generic and professional: no logo, brand line or
-invented bank name. They share the slate palette, Tahoma body and Verdana
-headings above, and each sets `h1_size: "28px"`, `border_radius: "10px"` and a
-narrow `content_width` so the transactional copy reads as a clean bank email
-instead of a terminal or a spreadsheet.
+Both bank samples share the slate palette, Tahoma body and Verdana headings
+above, and each sets `h1_size: "28px"`, `border_radius: "10px"` and a narrow
+`content_width` so the transactional copy reads as a clean bank email instead of
+a terminal or a spreadsheet. They also share the fictional **Northstar Bank**
+identity described below.
 
 - **`banking-code`** — light and code-first, never monospace body copy. A short
   verification-code title and intro lead into a one-column table whose centered
@@ -152,6 +152,27 @@ instead of a terminal or a spreadsheet.
   accent, a security note, a divider and a short footer. The old two-column
   balance split is gone; the summary is a table.
 
+#### Northstar Bank brand
+
+The two bank samples carry a shared **fictional** identity, Northstar Bank. It
+is not a real institution; the name, mark and palette exist only to show how a
+transactional email can keep a consistent brand without a real logo or
+trademark.
+
+- The banner is a self-hosted PNG, `web/public/images/northstar-bank-banner.png`
+  (1600×320): a gold compass mark on deep navy `#0B1B33`, the white `NORTHSTAR`
+  wordmark, a gold `BANK` line and a thin gold rule. It renders at roughly
+  550×110 in the email, so the mark and wordmark stay legible at that size.
+- Both bank samples open with it, before the `h1`:
+  `![Northstar Bank](images/northstar-bank-banner.png)`. The source is relative
+  and resolved through `resources-origin: "/amail_md/"` to
+  `/amail_md/images/northstar-bank-banner.png`, exactly like the hero images.
+- Each footer closes with the brand: `Northstar Bank · Automated security
+  message…` for the code email and `Northstar Bank · Automated statement…` for
+  the statement.
+- The mark uses only the slate palette plus navy `#0B1B33` and gold `#C8A24A`,
+  so it references no external asset and no real bank.
+
 ### Demo images
 
 The sample hero images are committed as JPEG files under `web/public/images/`
@@ -160,9 +181,11 @@ The sample hero images are committed as JPEG files under `web/public/images/`
 references it with a relative path (`images/newsletter.jpg`) and sets
 `resources-origin: "/amail_md/"` in its frontmatter, so the library rewrites the
 `src` to `/amail_md/images/newsletter.jpg` to match the GitHub Pages base.
-`account-activation` reuses the former onboarding photo. The four utility
-layouts without a hero (`banking-code`, `invoice`, `bank-statement`) ship no
-image and set no `resources-origin`.
+`account-activation` reuses the former onboarding photo. The two bank samples
+show the self-hosted Northstar Bank banner instead of a hero, and `invoice` is
+the only utility layout with no image. `banking-code` and `bank-statement` set
+`resources-origin: "/amail_md/"` so their banner resolves to
+`/amail_md/images/northstar-bank-banner.png`; `invoice` sets no origin.
 
 Vite copies `web/public/` verbatim into the build root, so the same files land in
 `site/images/` and the built playground resolves them without a third-party
@@ -171,8 +194,8 @@ request. This is a demo convenience: a real campaign should set
 `https://example.com/`), because a receiving inbox cannot resolve the site's
 relative base path.
 
-Replace a demo image by overwriting the JPEG in `web/public/images/`; the built
-site picks it up on the next `npm run build`.
+Replace a demo image by overwriting the JPEG/PNG in `web/public/images/`; the
+built site picks it up on the next `npm run build`.
 
 ## Structure
 
@@ -211,9 +234,9 @@ and heading stacks.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `newsletter` | Marketing — editorial digest | Hero, two-column "What shipped", pull quote, metrics table, CTA, footer note | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | `images/newsletter.jpg` (office desks) |
 | `account-activation` | Utility — activation | Hero, single centered column, intro, activate CTA, fallback link, expiry note; no columns, no table | `#F4F7FB` | `#0F1B2D` | `#2563EB` | Verdana body, Palatino headings | `images/account-activation.jpg` (team at a laptop) |
-| `banking-code` | Utility — one-time code | Light theme, verification-code heading, intro, centered one-column code-box table, expiry, blockquote security warning, support link, footer; no image or columns | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | None |
+| `banking-code` | Utility — one-time code | Light theme, Northstar Bank banner, verification-code heading, intro, centered one-column code-box table, expiry, blockquote security warning, support link, footer; no columns | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | `images/northstar-bank-banner.png` (brand banner) |
 | `invoice` | Utility — invoice | Invoice number, two-column Bill to / Payment, line-item table with right-aligned amounts, total row, Paid note, download button; no image | `#FFFFFF` | `#111827` | `#B45309` | Courier New body, Verdana headings | None |
-| `bank-statement` | Utility — statement | Period heading, opening/closing summary table, transactions table with right-aligned amounts, view-statement button, security note, footer; no image or columns | `#F1F5F9` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | None |
+| `bank-statement` | Utility — statement | Northstar Bank banner, period heading, opening/closing summary table, transactions table with right-aligned amounts, view-statement button, security note, footer; no columns | `#F1F5F9` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | `images/northstar-bank-banner.png` (brand banner) |
 | `password-reset` | Utility — security | Hero, reset button, expiry note, divider, safety note, support link; no columns, no table | `#F5F5F4` | `#1C1917` | `#65A30D` | Tahoma body, Lucida h1 | `images/password-reset.jpg` (padlock) |
 | `event-invite` | Marketing — invitation | Hero, When/Where columns, agenda table, RSVP button, closing note | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Palatino body, Times h1 | `images/event-invite.jpg` (event stage) |
 | `product-launch` | Marketing — launch | Hero, benefit columns, feature table, quote, primary and secondary CTAs | `#F7F4EE` | `#1F2A24` | `#E76F51` | Trebuchet body, Arial Black h1 | `images/product-launch.jpg` (bright workspace) |
