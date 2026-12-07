@@ -66,6 +66,24 @@ SAMPLES: tuple[SampleSpec, ...] = (
         "and secondary actions.",
     ),
     SampleSpec(
+        "transactional",
+        "Transactional",
+        "An order receipt with a right-aligned line-item table and a "
+        "follow-up support link.",
+    ),
+    SampleSpec(
+        "event-invite",
+        "Event invite",
+        "An invitation with the date, venue, a short agenda, an RSVP button "
+        "and a closing note.",
+    ),
+    SampleSpec(
+        "password-reset",
+        "Password reset",
+        "A security email with a reset button, the link expiry and a safety "
+        "note for unexpected requests.",
+    ),
+    SampleSpec(
         "gfm-showcase",
         "GFM showcase",
         "Every supported GFM inline and block construct in a single document.",
@@ -75,18 +93,6 @@ SAMPLES: tuple[SampleSpec, ...] = (
         "Math",
         "Inline and display math rendered as email-safe HTML with no images, "
         "SVG or external assets.",
-    ),
-    SampleSpec(
-        "transactional",
-        "Transactional",
-        "An order receipt with a right-aligned line-item table and a "
-        "follow-up support link.",
-    ),
-    SampleSpec(
-        "blank",
-        "Blank",
-        "A minimal starting point with theme frontmatter, one heading and one "
-        "paragraph.",
     ),
 )
 

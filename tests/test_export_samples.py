@@ -18,13 +18,38 @@ EXPECTED_IDS = [
     "newsletter",
     "welcome",
     "product-launch",
+    "transactional",
+    "event-invite",
+    "password-reset",
     "gfm-showcase",
     "math",
-    "transactional",
-    "blank",
 ]
 
+EXPECTED_LABELS = {
+    "newsletter": "Newsletter",
+    "welcome": "Welcome",
+    "product-launch": "Product launch",
+    "transactional": "Transactional",
+    "event-invite": "Event invite",
+    "password-reset": "Password reset",
+    "gfm-showcase": "GFM showcase",
+    "math": "Math",
+}
+
+EMAIL_TYPE_PALETTES = {
+    "newsletter": {"accent_color": "#0F766E", "background_color": "#FAFAF8"},
+    "welcome": {"accent_color": "#D97706", "background_color": "#F4F7FB"},
+    "product-launch": {"accent_color": "#E76F51", "background_color": "#F7F4EE"},
+    "transactional": {"accent_color": "#2563EB", "background_color": "#FFFFFF"},
+    "event-invite": {"accent_color": "#9F1239", "background_color": "#FBF6F0"},
+    "password-reset": {"accent_color": "#65A30D", "background_color": "#F5F5F4"},
+}
+
 DIRECTIVE_SAMPLE_IDS = ("gfm-showcase", "product-launch")
+
+EVENT_SAMPLE_ID = "event-invite"
+
+PASSWORD_SAMPLE_ID = "password-reset"
 
 MATH_SAMPLE_ID = "math"
 
@@ -79,11 +104,37 @@ def test_build_payload_is_deterministic() -> None:
     assert exporter.build_payload() == exporter.build_payload()
 
 
-def test_build_payload_lists_the_seven_samples_in_fixed_order() -> None:
+def test_build_payload_lists_the_eight_samples_in_fixed_order() -> None:
     """The payload has schema version 1 and the fixed curated order."""
     payload = exporter.build_payload()
     assert payload["schemaVersion"] == 1
     assert [sample["id"] for sample in payload["samples"]] == EXPECTED_IDS
+    assert "blank" not in [sample["id"] for sample in payload["samples"]]
+
+
+def test_build_payload_uses_the_approved_labels() -> None:
+    """Every sample id carries its documented selector label."""
+    labels = {
+        sample["id"]: sample["label"] for sample in exporter.build_payload()["samples"]
+    }
+    assert labels == EXPECTED_LABELS
+
+
+def test_email_type_samples_use_the_approved_palettes() -> None:
+    """Each email type renders with its approved accent and background."""
+    for sample_id, palette in EMAIL_TYPE_PALETTES.items():
+        meta = _sample_by_id(sample_id)["meta"]
+        assert meta["accent_color"] == palette["accent_color"], sample_id
+        assert meta["background_color"] == palette["background_color"], sample_id
+
+
+def test_email_type_samples_span_distinct_palettes() -> None:
+    """The six email types use at least five accents and five backgrounds."""
+    metas = [_sample_by_id(sample_id)["meta"] for sample_id in EMAIL_TYPE_PALETTES]
+    accents = {str(meta["accent_color"]).upper() for meta in metas}
+    backgrounds = {str(meta["background_color"]).upper() for meta in metas}
+    assert len(accents) >= 5
+    assert len(backgrounds) >= 5
 
 
 def test_every_sample_renders_non_empty_html_and_text() -> None:
@@ -202,6 +253,28 @@ def test_math_sample_text_is_readable_math() -> None:
     assert "$" not in text
 
 
+def test_event_invite_sample_renders_with_rsvp_and_agenda() -> None:
+    """The invitation sample is complete, lints clean and offers an RSVP."""
+    sample = _sample_by_id(EVENT_SAMPLE_ID)
+    assert sample["label"] == "Event invite"
+    assert sample["warnings"] == []
+    assert "RSVP" in sample["html"]
+    assert "Agenda" in sample["markdown"]
+    assert "Thursday" in sample["markdown"]
+    assert "https://" in sample["markdown"]
+
+
+def test_password_reset_sample_renders_with_expiry_and_safety_note() -> None:
+    """The security sample lints clean and states its expiry and safety note."""
+    sample = _sample_by_id(PASSWORD_SAMPLE_ID)
+    assert sample["label"] == "Password reset"
+    assert sample["warnings"] == []
+    assert "expires" in sample["html"].lower()
+    assert "didn't request this" in sample["html"]
+    assert "Reset password" in sample["html"]
+    assert "https://" in sample["markdown"]
+
+
 def test_every_sample_markdown_has_theme_only_frontmatter() -> None:
     """Each sample opens with valid frontmatter limited to theme keys."""
     for sample in exporter.build_payload()["samples"]:
@@ -209,7 +282,8 @@ def test_every_sample_markdown_has_theme_only_frontmatter() -> None:
         assert frontmatter.line_offset > 0, sample["id"]
         assert frontmatter.config is not None, sample["id"]
         assert set(frontmatter.config) <= THEME_KEYS, sample["id"]
-        assert str(frontmatter.config["accent_color"]).lower() == "#0f766e"
+        assert str(frontmatter.config["accent_color"]).startswith("#"), sample["id"]
+        assert str(frontmatter.config["background_color"]).startswith("#"), sample["id"]
 
 
 def test_generated_file_matches_a_fresh_payload(tmp_path: Path) -> None:

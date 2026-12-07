@@ -1,12 +1,12 @@
 ---
 font_family: "Helvetica, Arial, sans-serif"
-h1_font_family: "Georgia, 'Times New Roman', serif"
-h2_font_family: "Georgia, 'Times New Roman', serif"
-background_color: "#FAFAF8"
-text_color: "#151A1A"
-accent_color: "#0F766E"
-border_radius: "10px"
-content_width: "600px"
+h1_font_family: "Helvetica, Arial, sans-serif"
+h2_font_family: "Helvetica, Arial, sans-serif"
+background_color: "#F7F4EE"
+text_color: "#1F2A24"
+accent_color: "#E76F51"
+border_radius: "8px"
+content_width: "620px"
 ---
 
 # Introducing the theme editor

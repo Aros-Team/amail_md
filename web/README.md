@@ -110,11 +110,31 @@ add a UI framework or CSS framework.
 
 ## Samples
 
-The first paint and outage fallback come from seven curated Markdown files in
+The first paint and outage fallback come from eight curated Markdown files in
 `samples/` at the repository root. A Python exporter renders them with the real
 library and writes `src/data/samples.generated.json`; the typed loader in
 `src/data/samples.ts` exposes them as `samples`, `DEFAULT_SAMPLE_ID` and
 `getSample(id)`.
+
+The gallery ships eight samples: six real email types with deliberately
+different palettes, plus two neutral technical showcases. Background, ink and
+accent come from each file's theme frontmatter; the heading column names the
+heading font stack.
+
+| Sample | Type | Background | Ink | Accent | Headings |
+| --- | --- | --- | --- | --- | --- |
+| `newsletter` | Monthly digest | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia serif |
+| `welcome` | Onboarding | `#F4F7FB` | `#0F1B2D` | `#D97706` | Georgia serif |
+| `product-launch` | Launch | `#F7F4EE` | `#1F2A24` | `#E76F51` | Helvetica/Arial sans |
+| `transactional` | Receipt | `#FFFFFF` | `#111827` | `#2563EB` | Helvetica/Arial sans |
+| `event-invite` | Invitation | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Georgia serif |
+| `password-reset` | Security | `#F5F5F4` | `#1C1917` | `#65A30D` | Helvetica/Arial sans |
+| `gfm-showcase` | Technical | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia serif |
+| `math` | Technical | `#FFFFFF` | `#151A1A` | `#0F766E` | Georgia serif |
+
+Calls to action on dark accents (teal, blue, burgundy) use white button text
+via `{.button color="#FFFFFF"}`; amber, coral and lime keep the default dark
+button text for contrast.
 
 The demo shows the real email elements, not approximations: `gfm-showcase` and
 `product-launch` contain working `::: columns` / `::: column` layouts and

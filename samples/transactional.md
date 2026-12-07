@@ -1,10 +1,11 @@
 ---
 font_family: "Helvetica, Arial, sans-serif"
-h1_font_family: "Georgia, 'Times New Roman', serif"
+h1_font_family: "Helvetica, Arial, sans-serif"
+h2_font_family: "Helvetica, Arial, sans-serif"
 background_color: "#FFFFFF"
-text_color: "#151A1A"
-accent_color: "#0F766E"
-border_radius: "10px"
+text_color: "#111827"
+accent_color: "#2563EB"
+border_radius: "6px"
 content_width: "600px"
 ---
 
@@ -21,7 +22,7 @@ Thanks for your order. Here is what we are preparing.
 | Shipping | 1 | $4.00 |
 | **Total** | | **$60.00** |
 
-[Track your order](https://example.com/orders/A-1042){.button}
+[Track your order](https://example.com/orders/A-1042){.button color="#FFFFFF"}
 
 ---
 

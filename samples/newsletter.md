@@ -34,4 +34,4 @@ A short monthly digest for people who build *calm*, useful products.
 
 Set `accent_color` once and every link and button follows.
 
-[Read the changelog](https://example.com/changelog){.button}
+[Read the changelog](https://example.com/changelog){.button color="#FFFFFF"}

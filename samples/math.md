@@ -2,7 +2,7 @@
 font_family: "Helvetica, Arial, sans-serif"
 h1_font_family: "Georgia, 'Times New Roman', serif"
 h2_font_family: "Georgia, 'Times New Roman', serif"
-background_color: "#FAFAF8"
+background_color: "#FFFFFF"
 text_color: "#151A1A"
 accent_color: "#0F766E"
 border_radius: "10px"

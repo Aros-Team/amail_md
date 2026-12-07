@@ -1,16 +1,18 @@
 ---
 font_family: "Helvetica, Arial, sans-serif"
 h1_font_family: "Georgia, 'Times New Roman', serif"
-background_color: "#FFFFFF"
-text_color: "#151A1A"
-accent_color: "#0F766E"
-border_radius: "10px"
+h2_font_family: "Georgia, 'Times New Roman', serif"
+background_color: "#F4F7FB"
+text_color: "#0F1B2D"
+accent_color: "#D97706"
+border_radius: "12px"
 content_width: "600px"
 ---
 
 # Welcome aboard
 
-Thanks for signing up. You now have a clean, Markdown-first way to write email.
+Thanks for signing up. You now have a calm, Markdown-first way to write email
+that renders safely in every client.
 
 ## Your first three steps
 
