@@ -1,9 +1,9 @@
-# Math and Diagrams
+# Math
 
-amail-md renders math and simple flow diagrams as **email-safe HTML**: `<sup>`,
-`<sub>`, Unicode characters and nested tables with inline styles. No image, SVG,
-MathML, data URI, external asset, stylesheet, script or Node process is used, so
-the output survives image blocking, dark mode and text-only clients.
+amail-md renders math as **email-safe HTML**: `<sup>`, `<sub>`, Unicode
+characters and nested tables with inline styles. No image, SVG, MathML, data
+URI, external asset, stylesheet, script or Node process is used, so the output
+survives image blocking, dark mode and text-only clients.
 
 For the full decision and exact markup contract, see
 [ADR-017](adrs/017-math-and-diagrams.md) and
@@ -92,55 +92,6 @@ rendered radicand: `√<span style="text-decoration:overline">x</span>`. The
 radicand is never parenthesized in HTML; parentheses are only used by the
 plaintext renderer (`√x`, `√(x+1)`).
 
-## Diagrams
-
-A diagram is a fenced code block whose language is `mermaid`:
-
-````markdown
-```mermaid
-flowchart TD
-  A[Inicio] --> B{¿Válido?}
-  B -->|Sí| C[Enviar]
-  B -->|No| D[Corregir]
-```
-````
-
-Supported grammar:
-
-- **Direction:** `flowchart TD` (top-to-bottom) or `flowchart LR`
-  (left-to-right) on the first non-empty line.
-- **Process node:** `A[Texto]`.
-- **Decision node:** `A{¿Sí o no?}`.
-- **Arrow:** `A --> B`.
-- **Plain connector:** `A --- B`.
-- **Edge label:** `A -->|Sí| B` (also works on `---`).
-- **References:** a node may be declared on its own line or inline in an edge;
-  a bare id that is never declared uses the id as its label.
-
-Diagrams render as a `role="presentation"` table grid. Boxes are table cells
-with inline borders, arrows are `→`/`↓` glyphs, and decision labels are prefixed
-with `◇`. Node ids are never shown; only labels are visible:
-
-```html
-<table role="presentation" style="border-collapse:separate;border-spacing:6px">
-  <tr><td><!-- box: Inicio --></td></tr>
-  <tr><td style="text-align:center">↓</td></tr>
-  <tr><td><!-- decision box: ◇ ¿Válido? --></td></tr>
-  <tr><td style="text-align:center">Sí →</td><td><!-- box: Enviar --></td></tr>
-  <tr><td style="text-align:center">No →</td><td><!-- box: Corregir --></td></tr>
-</table>
-```
-
-The exact cell layout depends on `TD` or `LR`, but every diagram is tables and
-text: no images, SVG or scripts.
-
-**Layout.** When the graph is a tree (one root, each other node exactly one
-incoming edge, no cycle), `TD` groups nodes into rows and `LR` into columns, and
-a branching decision puts its branches side by side. Cycles, merges (a node with
-two incoming edges) and multiple roots render a deterministic edge-list table
-with one row per edge. Both layouts are pure HTML tables and text; an invalid
-diagram never produces a broken partial drawing, it falls back to a code block.
-
 ## Examples
 
 ### Math in a sentence
@@ -192,30 +143,6 @@ Plaintext:
 (a + b)/c
 ```
 
-### Flowchart
-
-Markdown:
-
-````markdown
-```mermaid
-flowchart LR
-  A[Pedido] --> B{¿Pagado?}
-  B -->|Sí| C[Enviar]
-  B -->|No| D[Recordar]
-```
-````
-
-Expected HTML shape: a `role="presentation"` table with four boxes and labelled
-arrow glyphs (`Sí →`, `No →`). No `<img>` or `<svg>`.
-
-Plaintext:
-
-```text
-Pedido → ¿Pagado?
-¿Pagado? → Enviar (Sí)
-¿Pagado? → Recordar (No)
-```
-
 ## Escaping a dollar sign
 
 Write `\$` whenever you need a literal dollar sign that must not open math:
@@ -237,23 +164,17 @@ look like math.
 - **Broken TeX** (for example unbalanced braces): the whole expression is shown
   as escaped source inside the math wrapper.
 - **Empty `$$` block:** stays literal text.
-- **Invalid Mermaid:** the whole fence falls back to a plain code block with the
-  original source, no highlighting and no warning. This includes subgraphs,
-  `classDef`, styles, unsupported arrows and unsupported node shapes.
 
-No math or diagram problem produces a lint warning.
+No math problem produces a lint warning.
 
 ## Limitations
 
 - **Math:** no matrices, integrals, sums, products, aligned equations,
   multi-line environments, macros, `\left`/`\right` or commands outside the
   table above.
-- **Diagrams:** no subgraphs, `classDef`/`style`/`click`, dotted or thick
-  arrows, shapes other than `[...]` and `{...}`, comments or multiple diagrams
-  in one fence.
-- **Layout:** diagrams are approximate and readable, not pixel-perfect Mermaid
-  layouts. Fractions depend on nested tables, and a few clients render borders
-  slightly differently.
+- **Layout:** fractions depend on nested tables, and a few clients render
+  borders slightly differently. This is a readability trade-off, not a
+  correctness one.
 - **No images, SVG or assets:** by design. Nothing in this feature produces an
   `<img>`, `<svg>`, `<math>`, data URI, external URL, `<style>` block, script or
   web font. The output is pure HTML text and tables.

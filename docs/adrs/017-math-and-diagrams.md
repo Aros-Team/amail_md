@@ -2,7 +2,14 @@
 
 ## Status
 
-Accepted
+Accepted. The **diagram** parts of this ADR are superseded by
+[ADR-018](018-remove-diagrams.md); the **math** parts remain in force.
+
+> **Superseded by ADR-018.** The Mermaid diagram subsystem described below (the
+> `Diagram` element, ```` ```mermaid ```` fences, diagram HTML and diagram
+> plaintext) was removed. A ```` ```mermaid ```` fence is now an ordinary code
+> block. The history is kept as written; only the diagram-related sections are
+> affected.
 
 ## Date
 
@@ -41,6 +48,9 @@ the segmenter turns into two new email structure elements:
 | Inline `$...$` inside a paragraph or heading | inline HTML inside `Paragraph.text` / `Heading.text` | — |
 | Display `$$...$$` alone in a paragraph | `MathBlock` | `tex: str` |
 | ```` ```mermaid ```` fence | `Diagram` | `source: str` |
+
+> **Superseded by ADR-018:** the `Diagram` row is no longer part of the model.
+> A ```` ```mermaid ```` fence is now an ordinary `Code` block.
 
 Every rendered byte is **email-safe HTML**: `<sup>`/`<sub>`, Unicode
 characters, and nested `<table>` cells with inline styles. No image, SVG,
@@ -172,6 +182,10 @@ attributes above are the contract.
 
 ### 2. Diagram syntax
 
+> **Superseded by [ADR-018](018-remove-diagrams.md):** diagrams were removed.
+> Everything in this section is historical; a ```` ```mermaid ```` fence is now
+> an ordinary code block.
+
 A diagram is a fenced code block whose info string is `mermaid`:
 
 ````markdown
@@ -301,6 +315,9 @@ same elements, not from HTML:
 
 ## Consequences
 
+> **Superseded by ADR-018:** the diagram consequences below are historical. The
+> math consequences remain in force.
+
 Positive:
 
 - Math and diagrams survive image blocking, SVG stripping, dark mode and
@@ -352,6 +369,6 @@ Negative / trade-offs:
 - Story: `US-019` — Diagramas y fórmulas como HTML, sin imágenes.
 - Related: ADR-012 (inline HTML model), ADR-014 (`:::` containers),
   ADR-015 (comrak is the only parser), ADR-016 (plaintext policy).
-- User guide: [`docs/math-and-diagrams.md`](../math-and-diagrams.md).
+- User guide: [`docs/math.md`](../math.md).
 - Contract: [`docs/planning/contracts.md`](../planning/contracts.md).
 - Element reference: [`docs/email-structure.md`](../email-structure.md).

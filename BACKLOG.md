@@ -273,6 +273,38 @@
 
 ---
 
+## US-023 — Eliminar el módulo de diagramas y conservar solo matemáticas
+
+- status: active
+- value: el producto se queda con lo que se ve bien y se mantiene: fórmulas HTML-only; los diagramas Mermaid dejan de añadir superficie frágil, tests y documentación.
+- acceptance:
+  - Se eliminan `Diagram`, `core/services/diagram/`, el nodo MJML, el renderer de texto plano, el dispatch de fences `mermaid` y los re-exports públicos.
+  - Un fence ```mermaid vuelve a comportarse como código normal (sin token `Diagram`, sin warning especial).
+  - Matemáticas (`$...$`, `$$...$$`, `MathBlock`) siguen intactas y con sus tests.
+  - `docs/math-and-diagrams.md` pasa a `docs/math.md` (nav "Math"); ADR-018 supersede la parte de diagramas de ADR-017; se limpian contracts, email-structure, examples y README.
+  - El sample `math-diagrams` pasa a `math` solo con fórmulas; el fixture se regenera y el playground mantiene 7 samples.
+  - Tests de diagramas eliminados; test nuevo de que ```mermaid es código normal.
+- open questions:
+  - Ninguna: eliminar por completo, conservar math.
+
+---
+
+## US-024 — Galería de al menos 5 tipos de correo con paletas distintas
+
+- status: pending
+- value: el playground demuestra de un vistazo que amail-md sirve para correos reales distintos, no para una sola plantilla con el mismo color.
+- acceptance:
+  - Al menos 5 tipos de correo distintos (newsletter, welcome, product launch, transactional, event invite, password reset) con paletas claramente diferentes: fondo, tinta, acento y fuentes de titular.
+  - Los samples técnicos (GFM y Math) se mantienen como referencia neutra.
+  - Cada sample tiene contenido propio y presentable, sin warnings, con enlaces absolutos https.
+  - El fixture se regenera; tests verifican el número de samples y que hay ≥5 acentos distintos; web tests/build/link check verdes.
+  - Capturas de al menos 3 ejemplos con paletas diferentes.
+- open questions:
+  - Resuelto: 6 tipos (newsletter, welcome, product launch, transactional, event invite, password reset) + GFM y Math técnicos.
+  - Resuelto: paletas teal, ámbar, coral, azul, burdeos y lima; fondos crema/azul hielo/arena/blanco/marfil/piedra.
+
+---
+
 ## How to add a story
 
 1. Append a `## US-00N — Title` section.

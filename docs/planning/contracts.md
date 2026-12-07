@@ -102,13 +102,10 @@ endings, no leading or trailing blank lines, exactly one trailing `\n`.
   the end as `[n] <note text>`, in number order.
 - **Math**: inline and display math render from the source TeX as Unicode text:
   `x²`, `x₁` (or `x_i` when no Unicode form exists), `a/b`, `√x`, Greek letters
-  and operators. See [Math and diagrams](#math-and-diagrams).
-- **Diagrams**: one line per edge in source order, `From → To` (or
-  `From — To`), with ` (label)` for a labelled edge. A node with no edges
-  renders its label on its own line.
+  and operators. See [Math](#math).
 - The output never contains HTML tags, Markdown control syntax (`#`, `**`, `_`,
-  backticks, `[text](url)`, pipes, `:::`, `$`, `$$`, `\command` or Mermaid
-  syntax) or frontmatter.
+  backticks, `[text](url)`, pipes, `:::`, `$`, `$$` or `\command`) or
+  frontmatter.
 
 ### Input → expected `text`
 
@@ -246,7 +243,7 @@ the only parser (ADR-015).
   Markdown (see ADR-012).
 - The only tags the serializer may emit are `strong`, `em`, `del`, `code`,
   `a` (with `href`) and `<br>`, plus the inline math wrapper and its inner
-  email-safe tags described in [Math and diagrams](#math-and-diagrams).
+  email-safe tags described in [Math](#math).
   Text content is HTML-escaped; attribute values are escaped including quotes.
 - Supported inline constructs: strong emphasis, emphasis, strikethrough
   (GFM `~~...~~` via `del`), inline code spans, links, autolinks (rendered as
@@ -451,29 +448,27 @@ acceptance test; the table is the source of truth for the tests.
 | 12 | Same-length nesting | `:::: spacer` / `::::` | `[spacer]`; a `::::` opener is not closed by `:::` |
 | 13 | Fence inside a cell | a `column` whose body is a fence containing `:::` | the cell contains exactly one `fence` token; the `:::` line does not close the cell |
 
-## Math and diagrams
+## Math
 
 This section extends the content contract with the inline math wrapper and the
-two new `EmailStructure` elements. ADR-017 records the decision and the user
-guide is [Math and Diagrams](../math-and-diagrams.md). Everything here renders
-as email-safe HTML and never produces images, SVG, MathML, data URIs, external
-assets, stylesheets, scripts or Node/browser work.
+`MathBlock` element. ADR-017 records the decision (its diagram parts are
+superseded by [ADR-018](../adrs/018-remove-diagrams.md)) and the user guide is
+[Math](../math.md). Everything here renders as email-safe HTML and never
+produces images, SVG, MathML, data URIs, external assets, stylesheets, scripts or
+Node/browser work.
 
 ### Elements
 
 | Element | Fields | Source |
 |---|---|---|
 | `MathBlock` | `tex: str` | a paragraph containing only `$$...$$` |
-| `Diagram` | `source: str` | a fence whose info string is `mermaid` |
 
 - `MathBlock.tex` is the exact authored TeX without the surrounding `$$`
   delimiters; surrounding whitespace and newlines are trimmed.
-- `Diagram.source` is the exact fence body; the parser strips the fence lines.
-- Both are registered in the segmenter builder registry and the MJML render
-  registry like every other element. A missing renderer is a hard error.
-- The segmenter dispatches `mermaid` fences to `Diagram` before the generic
-  `Code` builder, and `$$`-only paragraphs to `MathBlock` before the generic
-  `Paragraph` builder.
+- `MathBlock` is registered in the segmenter builder registry and the MJML
+  render registry like every other element. A missing renderer is a hard error.
+- The segmenter dispatches `$$`-only paragraphs to `MathBlock` before the generic
+  `Paragraph` builder. A ```` ```mermaid ```` fence is an ordinary `Code` block.
 
 ### Inline math
 
@@ -545,38 +540,6 @@ Invalid input:
 
   The inner content follows the same subset and rules as inline math.
 
-### Diagrams
-
-- Source: a fenced code block with info string `mermaid`. `Diagram.source` is
-  the fence body verbatim.
-- Header: the first non-empty line is `flowchart TD` or `flowchart LR`.
-- Process node: `ID[Label]`; decision node: `ID{Label}`; `ID` matches
-  `[A-Za-z][A-Za-z0-9_]*`.
-- Edges: `A --> B` (arrow) or `A --- B` (plain connector), with an optional
-  label `|texto|` between the connector and the target: `A -->|Sí| B`.
-- A node referenced only by id uses the id as its label. Nodes may be declared
-  on their own line or inline in an edge.
-- Linear chains and simple branches only. Subgraphs, `classDef`/`class`/
-  `style`, `click`, comments, dotted/thick/bidirectional links, other shapes and
-  multiple diagrams per fence are unsupported.
-- Rendering: a `role="presentation"` table grid with inline styles. `TD` flows
-  top-to-bottom with `↓` arrows; `LR` flows left-to-right with `→` arrows. Node
-  boxes are table cells; decision labels are prefixed with `◇`; edge labels sit
-  next to the arrow glyph (`Sí →`). Node ids are never visible.
-- Layout: when the graph is a tree (exactly one root, each other node exactly
-  one incoming edge, no cycle), nodes are grouped by distance from the root and
-  laid out as a grid; a branching decision puts its outgoing branches side by
-  side. Cycles, merges (a node with more than one incoming edge) and multiple
-  roots render a deterministic edge-list table instead, with one row per edge in
-  source order and one row per isolated node. Both are HTML tables and text and
-  never raise.
-- No `img`, `svg`, `math`, `style`, `script`, data URI or external asset is
-  emitted. `role="presentation"` keeps the grid out of the accessibility tree;
-  the `text/plain` part is the accessible alternative.
-- Invalid or unsupported Mermaid falls back to a plain `Code` block with the
-  original source, `language` cleared so no highlighting is attempted, and no
-  warning.
-
 ### Plaintext
 
 - Inline and display math are rendered from `data-tex` / `MathBlock.tex`, not
@@ -585,14 +548,11 @@ Invalid input:
   parentheses around compound sides (`(a+1)/(b-1)`); square roots use `√x` /
   `√(x+1)`; Greek and operators use their Unicode characters; `\text{...}`
   renders its content verbatim.
-- A diagram renders one line per edge in source order: `From → To` or
-  `From — To`, with ` (label)` appended for a labelled edge. A node with no
-  edges renders its label on its own line.
-- Plaintext never contains HTML tags, `$`, `$$`, `\command` or Mermaid syntax.
+- Plaintext never contains HTML tags, `$`, `$$` or `\command`.
 
 ### Guarantee
 
-For math and diagrams the pipeline must never emit `<img>`, `<svg>`, `<math>`,
+For math the pipeline must never emit `<img>`, `<svg>`, `<math>`,
 `<object>`, `<embed>`, `<iframe>`, `<style>`, `<link>` or `<script>`, a `data:`
 URI, an external `src`, or CSS `url()`, `@import`, `position`, `flex` or `grid`.
 All visual structure is text, Unicode and nested tables with inline styles.

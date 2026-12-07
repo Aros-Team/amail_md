@@ -238,12 +238,11 @@ plain `<pre><code>` and a warning is reported:
 pip install "amail-md[highlight]"
 ```
 
-## Math and Diagrams
+## Math
 
-Inline math uses `$...$`, display math uses `$$...$$`, and simple flowcharts use
-a `mermaid` fence. Everything renders as email-safe HTML — text, `<sup>`,
-`<sub>`, Unicode and tables — with no images, SVG, data URIs or Node. See
-[Math and Diagrams](math-and-diagrams.md) for the supported subset.
+Inline math uses `$...$` and display math uses `$$...$$`. Everything renders as
+email-safe HTML — text, `<sup>`, `<sub>`, Unicode and tables — with no images,
+SVG, data URIs or Node. See [Math](math.md) for the supported subset.
 
 ````markdown
 # Formula
@@ -253,13 +252,6 @@ The area is $x^2$ and the ratio is $\frac{a}{b}$.
 $$
 \sqrt{x + 1}
 $$
-
-```mermaid
-flowchart LR
-  A[Pedido] --> B{¿Pagado?}
-  B -->|Sí| C[Enviar]
-  B -->|No| D[Recordar]
-```
 ````
 
 Relevant fragments of the generated `html` (email wrapper trimmed):
@@ -268,24 +260,6 @@ Relevant fragments of the generated `html` (email wrapper trimmed):
 <p>The area is <span class="math" role="math" data-tex="x^2">x<sup>2</sup></span> and the ratio is <span class="math" role="math" data-tex="\frac{a}{b}"><table role="presentation" style="display:inline-table;vertical-align:middle;border-collapse:collapse"><tbody><tr><td style="border-bottom:1px solid #000;text-align:center">a</td></tr><tr><td style="text-align:center">b</td></tr></tbody></table></span>.</p>
 
 <div class="math math-display" role="math" data-tex="\sqrt{x + 1}">√(x + 1)</div>
-
-<table role="presentation" style="border-collapse:separate;border-spacing:6px">
-  <tr>
-    <td><!-- box: Pedido --></td>
-    <td style="text-align:center">→</td>
-    <td><!-- decision box: ◇ ¿Pagado? --></td>
-  </tr>
-  <tr>
-    <td></td>
-    <td style="text-align:center">Sí →</td>
-    <td><!-- box: Enviar --></td>
-  </tr>
-  <tr>
-    <td></td>
-    <td style="text-align:center">No →</td>
-    <td><!-- box: Recordar --></td>
-  </tr>
-</table>
 ```
 
 The same document as `result["text"]`:
@@ -296,15 +270,10 @@ Formula
 The area is x² and the ratio is a/b.
 
 √(x + 1)
-
-Pedido → ¿Pagado?
-¿Pagado? → Enviar (Sí)
-¿Pagado? → Recordar (No)
 ```
 
 Write `\$` for a literal dollar sign that must not open math, and read the
-[Math and Diagrams](math-and-diagrams.md) guide for the full TeX/Mermaid
-subset and invalid-input fallbacks.
+[Math](math.md) guide for the full TeX subset and invalid-input fallbacks.
 
 ## Format Markdown
 
