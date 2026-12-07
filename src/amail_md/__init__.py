@@ -161,6 +161,11 @@ def markdown_to_email(
         code is indented four spaces, quotes use ``> `` and footnotes use
         ``[n]``. Output is deterministic and ends with exactly one newline.
 
+        When the resolved theme sets ``resources-origin``, relative image
+        ``src`` values are resolved during rendering, so ``warnings`` omits the
+        ``IMAGE_RELATIVE_URL`` finding for them. Relative link and button
+        warnings are still reported because only images are resolved.
+
     """
     from amail_md.core.orchestrator import markdown_to_email_parts
 
@@ -172,11 +177,21 @@ def markdown_to_email(
     theme = resolve_theme(effective_config)
     result = markdown_to_email_parts(frontmatter.body, theme)
 
+    warnings = _lint_warnings(result["elements"], frontmatter.line_offset)
+    # A relative image src is intentional when ``resources-origin`` is set: the
+    # renderer resolves it before output, so the raw-element relative-URL finding
+    # is a false positive. Links and buttons are not resolved, so their warnings
+    # stay.
+    if theme.resources_origin:
+        warnings = [
+            warning for warning in warnings if warning.code != "IMAGE_RELATIVE_URL"
+        ]
+
     return {
         "html": result["html"],
         "text": render_plaintext(result["elements"]),
         "meta": asdict(theme),
-        "warnings": _lint_warnings(result["elements"], frontmatter.line_offset),
+        "warnings": warnings,
     }
 
 

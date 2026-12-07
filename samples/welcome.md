@@ -1,17 +1,18 @@
 ---
-font_family: "Helvetica, Arial, sans-serif"
-h1_font_family: "Georgia, 'Times New Roman', serif"
-h2_font_family: "Georgia, 'Times New Roman', serif"
+font_family: "Verdana, Geneva, sans-serif"
+h1_font_family: "'Palatino Linotype', 'Book Antiqua', Palatino, serif"
+h2_font_family: "'Palatino Linotype', Palatino, serif"
 background_color: "#F4F7FB"
 text_color: "#0F1B2D"
 accent_color: "#D97706"
 border_radius: "12px"
 content_width: "600px"
+resources-origin: "/amail_md/"
 ---
 
 # Welcome aboard
 
-![Two colleagues reviewing a design together at a laptop](https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1200&q=70)
+![Two colleagues reviewing a design together at a laptop](images/welcome.jpg)
 
 Thanks for signing up. You now have a calm, Markdown-first way to write email
 that renders safely in every client.

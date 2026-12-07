@@ -1,17 +1,18 @@
 ---
-font_family: "Helvetica, Arial, sans-serif"
-h1_font_family: "Helvetica, Arial, sans-serif"
-h2_font_family: "Helvetica, Arial, sans-serif"
+font_family: "'Trebuchet MS', Helvetica, Arial, sans-serif"
+h1_font_family: "'Arial Black', 'Arial Bold', Arial, sans-serif"
+h2_font_family: "'Trebuchet MS', Helvetica, sans-serif"
 background_color: "#F7F4EE"
 text_color: "#1F2A24"
 accent_color: "#E76F51"
 border_radius: "8px"
 content_width: "620px"
+resources-origin: "/amail_md/"
 ---
 
 # Introducing the theme editor
 
-![A bright workspace with a long shared table and warm light](https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=70)
+![A bright workspace with a long shared table and warm light](images/product-launch.jpg)
 
 One place to set the font, the accent and the width of every email you send.
 

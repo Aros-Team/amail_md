@@ -1,17 +1,18 @@
 ---
-font_family: "Helvetica, Arial, sans-serif"
-h1_font_family: "Georgia, 'Times New Roman', serif"
-h2_font_family: "Georgia, 'Times New Roman', serif"
+font_family: "'Palatino Linotype', 'Book Antiqua', Palatino, serif"
+h1_font_family: "'Times New Roman', Times, serif"
+h2_font_family: "'Palatino Linotype', Palatino, serif"
 background_color: "#FBF6F0"
 text_color: "#2B1B1B"
 accent_color: "#9F1239"
 border_radius: "14px"
 content_width: "600px"
+resources-origin: "/amail_md/"
 ---
 
 # You're invited to Studio Night
 
-![A warm event stage lit for an evening talk](https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=1200&q=70)
+![A warm event stage lit for an evening talk](images/event-invite.jpg)
 
 An evening of short talks, live demos and good company at The Foundry.
 

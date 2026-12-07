@@ -1,17 +1,18 @@
 ---
-font_family: "Helvetica, Arial, sans-serif"
-h1_font_family: "Helvetica, Arial, sans-serif"
-h2_font_family: "Helvetica, Arial, sans-serif"
+font_family: "'Courier New', Courier, monospace"
+h1_font_family: "Verdana, Geneva, sans-serif"
+h2_font_family: "Verdana, Geneva, sans-serif"
 background_color: "#FFFFFF"
 text_color: "#111827"
 accent_color: "#2563EB"
 border_radius: "6px"
 content_width: "600px"
+resources-origin: "/amail_md/"
 ---
 
 # Order confirmed
 
-![A tidy shop counter with a card reader ready for payment](https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1200&q=70)
+![A tidy shop counter with a card reader ready for payment](images/transactional.jpg)
 
 Thanks for your order. Here is what we are preparing.
 

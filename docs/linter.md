@@ -114,9 +114,20 @@ class ValidationError:
 
 ## Integration with render
 
-`verify_markdown()` is a standalone function for validating raw markdown.
-`markdown_to_email()` currently does not call the linter internally —
-warnings and frontmatter processing are planned for a future release.
+`markdown_to_email()` runs the same linter over the parsed elements and returns
+the findings in its `warnings` list, mapped back to source lines.
+
+When the resolved theme sets `resources-origin`, a relative image `src` is
+intentional: the renderer joins it to the origin before output. The
+`IMAGE_RELATIVE_URL` finding for those images is therefore dropped from
+`markdown_to_email()["warnings"]`. Absolute image URLs need no rewriting and
+never produce it.
+
+Only images are resolved. Relative `LINK_RELATIVE_URL` and
+`BUTTON_RELATIVE_URL` warnings are still reported when `resources-origin` is
+set. `verify_markdown()` resolves no theme, so it always reports
+`IMAGE_RELATIVE_URL` for a relative image, whether or not the source declares
+`resources-origin`.
 
 ---
 

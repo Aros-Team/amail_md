@@ -299,7 +299,8 @@
   - Cada sample tiene contenido propio y presentable, sin warnings, con enlaces absolutos https.
   - El fixture se regenera; tests verifican el número de samples y que hay ≥5 acentos distintos; web tests/build/link check verdes.
   - El playground muestra una tira visible de ejemplos con punto de paleta; no existe una página ni un módulo aparte de galería.
-  - Los seis correos usan imágenes reales con alt y una mezcla más rica de elementos (columnas, tablas, citas, botones, listas, espaciadores).
+  - Los seis correos usan imágenes reales con alt, guardadas en `web/public/images/` y servidas por el propio sitio mediante `resources-origin`; mezcla más rica de elementos (columnas, tablas, citas, botones, listas, espaciadores).
+  - Cada correo usa una pareja tipográfica distinta (cuerpo y titulares), con overrides `h1`/`h2` visibles.
   - Capturas de al menos 3 ejemplos con paletas diferentes.
 - open questions:
   - Resuelto: 6 tipos (newsletter, welcome, product launch, transactional, event invite, password reset) + GFM y Math técnicos.

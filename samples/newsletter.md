@@ -1,5 +1,5 @@
 ---
-font_family: "Helvetica, Arial, sans-serif"
+font_family: "Georgia, 'Times New Roman', serif"
 h1_font_family: "Georgia, 'Times New Roman', serif"
 h2_font_family: "Georgia, 'Times New Roman', serif"
 background_color: "#FAFAF8"
@@ -7,11 +7,12 @@ text_color: "#151A1A"
 accent_color: "#0F766E"
 border_radius: "10px"
 content_width: "600px"
+resources-origin: "/amail_md/"
 ---
 
 # Field Notes
 
-![A sunlit open-plan office with desks and plants](https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&w=1200&q=70)
+![A sunlit open-plan office with desks and plants](images/newsletter.jpg)
 
 A short monthly digest for people who build *calm*, useful products.
 

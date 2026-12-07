@@ -1,5 +1,5 @@
 ---
-font_family: "Helvetica, Arial, sans-serif"
+font_family: "Georgia, 'Times New Roman', serif"
 h1_font_family: "Georgia, 'Times New Roman', serif"
 h2_font_family: "Georgia, 'Times New Roman', serif"
 background_color: "#FFFFFF"

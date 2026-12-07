@@ -1,7 +1,7 @@
 ---
-font_family: "Helvetica, Arial, sans-serif"
-h1_font_family: "Georgia, 'Times New Roman', serif"
-h2_font_family: "Georgia, 'Times New Roman', serif"
+font_family: "'Courier New', Courier, monospace"
+h1_font_family: "'Trebuchet MS', Helvetica, sans-serif"
+h2_font_family: "'Trebuchet MS', Helvetica, sans-serif"
 background_color: "#FAFAF8"
 text_color: "#151A1A"
 accent_color: "#0F766E"

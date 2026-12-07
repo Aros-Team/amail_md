@@ -437,3 +437,63 @@ class TestColumnLinting:
             "LINK_RELATIVE_URL",
         ]
         assert [error.line for error in errors] == [1, 5]
+
+
+class TestResourcesOriginLintPolicy:
+    """``resources-origin`` resolves images, so their relative warning is dropped."""
+
+    def test_markdown_to_email_suppresses_resolved_relative_image_warning(self) -> None:
+        """A relative image with resources-origin is resolved, so not a warning."""
+        from amail_md import markdown_to_email
+
+        source = '---\nresources-origin: "/amail_md/"\n---\n![Alt](images/x.jpg)'
+
+        result = markdown_to_email(source)
+
+        assert [warning.code for warning in result["warnings"]] == []
+        assert 'src="/amail_md/images/x.jpg"' in result["html"]
+
+    def test_markdown_to_email_keeps_image_warning_without_origin(self) -> None:
+        """Without resources-origin a relative image is still a warning."""
+        from amail_md import markdown_to_email
+
+        result = markdown_to_email("![Alt](images/x.jpg)")
+
+        assert [warning.code for warning in result["warnings"]] == [
+            "IMAGE_RELATIVE_URL"
+        ]
+
+    def test_markdown_to_email_keeps_relative_link_warning_with_origin(self) -> None:
+        """resources-origin resolves images only, never relative links."""
+        from amail_md import markdown_to_email
+
+        source = '---\nresources-origin: "/amail_md/"\n---\n[Click](/page)'
+
+        result = markdown_to_email(source)
+
+        assert [warning.code for warning in result["warnings"]] == ["LINK_RELATIVE_URL"]
+
+    def test_markdown_to_email_keeps_absolute_image_warning_free_with_origin(
+        self,
+    ) -> None:
+        """An absolute image needs no rewriting and stays warning-free."""
+        from amail_md import markdown_to_email
+
+        source = (
+            '---\nresources-origin: "/amail_md/"\n---\n'
+            "![Alt](https://example.com/x.jpg)"
+        )
+
+        result = markdown_to_email(source)
+
+        assert [warning.code for warning in result["warnings"]] == []
+
+    def test_verify_markdown_keeps_image_warning_with_frontmatter_origin(self) -> None:
+        """verify_markdown has no resolved theme, so the warning remains."""
+        from amail_md import verify_markdown
+
+        source = '---\nresources-origin: "/amail_md/"\n---\n![Alt](images/x.jpg)'
+
+        errors = verify_markdown(source)
+
+        assert [error.code for error in errors] == ["IMAGE_RELATIVE_URL"]

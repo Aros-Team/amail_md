@@ -56,28 +56,75 @@ MATH_SAMPLE_ID = "math"
 
 EMAIL_SAMPLE_IDS = tuple(EMAIL_TYPE_PALETTES)
 
-HERO_IMAGES = {
-    "newsletter": (
-        "https://images.unsplash.com/photo-1497215728101-856f4ea42174"
-        "?auto=format&fit=crop&w=1200&q=70"
-    ),
-    "welcome": (
-        "https://images.unsplash.com/photo-1521737604893-d14cc237f11d"
-        "?auto=format&fit=crop&w=1200&q=70"
-    ),
-    "product-launch": (
-        "https://images.unsplash.com/photo-1497366754035-f200968a6e72"
-        "?auto=format&fit=crop&w=1200&q=70"
-    ),
-    "transactional": (
-        "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d"
-        "?auto=format&fit=crop&w=1200&q=70"
-    ),
-    "event-invite": (
-        "https://images.unsplash.com/photo-1505373877841-8d25f7d46678"
-        "?auto=format&fit=crop&w=1200&q=70"
-    ),
+RESOURCES_ORIGIN = "/amail_md/"
+
+# Relative Markdown source paths; the library resolves them through
+# ``resources-origin`` to the GitHub Pages base.
+LOCAL_IMAGES = {
+    "newsletter": "images/newsletter.jpg",
+    "welcome": "images/welcome.jpg",
+    "product-launch": "images/product-launch.jpg",
+    "transactional": "images/transactional.jpg",
+    "event-invite": "images/event-invite.jpg",
+    "password-reset": "images/password-reset.jpg",
 }
+
+RESOLVED_IMAGES = {
+    sample_id: f"/amail_md/{path}" for sample_id, path in LOCAL_IMAGES.items()
+}
+
+IMAGES_DIR = Path(__file__).resolve().parents[1] / "web" / "public" / "images"
+
+# Exact email-safe font stacks authored in each sample's frontmatter.
+EMAIL_TYPOGRAPHY = {
+    "newsletter": {
+        "font_family": "Georgia, 'Times New Roman', serif",
+        "h1_font_family": "Georgia, 'Times New Roman', serif",
+        "h2_font_family": "Georgia, 'Times New Roman', serif",
+    },
+    "welcome": {
+        "font_family": "Verdana, Geneva, sans-serif",
+        "h1_font_family": "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
+        "h2_font_family": "'Palatino Linotype', Palatino, serif",
+    },
+    "product-launch": {
+        "font_family": "'Trebuchet MS', Helvetica, Arial, sans-serif",
+        "h1_font_family": "'Arial Black', 'Arial Bold', Arial, sans-serif",
+        "h2_font_family": "'Trebuchet MS', Helvetica, sans-serif",
+    },
+    "transactional": {
+        "font_family": "'Courier New', Courier, monospace",
+        "h1_font_family": "Verdana, Geneva, sans-serif",
+        "h2_font_family": "Verdana, Geneva, sans-serif",
+    },
+    "event-invite": {
+        "font_family": "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
+        "h1_font_family": "'Times New Roman', Times, serif",
+        "h2_font_family": "'Palatino Linotype', Palatino, serif",
+    },
+    "password-reset": {
+        "font_family": "Tahoma, Verdana, 'Segoe UI', sans-serif",
+        "h1_font_family": "'Lucida Sans Unicode', 'Lucida Grande', Geneva, sans-serif",
+        "h2_font_family": "Tahoma, Verdana, sans-serif",
+    },
+    "gfm-showcase": {
+        "font_family": "'Courier New', Courier, monospace",
+        "h1_font_family": "'Trebuchet MS', Helvetica, sans-serif",
+        "h2_font_family": "'Trebuchet MS', Helvetica, sans-serif",
+    },
+    "math": {
+        "font_family": "Georgia, 'Times New Roman', serif",
+        "h1_font_family": "Georgia, 'Times New Roman', serif",
+        "h2_font_family": "Georgia, 'Times New Roman', serif",
+    },
+}
+
+CONTRASTING_PAIR_IDS = (
+    "welcome",
+    "product-launch",
+    "event-invite",
+    "password-reset",
+)
 
 IMAGE_TAG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 
@@ -181,28 +228,61 @@ def test_email_type_samples_span_distinct_palettes() -> None:
     assert len(backgrounds) >= 5
 
 
-def test_email_samples_use_hero_images_with_alt_and_https_src() -> None:
-    """Five of the six emails render their authored hero image and alt text."""
-    assert len(HERO_IMAGES) == 5
-    for sample_id, url in HERO_IMAGES.items():
+def test_email_samples_use_self_hosted_hero_images_with_alt() -> None:
+    """Every email renders its local hero image with a descriptive alt."""
+    for sample_id, expected_src in RESOLVED_IMAGES.items():
         tags = _rendered_image_tags(sample_id)
-        hero = next((tag for tag in tags if url in tag), None)
+        hero = next((tag for tag in tags if f'src="{expected_src}"' in tag), None)
         assert hero is not None, sample_id
         alt = IMAGE_ALT.search(hero)
         src = IMAGE_SRC.search(hero)
         assert alt is not None, sample_id
         assert alt.group(1).strip(), sample_id
-        assert src is not None, sample_id
-        assert src.group(1).startswith("https://"), sample_id
+        assert src is not None and src.group(1) == expected_src, sample_id
 
 
-def test_password_reset_is_the_only_email_without_an_image() -> None:
-    """Password reset stays image-free while the other five use a hero image."""
-    with_images = [
-        sample_id for sample_id in EMAIL_SAMPLE_IDS if _rendered_image_tags(sample_id)
-    ]
-    assert set(with_images) == set(HERO_IMAGES)
-    assert PASSWORD_SAMPLE_ID not in with_images
+def test_email_samples_resolve_images_through_resources_origin() -> None:
+    """Each email exposes the Pages base as its resources origin."""
+    for sample_id in EMAIL_SAMPLE_IDS:
+        meta = _sample_by_id(sample_id)["meta"]
+        assert meta["resources_origin"] == RESOURCES_ORIGIN, sample_id
+
+
+def test_email_samples_have_no_external_unsplash_urls() -> None:
+    """The demo no longer hotlinks Unsplash from any rendered HTML."""
+    for sample in exporter.build_payload()["samples"]:
+        assert "images.unsplash.com" not in sample["html"], sample["id"]
+        assert "images.unsplash.com" not in sample["markdown"], sample["id"]
+
+
+def test_email_sample_images_exist_on_disk_and_are_non_empty() -> None:
+    """The committed JPEGs backing the six emails exist and are non-empty."""
+    for sample_id, relative in LOCAL_IMAGES.items():
+        path = IMAGES_DIR / Path(relative).name
+        assert path.is_file(), sample_id
+        assert path.stat().st_size > 0, sample_id
+
+
+def test_email_samples_use_their_exact_font_pairs() -> None:
+    """Every sample resolves the body and heading stacks in its table row."""
+    for sample_id, expected in EMAIL_TYPOGRAPHY.items():
+        meta = _sample_by_id(sample_id)["meta"]
+        for key, value in expected.items():
+            assert meta[key] == value, (sample_id, key)
+
+
+def test_email_samples_span_distinct_body_and_heading_families() -> None:
+    """The sample set shows at least five body and five heading families."""
+    metas = [_sample_by_id(sample_id)["meta"] for sample_id in EMAIL_TYPOGRAPHY]
+    assert len({meta["font_family"] for meta in metas}) >= 5
+    assert len({meta["h1_font_family"] for meta in metas}) >= 5
+
+
+def test_contrasting_pair_samples_change_h1_from_h2() -> None:
+    """Samples with a split heading pair render different h1 and h2 stacks."""
+    for sample_id in CONTRASTING_PAIR_IDS:
+        meta = _sample_by_id(sample_id)["meta"]
+        assert meta["h1_font_family"] != meta["h2_font_family"], sample_id
 
 
 def test_newsletter_renders_two_columns_and_a_table() -> None:
@@ -240,10 +320,10 @@ def test_event_invite_renders_an_agenda_table_and_rsvp_button() -> None:
     assert _button_pattern("RSVP").search(html)
 
 
-def test_password_reset_renders_a_button_and_no_image() -> None:
-    """The security email keeps its reset action and stays image-free."""
+def test_password_reset_renders_a_button_and_a_hero_image() -> None:
+    """The security email keeps its reset action and gains a hero image."""
     html = _sample_by_id(PASSWORD_SAMPLE_ID)["html"]
-    assert "<img" not in html
+    assert f'src="{RESOLVED_IMAGES[PASSWORD_SAMPLE_ID]}"' in html
     assert _button_pattern("Reset password").search(html)
 
 
