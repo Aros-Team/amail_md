@@ -291,7 +291,7 @@
 
 ## US-024 — Galería de al menos 5 tipos de correo con paletas distintas
 
-- status: active
+- status: awaiting-approval
 - value: el playground demuestra de un vistazo que amail-md sirve para correos reales distintos, no para una sola plantilla con el mismo color.
 - acceptance:
   - Al menos 5 utilidades reales con **estructuras distintas**: account activation, banking code, invoice, bank statement y password reset; más newsletter, event invite y product launch. Paletas y fuentes distintas.
@@ -305,6 +305,63 @@
 - open questions:
   - Resuelto: 6 tipos (newsletter, welcome, product launch, transactional, event invite, password reset) + GFM y Math técnicos.
   - Resuelto: paletas teal, ámbar, coral, azul, burdeos y lima; fondos crema/azul hielo/arena/blanco/marfil/piedra.
+
+---
+
+## US-025 — Tema v2: tokens y restyle de los elementos existentes
+
+- status: active
+- value: un correo generado por amail-md se ve diseñado por defecto, sin CSS propio; el tema compite visualmente con emailmd y es configurable.
+- acceptance:
+  - El tema expone tokens de superficie, texto, borde, espaciado, escala tipográfica, tablas, citas, botones, divisores e imágenes.
+  - Default **blanco minimal**: fondo blanco, tarjeta de contenido con borde suave y padding, texto 16px/1.6, titulares con escala y márgenes, tablas con cabecera/bordes, citas tipo callout, divisores de 1px y botones con texto de contraste.
+  - Los nodos MJML leen el tema resuelto (sin estado global filtrado); frontmatter documentado y tests por elemento.
+  - Los samples actuales se re-renderizan con el tema v2 sin perder sus paletas/tipografías; capturas actualizadas.
+  - Sin dependencias nuevas, sin cambios de parser y sin ADR (decisión del usuario): contratos + docs.
+- open questions:
+  - Ninguna: alcance completo aprobado, default blanco minimal, sin ADR.
+
+---
+
+## US-026 — Contenedores `card` y `callout`
+
+- status: pending
+- value: los correos pueden tener bloques con fondo, borde y jerarquía visual (tarjetas y avisos) sin HTML propio.
+- acceptance:
+  - `::: card` y `::: callout info|success|warning|error` con Markdown anidado, renderizados como tablas email-safe con fondo/borde/padding del tema.
+  - Parser comrak + modelo + nodo MJML + texto plano + linter; tests end-to-end y docs.
+  - Variantes de callout con icono/glyph y color; sin imágenes/SVG.
+  - Los samples pueden usar card/callout sin warnings.
+- open questions:
+  - ¿Callout con título opcional (`::: callout warning "Atención"`) o solo el primer heading como título?
+
+---
+
+## US-027 — KPI tiles, step tracker y rating
+
+- status: pending
+- value: los correos utilitarios pueden mostrar métricas, progreso y valoraciones con componentes nativos, como emailmd.
+- acceptance:
+  - `::: kpis` con lista `- Label: Value` → columnas/tabla con valor grande y etiqueta.
+  - `::: steps` con lista ordenada o estados → tracker con números/glyphs y estados done/current/pending.
+  - `::: rating` con lista o valor 1-5 → estrellas Unicode y texto accesible.
+  - Render HTML-only, theme-aware, texto plano legible, tests y docs.
+- open questions:
+  - Sintaxis exacta para estados de pasos y rating.
+
+---
+
+## US-028 — Charts y sparkline HTML
+
+- status: pending
+- value: los correos pueden mostrar datos y tendencias sin imágenes ni SVG, con degradación a texto claro.
+- acceptance:
+  - `::: chart` con lista `- Label: Value` → barras horizontales con tablas/estilos inline y etiquetas.
+  - `::: sparkline` con lista de valores → tendencia con glyphs/tablas, sin imágenes.
+  - Escalas deterministas, valores negativos/cero, accesibilidad y texto plano.
+  - Parser, modelos, MJML, plaintext, tests y docs.
+- open questions:
+  - ¿Escala absoluta vs normalizada y límite de puntos?
 
 ---
 

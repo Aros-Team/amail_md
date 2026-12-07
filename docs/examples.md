@@ -72,26 +72,35 @@ Content for the right column.
 
 ## Custom Theme
 
+The default is white-minimal; a document overrides only the tokens it needs.
+Theme tokens are flat frontmatter keys (not a nested `theme:` mapping), and every
+token is optional:
+
 ```python
 from amail_md import markdown_to_email
 
 md = """
 ---
-subject: Branded Email
-theme:
-  primary_color: "#1a73e8"
-  secondary_color: "#ea4335"
-  font_family: "Roboto, sans-serif"
-  content_width: 600
+font_family: "Roboto, sans-serif"
+font_size: 16px
+line_height: 1.6
+surface_color: "#FFFFFF"
+content_padding: 32px
+h1_size: 32px
+accent_color: "#1a73e8"
+content_width: 600
 ---
 
 # Branded Content
 
-This email uses a custom theme.
+This email keeps the white-minimal structure with a custom accent.
 """
 
 result = markdown_to_email(md)
 ```
+
+The full token list, defaults and rendering rules are in the
+[Theme v2 contract](planning/contracts.md#theme-v2).
 
 ## With Plaintext Fallback
 

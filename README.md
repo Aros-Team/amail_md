@@ -71,7 +71,7 @@ This is bold and this is italic.
 | **GFM** | Inline formatting, strikethrough, autolinks, task lists, tables, and footnotes |
 | **Math** | `$...$` and `$$...$$` as email-safe HTML — no images, SVG or Node |
 | **Highlighting (optional)** | Inline-styled code highlighting through the `highlight` extra |
-| **Themeable** | YAML frontmatter plus a customizable `Theme` dataclass |
+| **Designed by default** | White-minimal theme out of the box, with every token configurable in flat YAML frontmatter |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
 | **comrak only** | Ships the compiled comrak parser wheel as the only parser; there is no Python fallback |
@@ -184,15 +184,20 @@ echo "# Hello\n\nWorld" | amail-md
 
 ### With Theme
 
+The default theme is white-minimal. Theme tokens are flat frontmatter keys and
+every one is optional; override only what you need:
+
 ```python
 from amail_md import markdown_to_email
 
 md = """
 ---
-subject: Monthly Update
-theme:
-  primary_color: "#e63946"
-  font_family: "Helvetica, sans-serif"
+font_size: 16px
+line_height: 1.6
+surface_color: "#FFFFFF"
+content_padding: 32px
+h1_size: 32px
+accent_color: "#0F766E"
 ---
 
 # Welcome
@@ -354,15 +359,18 @@ The intermediate representation between parser and compiler:
 
 ## Configuration
 
-Configuration is driven by YAML frontmatter embedded in the Markdown document:
+Configuration is driven by YAML frontmatter embedded in the Markdown document.
+Theme tokens are flat keys; every token is optional and falls back to the
+white-minimal default:
 
 ```markdown
 ---
-subject: "Monthly Newsletter"
-preheader: "Preview text here"
-theme:
-  primary_color: "#007bff"
-  font_family: "Arial, sans-serif"
+font_family: "Arial, sans-serif"
+font_size: 16px
+line_height: 1.6
+surface_color: "#FFFFFF"
+content_padding: 32px
+accent_color: "#0F766E"
 ---
 
 # Hello World
@@ -370,7 +378,13 @@ theme:
 Your email content here.
 ```
 
-The `Theme` dataclass defines the visual identity with 22 properties across colors, typography, layout, and dark mode support.
+Tokens cover colors, typography and layout: background/surface/text/muted/
+heading/border/accent colors, the `h1_size`..`h6_size` scale, `content_width`,
+`content_padding`, `content_radius`, `block_spacing`, `border_radius`,
+`table_cell_padding` and `button_padding`. See the
+[Theme v2 contract](docs/planning/contracts.md#theme-v2) for the full table,
+defaults, rendering semantics and backward compatibility. No new dependency or
+parser change is involved.
 
 ## Credits
 

@@ -73,6 +73,101 @@ Thresholds:
 - **Defaults de estilo:** los encabezados (`h1`-`h6`) se renderizan en negrita por defecto.
 - **Stability:** nombres de claves = contrato público; valores pueden enriquecerse.
 
+## Theme v2
+
+Theme v2 defines the white-minimal default styling for the rendered email and
+the flat frontmatter (or `config` mapping) tokens that customize it. Every token
+is optional and takes the default below when omitted. Tokens are declared
+directly at the top level of the frontmatter, not inside a nested `theme:`
+mapping. Unknown keys are ignored. This section is the target contract for
+US-025; it does not involve a new dependency or a parser change, and no ADR was
+created (user decision).
+
+### Tokens and defaults
+
+#### Colors
+
+| Key | Default | Meaning |
+|---|---|---|
+| `background_color` | `#FFFFFF` | Email body background. |
+| `surface_color` | `#FFFFFF` | Content card/section background; falls back to `background_color` when omitted. |
+| `text_color` | `#111827` | Default body text. |
+| `muted_color` | `#6B7280` | Secondary or de-emphasized copy. |
+| `heading_color` | `#111827` | Heading text. |
+| `border_color` | `#E5E7EB` | Card border, table borders and dividers. |
+| `accent_color` | `#0F766E` | Links, buttons and quote accents. |
+| `button_text_color` | `#FFFFFF` | Button label. |
+| `table_header_background` | `#F9FAFB` | Table header row background. |
+| `quote_background` | `#F9FAFB` | Callout/blockquote background. |
+| `quote_border_color` | `#0F766E` | Callout/blockquote left border. |
+| `code_background` | `#F3F4F6` | Inline code and code-block background. |
+
+#### Typography
+
+| Key | Default | Meaning |
+|---|---|---|
+| `font_size` | `16px` | Body font size. |
+| `line_height` | `1.6` | Body line height (unitless multiplier). |
+| `h1_size` | `32px` | Level-one heading size. |
+| `h2_size` | `24px` | Level-two heading size. |
+| `h3_size` | `20px` | Level-three heading size. |
+| `h4_size` | `18px` | Level-four heading size. |
+| `h5_size` | `16px` | Level-five heading size. |
+| `h6_size` | `16px` | Level-six heading size. |
+| `heading_line_height` | `1.25` | Shared line height for `h1`..`h6`. |
+| `headings_bold` | `true` | Existing flag; headings stay bold by default. |
+
+`font_family` and `h1_font_family`..`h6_font_family` remain part of the theme
+contract from the section above. When a per-heading stack is omitted it falls
+back to `font_family`.
+
+#### Layout and spacing
+
+| Key | Default | Meaning |
+|---|---|---|
+| `content_width` | `600px` | Maximum content width (existing key). |
+| `content_padding` | `32px` | Inner padding of the content card. |
+| `content_radius` | `12px` | Corner radius of the content card. |
+| `block_spacing` | `24px` | Vertical rhythm between blocks and headings. |
+| `border_radius` | `10px` | Corner radius for buttons, images and other boxed elements. |
+| `table_cell_padding` | `10px 12px` | Table cell padding (CSS shorthand). |
+| `button_padding` | `14px 24px` | Button inner padding (CSS shorthand). |
+
+### Rendering semantics
+
+- **Body and card:** the body uses `background_color`. All content is wrapped in
+  a single card/section with `surface_color`, a `1px solid border_color` border,
+  `content_radius` and `content_padding`.
+- **Text:** body copy uses `font_size`, `line_height` and `text_color`; muted
+  copy uses `muted_color`. Headings use `heading_color`, `heading_line_height`
+  and the per-level sizes (`h1_size`..`h6_size`), with vertical rhythm from
+  `block_spacing`. Headings remain bold by default.
+- **Tables:** tables use `border_color`, `table_header_background` and
+  `table_cell_padding`. Per-column alignment from the GFM separator row is
+  preserved.
+- **Quotes:** blockquotes render as a callout with `quote_background` and a left
+  border in `quote_border_color`.
+- **Buttons:** buttons use `accent_color` as background, `button_text_color` as
+  label color, and `button_padding` plus `border_radius`.
+- **Dividers, images and code:** dividers use `border_color` at `1px`; images
+  use `border_radius`; inline code and code blocks use `code_background`.
+- **Links:** links use `accent_color`.
+
+### Backward compatibility
+
+- Existing keys keep working with their documented meaning: `font_family`,
+  `h1_font_family`..`h6_font_family`, `background_color`, `text_color`,
+  `accent_color`, `border_radius`, `content_width`, `headings_bold` and
+  `resources-origin`.
+- New keys are optional; a document that uses none of them renders with the
+  white-minimal defaults above.
+- `surface_color` falls back to `background_color` when omitted, so existing
+  documents keep their current background on the content card.
+- The default `border_radius` changes from `4px` to `10px`. This is a visual
+  change on upgrade; set `border_radius: 4px` to keep the previous look.
+- The frontmatter exposes every token above. Unknown keys are ignored, as
+  already specified for the config contract.
+
 ## Plaintext (`text`) contract
 
 `markdown_to_email(...)["text"]` is rendered from the typed `EmailStructure`

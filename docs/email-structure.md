@@ -6,6 +6,37 @@ Galería de elementos disponibles para construir emails. Cada elemento se escrib
 
 ---
 
+## Theme (Theme v2)
+
+El tema por defecto es **white-minimal**: fondo blanco, una tarjeta de contenido
+con borde sutil, texto oscuro y un acento teal. Todos los tokens son opcionales y
+configurables desde el frontmatter YAML (claves planas, sin un bloque `theme:`
+anidado); los que se omiten toman el valor por defecto. Las claves desconocidas
+se ignoran. Ejemplo de personalización:
+
+```yaml
+---
+font_size: 16px
+line_height: 1.6
+surface_color: "#FFFFFF"
+content_padding: 32px
+h1_size: 32px
+---
+```
+
+Esto mantiene el aspecto minimal pero ajusta tipografía y espaciado. Se pueden
+configurar colores (`background_color`, `surface_color`, `text_color`,
+`muted_color`, `heading_color`, `border_color`, `accent_color`,
+`button_text_color`, `table_header_background`, `quote_background`,
+`quote_border_color`, `code_background`), tipografía (`font_size`,
+`line_height`, `h1_size`..`h6_size`, `heading_line_height`), y layout/espaciado
+(`content_width`, `content_padding`, `content_radius`, `block_spacing`,
+`border_radius`, `table_cell_padding`, `button_padding`). La tabla completa de
+tokens, valores por defecto y reglas de compatibilidad está en el
+[contrato Theme v2](planning/contracts.md#theme-v2).
+
+---
+
 ## Paragraph
 
 Bloque de texto plano. Es el **fallback** — cuando nada específico coincide, el texto se convierte en un párrafo.

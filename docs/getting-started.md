@@ -35,15 +35,21 @@ echo "# Hello\n\nWorld" | amail-md
 
 ### With Theme
 
+The default theme is white-minimal. Theme tokens are flat frontmatter keys and
+every one is optional; omitted tokens use the documented default. Override only
+what you need:
+
 ```python
 from amail_md import markdown_to_email
 
 md = """
 ---
-subject: Monthly Update
-theme:
-  primary_color: "#e63946"
-  font_family: "Helvetica, sans-serif"
+font_size: 16px
+line_height: 1.6
+surface_color: "#FFFFFF"
+content_padding: 32px
+h1_size: 32px
+accent_color: "#0F766E"
 ---
 
 # Welcome
@@ -53,6 +59,9 @@ Your content here.
 
 result = markdown_to_email(md)
 ```
+
+See the [Theme v2 contract](planning/contracts.md#theme-v2) for every token and
+its default.
 
 ## What You Get
 
