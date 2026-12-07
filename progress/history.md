@@ -408,3 +408,17 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
 - notes:
   - Math/diagrams render with tables, `<sup>/<sub>` and Unicode; some clients may simplify nested fraction tables.
   - No images, SVG, MathML, data URIs or external renderers.
+
+## US-023 — Eliminar el módulo de diagramas y conservar solo matemáticas
+
+- at: 2026-12-07
+- status: done (approved by Jorge)
+- summary: The HTML Mermaid diagram subsystem was removed; HTML math remains. A ```mermaid fence is now an ordinary code block with the standard unsupported-language warnings.
+- changes:
+  - Deleted the `Diagram` model, `core/services/diagram/`, MJML node, plaintext renderer, fence dispatch and public exports.
+  - ADR-018 + ADR-017 superseded notes; guide renamed `math-and-diagrams.md` → `math.md`; contracts/email-structure/examples/README/nav cleaned.
+  - Playground sample `math-diagrams` → `math` (formulas only); exporter, tests and fixture updated.
+- evidence:
+  - 801 pytest passed; 99 Vitest; 7 samples; 45 docs pages, 0 broken links; fixture deterministic (69,110 bytes).
+- notes:
+  - The README still contains a GitHub-rendered Mermaid sequence diagram in "How It Works"; it documents the architecture, not a library feature.

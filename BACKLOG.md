@@ -275,7 +275,7 @@
 
 ## US-023 — Eliminar el módulo de diagramas y conservar solo matemáticas
 
-- status: active
+- status: done
 - value: el producto se queda con lo que se ve bien y se mantiene: fórmulas HTML-only; los diagramas Mermaid dejan de añadir superficie frágil, tests y documentación.
 - acceptance:
   - Se eliminan `Diagram`, `core/services/diagram/`, el nodo MJML, el renderer de texto plano, el dispatch de fences `mermaid` y los re-exports públicos.
@@ -291,7 +291,7 @@
 
 ## US-024 — Galería de al menos 5 tipos de correo con paletas distintas
 
-- status: pending
+- status: active
 - value: el playground demuestra de un vistazo que amail-md sirve para correos reales distintos, no para una sola plantilla con el mismo color.
 - acceptance:
   - Al menos 5 tipos de correo distintos (newsletter, welcome, product launch, transactional, event invite, password reset) con paletas claramente diferentes: fondo, tinta, acento y fuentes de titular.
