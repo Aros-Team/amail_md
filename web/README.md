@@ -207,6 +207,12 @@ Each sample's `text` field is the rendered plaintext produced by the library
 (72-column prose, links as `text (URL)`, tab-separated tables, indented code),
 not the Markdown source. The playground's **Text** tab shows that value.
 
+Blockquote text renders as plain text with no inline Markdown: `**bold**` or
+`[a link](…)` authored inside a `>` block appear literally, asterisks and all.
+Warning and security copy in a blockquote must therefore be written as plain
+prose (for example `> Security check: …`) instead of using emphasis or link
+syntax.
+
 From the repository root:
 
 ```bash

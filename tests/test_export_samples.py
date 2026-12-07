@@ -341,6 +341,14 @@ def test_banking_code_renders_a_dark_code_block_without_images() -> None:
     assert "mj-column-per-50" not in html
 
 
+def test_banking_code_warning_renders_plain_security_copy() -> None:
+    """The security blockquote is plain prose with no emphasis markers."""
+    sample = _sample_by_id("banking-code")
+    assert "Security check:" in sample["html"]
+    assert "Security check:" in sample["text"]
+    assert "**" not in sample["html"]
+
+
 def test_invoice_renders_two_columns_a_table_and_a_download_button() -> None:
     """The invoice pairs a Bill to / Payment split with a right-aligned table."""
     html = _sample_by_id("invoice")["html"]
@@ -409,6 +417,12 @@ def test_every_sample_has_no_lint_warnings() -> None:
     """Curated samples must render without any lint or highlight warnings."""
     for sample in exporter.build_payload()["samples"]:
         assert sample["warnings"] == [], sample["id"]
+
+
+def test_no_sample_renders_literal_markdown_emphasis() -> None:
+    """Curated copy never leaks ``**`` emphasis markers into rendered HTML."""
+    for sample in exporter.build_payload()["samples"]:
+        assert "**" not in sample["html"], sample["id"]
 
 
 def test_no_sample_renders_a_literal_container_block() -> None:
