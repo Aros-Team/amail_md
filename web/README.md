@@ -99,7 +99,7 @@ system font family and downloads no web font.
 | --- | --- | --- | --- |
 | `newsletter` | Georgia, 'Times New Roman', serif | Georgia, 'Times New Roman', serif | Georgia, 'Times New Roman', serif |
 | `account-activation` | Verdana, Geneva, sans-serif | 'Palatino Linotype', 'Book Antiqua', Palatino, serif | 'Palatino Linotype', Palatino, serif |
-| `banking-code` | 'Courier New', Courier, monospace | 'Trebuchet MS', Helvetica, sans-serif | 'Courier New', Courier, monospace |
+| `banking-code` | Tahoma, Verdana, 'Segoe UI', sans-serif | Verdana, Geneva, sans-serif | Verdana, Geneva, sans-serif |
 | `invoice` | 'Courier New', Courier, monospace | Verdana, Geneva, sans-serif | Verdana, Geneva, sans-serif |
 | `bank-statement` | Tahoma, Verdana, 'Segoe UI', sans-serif | Verdana, Geneva, sans-serif | Verdana, Geneva, sans-serif |
 | `password-reset` | Tahoma, Verdana, 'Segoe UI', sans-serif | 'Lucida Sans Unicode', 'Lucida Grande', Geneva, sans-serif | Tahoma, Verdana, sans-serif |
@@ -109,18 +109,20 @@ system font family and downloads no web font.
 | `math` | Georgia, 'Times New Roman', serif | Georgia, 'Times New Roman', serif | Georgia, 'Times New Roman', serif |
 
 `h1_font_family` and `h2_font_family` are set explicitly whenever a heading pair
-differs from the body stack. `banking-code` sets only `h1_font_family`, so its
-`h2` inherits the Courier body stack.
+differs from the body stack. Both bank samples pair a Tahoma body with Verdana
+headings: `banking-code` and `bank-statement` keep the same body and heading
+stacks so their transactional layouts read as a single, quiet family.
 
 ### Sample surfaces (Theme v2)
 
 Theme v2 wraps every message in a single card. The page is painted with
 `background_color`; the card uses `surface_color` with a `1px solid
 border_color` border, a `12px` radius (`content_radius`) and `32px` padding
-(`content_padding`). The nine light samples keep their tinted `background_color`
-and set `surface_color: "#FFFFFF"`, so white content sits on the page tint.
-`banking-code` reverses the pattern: a `#060B14` page, a `#0B1220` card, a
-`#1E293B` border and a `#111C2E` code surface.
+(`content_padding`). Every sample sets `surface_color: "#FFFFFF"` so the content
+card stays white, and most paint a tinted `background_color` behind it. The two
+bank samples share a slate palette (`#F1F5F9` page, `#FFFFFF` card, `#E2E8F0`
+border, `#0F172A` ink, `#64748B` muted copy) with a blue accent for
+`banking-code` and an emerald accent for `bank-statement`.
 
 Tokens live directly at the top of each sample's frontmatter (or in the
 `config` mapping when rendering through the API). Omit a token to inherit the
@@ -129,17 +131,26 @@ borders, `#F9FAFB` table headers and quote callouts, `#F3F4F6` code and
 `#0F766E` accents. The full token list and rendering semantics are in
 [`docs/planning/contracts.md`](../docs/planning/contracts.md#theme-v2).
 
-#### Dark theme overrides
+#### Bank email structures
 
-A dark sample must restate the ink tokens that default to light values, or
-headings and callouts disappear against the card. `banking-code` sets
-`heading_color: "#E5E7EB"` and `muted_color: "#94A3B8"` for legible headings
-and secondary copy, and repaints the security callout with
-`quote_background: "#111C2E"` and `quote_border_color: "#38BDF8"` on top of a
-`code_background: "#111C2E"` code surface. It also lowers `h1_size` to `28px`
-so the title fits the darker, tighter layout. Keep these overrides alongside
-`background_color`, `surface_color` and `border_color`; changing only the
-surfaces leaves the default light heading and quote colors behind.
+Both bank samples stay generic and professional: no logo, brand line or
+invented bank name. They share the slate palette, Tahoma body and Verdana
+headings above, and each sets `h1_size: "28px"`, `border_radius: "10px"` and a
+narrow `content_width` so the transactional copy reads as a clean bank email
+instead of a terminal or a spreadsheet.
+
+- **`banking-code`** — light and code-first, never monospace body copy. A short
+  verification-code title and intro lead into a one-column table whose centered
+  header cell holds the code (`| **482 913** |` with a `:---:` separator). The
+  theme's table header background, border and cell padding turn that header into
+  a rounded code box; there is no fenced code block. An expiry line, a plain
+  `> Security check: …` callout (`#EFF6FF` with a `#1D4ED8` left border), a
+  support link, a divider and a short automated-message footer close the email.
+- **`bank-statement`** — a summary table (`Opening balance` / `Closing balance`,
+  right-aligned amounts with the closing balance in bold), a `## Transactions`
+  table with right-aligned amounts, a `View statement` button on the emerald
+  accent, a security note, a divider and a short footer. The old two-column
+  balance split is gone; the summary is a table.
 
 ### Demo images
 
@@ -200,9 +211,9 @@ and heading stacks.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `newsletter` | Marketing — editorial digest | Hero, two-column "What shipped", pull quote, metrics table, CTA, footer note | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | `images/newsletter.jpg` (office desks) |
 | `account-activation` | Utility — activation | Hero, single centered column, intro, activate CTA, fallback link, expiry note; no columns, no table | `#F4F7FB` | `#0F1B2D` | `#2563EB` | Verdana body, Palatino headings | `images/account-activation.jpg` (team at a laptop) |
-| `banking-code` | Utility — one-time code | Dark theme, heading, intro, plain fenced six-digit code, expiry, blockquote security warning, support link; no image, table or columns | `#060B14` (card `#0B1220`) | `#E5E7EB` | `#38BDF8` | Courier New body, Trebuchet h1 | None |
+| `banking-code` | Utility — one-time code | Light theme, verification-code heading, intro, centered one-column code-box table, expiry, blockquote security warning, support link, footer; no image or columns | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | None |
 | `invoice` | Utility — invoice | Invoice number, two-column Bill to / Payment, line-item table with right-aligned amounts, total row, Paid note, download button; no image | `#FFFFFF` | `#111827` | `#B45309` | Courier New body, Verdana headings | None |
-| `bank-statement` | Utility — statement | Period heading, two-column opening/closing balance, transactions table with right-aligned amounts, view-statement button, security note; no image | `#F8FAFC` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | None |
+| `bank-statement` | Utility — statement | Period heading, opening/closing summary table, transactions table with right-aligned amounts, view-statement button, security note, footer; no image or columns | `#F1F5F9` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | None |
 | `password-reset` | Utility — security | Hero, reset button, expiry note, divider, safety note, support link; no columns, no table | `#F5F5F4` | `#1C1917` | `#65A30D` | Tahoma body, Lucida h1 | `images/password-reset.jpg` (padlock) |
 | `event-invite` | Marketing — invitation | Hero, When/Where columns, agenda table, RSVP button, closing note | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Palatino body, Times h1 | `images/event-invite.jpg` (event stage) |
 | `product-launch` | Marketing — launch | Hero, benefit columns, feature table, quote, primary and secondary CTAs | `#F7F4EE` | `#1F2A24` | `#E76F51` | Trebuchet body, Arial Black h1 | `images/product-launch.jpg` (bright workspace) |
@@ -210,12 +221,12 @@ and heading stacks.
 | `math` | Technical — reference | Inline and display math as email-safe HTML | `#FFFFFF` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | None |
 
 The **utility** layouts are the point of the gallery: `account-activation` is a
-single centered column, `banking-code` is a dark code-first message,
-`invoice` and `bank-statement` are data tables with a two-column summary, and
-`password-reset` is a minimal security note. The **marketing** samples
-(`newsletter`, `event-invite`, `product-launch`) keep the hero-plus-columns
-structure, and the **technical** references (`gfm-showcase`, `math`) tour the
-renderer primitives.
+single centered column, `banking-code` is a light code-first message with a
+centered code-box table, `invoice` is a two-column data table, `bank-statement`
+is a summary table plus a transactions table, and `password-reset` is a minimal
+security note. The **marketing** samples (`newsletter`, `event-invite`,
+`product-launch`) keep the hero-plus-columns structure, and the **technical**
+references (`gfm-showcase`, `math`) tour the renderer primitives.
 
 Calls to action on dark accents (teal, blue, amber `#B45309`, burgundy,
 emerald) use white button text via `{.button color="#FFFFFF"}`; coral and lime
@@ -224,7 +235,7 @@ keep the default dark button text for contrast.
 The demo shows the real email elements, not approximations. The hero samples
 open with a self-hosted image under `web/public/images/` and combine working
 `::: columns` / `::: column` layouts, `::: spacer` blocks, GFM tables, quotes,
-fenced code and buttons; the table-only utilities show right-aligned amounts
+fenced code and buttons; the data-table utilities show right-aligned amounts
 without any image. `gfm-showcase` keeps the neutral technical tour and `math`
 renders inline and display math as HTML with no images or external assets (see
 [`docs/email-structure.md`](../docs/email-structure.md) and

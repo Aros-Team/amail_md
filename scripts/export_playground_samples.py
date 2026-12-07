@@ -63,8 +63,8 @@ SAMPLES: tuple[SampleSpec, ...] = (
     SampleSpec(
         "banking-code",
         "Banking code",
-        "A dark one-time-code email with a fenced code block, an expiry, a "
-        "security warning and a support link.",
+        "A generic verification-code email with a centered code box, an "
+        "expiry, a security callout and a support link.",
     ),
     SampleSpec(
         "invoice",
@@ -75,8 +75,8 @@ SAMPLES: tuple[SampleSpec, ...] = (
     SampleSpec(
         "bank-statement",
         "Bank statement",
-        "A statement with opening and closing balances, a right-aligned "
-        "transactions table and a view-statement button.",
+        "A statement with an opening and closing balance summary, a "
+        "right-aligned transactions table and a view-statement button.",
     ),
     SampleSpec(
         "password-reset",

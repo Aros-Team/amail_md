@@ -44,9 +44,9 @@ EXPECTED_LABELS = {
 EMAIL_TYPE_PALETTES = {
     "newsletter": {"accent_color": "#0F766E", "background_color": "#FAFAF8"},
     "account-activation": {"accent_color": "#2563EB", "background_color": "#F4F7FB"},
-    "banking-code": {"accent_color": "#38BDF8", "background_color": "#060B14"},
+    "banking-code": {"accent_color": "#1D4ED8", "background_color": "#F1F5F9"},
     "invoice": {"accent_color": "#B45309", "background_color": "#FFFFFF"},
-    "bank-statement": {"accent_color": "#047857", "background_color": "#F8FAFC"},
+    "bank-statement": {"accent_color": "#047857", "background_color": "#F1F5F9"},
     "password-reset": {"accent_color": "#65A30D", "background_color": "#F5F5F4"},
     "event-invite": {"accent_color": "#9F1239", "background_color": "#FBF6F0"},
     "product-launch": {"accent_color": "#E76F51", "background_color": "#F7F4EE"},
@@ -54,12 +54,11 @@ EMAIL_TYPE_PALETTES = {
 
 DIRECTIVE_SAMPLE_IDS = ("gfm-showcase", "product-launch")
 
-LIGHT_SAMPLE_IDS = tuple(
-    sample_id for sample_id in EXPECTED_IDS if sample_id != "banking-code"
-)
+LIGHT_SAMPLE_IDS = tuple(EXPECTED_IDS)
 
 TABLE_SAMPLE_IDS = (
     "newsletter",
+    "banking-code",
     "invoice",
     "bank-statement",
     "event-invite",
@@ -125,9 +124,9 @@ EMAIL_TYPOGRAPHY = {
         "h2_font_family": "'Palatino Linotype', Palatino, serif",
     },
     "banking-code": {
-        "font_family": "'Courier New', Courier, monospace",
-        "h1_font_family": "'Trebuchet MS', Helvetica, sans-serif",
-        "h2_font_family": "'Courier New', Courier, monospace",
+        "font_family": "Tahoma, Verdana, 'Segoe UI', sans-serif",
+        "h1_font_family": "Verdana, Geneva, sans-serif",
+        "h2_font_family": "Verdana, Geneva, sans-serif",
     },
     "invoice": {
         "font_family": "'Courier New', Courier, monospace",
@@ -168,7 +167,6 @@ EMAIL_TYPOGRAPHY = {
 
 CONTRASTING_PAIR_IDS = (
     "account-activation",
-    "banking-code",
     "event-invite",
     "password-reset",
     "product-launch",
@@ -219,16 +217,32 @@ THEME_KEYS = {
     "resources-origin",
 }
 
-BANKING_DARK_TOKENS = {
-    "background_color": "#060B14",
-    "surface_color": "#0B1220",
-    "border_color": "#1E293B",
-    "code_background": "#111C2E",
-    "heading_color": "#E5E7EB",
-    "muted_color": "#94A3B8",
-    "quote_background": "#111C2E",
-    "quote_border_color": "#38BDF8",
+BANKING_LIGHT_TOKENS = {
+    "background_color": "#F1F5F9",
+    "surface_color": "#FFFFFF",
+    "text_color": "#0F172A",
+    "heading_color": "#0F172A",
+    "muted_color": "#64748B",
+    "border_color": "#E2E8F0",
+    "code_background": "#F1F5F9",
+    "quote_background": "#EFF6FF",
+    "quote_border_color": "#1D4ED8",
     "h1_size": "28px",
+    "border_radius": "10px",
+    "content_width": "560px",
+}
+
+BANK_STATEMENT_TOKENS = {
+    "background_color": "#F1F5F9",
+    "surface_color": "#FFFFFF",
+    "text_color": "#0F172A",
+    "heading_color": "#0F172A",
+    "muted_color": "#64748B",
+    "border_color": "#E2E8F0",
+    "accent_color": "#047857",
+    "h1_size": "28px",
+    "border_radius": "10px",
+    "content_width": "600px",
 }
 
 
@@ -308,37 +322,37 @@ def test_light_samples_render_a_white_content_card() -> None:
         assert meta["surface_color"] == "#FFFFFF", sample_id
 
 
-def test_banking_code_keeps_its_dark_card_border_and_code_background() -> None:
-    """The dark sample overrides the card, border and code surfaces."""
+def test_banking_code_keeps_its_light_card_border_and_code_surface() -> None:
+    """The sample puts a white card on slate with a matching code surface."""
     meta = _sample_by_id("banking-code")["meta"]
-    assert meta["background_color"] == "#060B14"
-    assert meta["surface_color"] == "#0B1220"
-    assert meta["border_color"] == "#1E293B"
-    assert meta["code_background"] == "#111C2E"
+    assert meta["background_color"] == "#F1F5F9"
+    assert meta["surface_color"] == "#FFFFFF"
+    assert meta["border_color"] == "#E2E8F0"
+    assert meta["code_background"] == "#F1F5F9"
 
 
-def test_banking_code_overrides_the_dark_ink_and_callout_tokens() -> None:
-    """The dark sample restates every token that defaults to a light value."""
+def test_banking_code_sets_the_light_bank_tokens() -> None:
+    """Every banking-code ink, callout and layout token is the light value."""
     meta = _sample_by_id("banking-code")["meta"]
-    for key, value in BANKING_DARK_TOKENS.items():
+    for key, value in BANKING_LIGHT_TOKENS.items():
         assert meta[key] == value, key
 
 
-def test_banking_code_renders_a_light_heading_on_the_dark_card() -> None:
-    """The h1 uses the dark-theme heading color and the compact 28px size."""
+def test_banking_code_renders_the_heading_in_dark_ink() -> None:
+    """The h1 uses the slate heading ink and the compact 28px size."""
     html = _sample_by_id("banking-code")["html"]
     heading = (
         "font-size:28px;font-weight:bold;line-height:1.25;"
-        "text-align:left;color:#E5E7EB;"
+        "text-align:left;color:#0F172A;"
     )
     assert heading in html
-    assert ">Your sign-in code</h1>" in html
+    assert ">Your verification code</h1>" in html
 
 
-def test_banking_code_renders_the_security_callout_on_dark_surfaces() -> None:
-    """The blockquote is painted #111C2E with a #38BDF8 left border."""
+def test_banking_code_renders_the_security_callout_on_light_surfaces() -> None:
+    """The blockquote is painted #EFF6FF with a #1D4ED8 left border."""
     html = _sample_by_id("banking-code")["html"]
-    assert "background:#111C2E;border-left:4px solid #38BDF8;" in html
+    assert "background:#EFF6FF;border-left:4px solid #1D4ED8;" in html
     assert "Security check:" in html
 
 
@@ -435,15 +449,17 @@ def test_account_activation_renders_a_single_column_with_a_button() -> None:
     assert "mj-column-per-50" not in html
 
 
-def test_banking_code_renders_a_dark_code_block_without_images() -> None:
-    """The one-time code renders as a dark, fenced code block with no assets."""
+def test_banking_code_renders_a_centered_code_box_without_a_fence() -> None:
+    """The code is a centered table header cell, not a pre/code block."""
     sample = _sample_by_id("banking-code")
     html = sample["html"]
-    assert sample["meta"]["background_color"] == "#060B14"
-    assert "<pre><code>" in html
-    assert "482913" in html
+    assert sample["meta"]["background_color"] == "#F1F5F9"
+    assert "<th" in html
+    assert "<strong>482 913</strong>" in html
+    assert "text-align:center" in html
+    assert "<pre><code>" not in html
+    assert "<code>" not in html
     assert "<img" not in html
-    assert "<th" not in html
     assert "mj-column-per-50" not in html
 
 
@@ -465,14 +481,26 @@ def test_invoice_renders_two_columns_a_table_and_a_download_button() -> None:
     assert "<img" not in html
 
 
-def test_bank_statement_renders_two_columns_a_table_and_a_button() -> None:
-    """The statement pairs a balance split with a right-aligned table."""
-    html = _sample_by_id("bank-statement")["html"]
-    assert html.count('class="mj-outlook-group-fix mj-column-per-50"') == 2
-    assert "<th" in html
+def test_bank_statement_renders_summary_tables_and_a_button() -> None:
+    """The statement shows balance and transaction tables with no columns."""
+    sample = _sample_by_id("bank-statement")
+    html = sample["html"]
+    assert "mj-column-per-50" not in html
+    assert ">Opening balance</th>" in html
+    assert ">Closing balance</th>" in html
+    assert "<strong>$4,905.20</strong>" in html
+    assert ">Transactions</h2>" in html
+    assert ">Description</th>" in html
     assert "text-align:right" in html
     assert _button_pattern("View statement").search(html)
     assert "<img" not in html
+
+
+def test_bank_statement_sets_the_light_bank_tokens() -> None:
+    """Every statement palette and layout token is the documented value."""
+    meta = _sample_by_id("bank-statement")["meta"]
+    for key, value in BANK_STATEMENT_TOKENS.items():
+        assert meta[key] == value, key
 
 
 def test_product_launch_renders_image_columns_and_a_table() -> None:
@@ -683,7 +711,7 @@ def test_committed_fixture_renders_the_theme_v2_card() -> None:
 
 def test_committed_fixture_renders_the_theme_v2_typography() -> None:
     """Every committed sample uses the 16px body and the intended h1 scale."""
-    compact_h1 = {"banking-code", "invoice"}
+    compact_h1 = {"banking-code", "invoice", "bank-statement"}
     for sample in _committed_payload()["samples"]:
         html = sample["html"]
         assert "font-size:16px" in html, sample["id"]

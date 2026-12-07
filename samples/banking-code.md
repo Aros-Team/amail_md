@@ -1,28 +1,28 @@
 ---
-font_family: "'Courier New', Courier, monospace"
-h1_font_family: "'Trebuchet MS', Helvetica, sans-serif"
-background_color: "#060B14"
-surface_color: "#0B1220"
-text_color: "#E5E7EB"
-heading_color: "#E5E7EB"
-muted_color: "#94A3B8"
-border_color: "#1E293B"
-accent_color: "#38BDF8"
-quote_background: "#111C2E"
-quote_border_color: "#38BDF8"
-code_background: "#111C2E"
+font_family: "Tahoma, Verdana, 'Segoe UI', sans-serif"
+h1_font_family: "Verdana, Geneva, sans-serif"
+h2_font_family: "Verdana, Geneva, sans-serif"
+background_color: "#F1F5F9"
+surface_color: "#FFFFFF"
+text_color: "#0F172A"
+heading_color: "#0F172A"
+muted_color: "#64748B"
+border_color: "#E2E8F0"
+accent_color: "#1D4ED8"
+quote_background: "#EFF6FF"
+quote_border_color: "#1D4ED8"
+code_background: "#F1F5F9"
 h1_size: "28px"
-border_radius: "6px"
+border_radius: "10px"
 content_width: "560px"
 ---
 
-# Your sign-in code
+# Your verification code
 
-Enter this one-time code to finish signing in to your account:
+Enter this one-time code to finish signing in to your account.
 
-```
-482913
-```
+| **482 913** |
+| :---: |
 
 The code expires in 10 minutes and works only once.
 
@@ -31,3 +31,7 @@ The code expires in 10 minutes and works only once.
 
 Need help? [Contact support](https://example.com/support) from the app or the
 website.
+
+---
+
+Automated security message. Contact support if you need help with your account.

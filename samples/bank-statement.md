@@ -2,11 +2,15 @@
 font_family: "Tahoma, Verdana, 'Segoe UI', sans-serif"
 h1_font_family: "Verdana, Geneva, sans-serif"
 h2_font_family: "Verdana, Geneva, sans-serif"
-background_color: "#F8FAFC"
+background_color: "#F1F5F9"
 surface_color: "#FFFFFF"
 text_color: "#0F172A"
+heading_color: "#0F172A"
+muted_color: "#64748B"
+border_color: "#E2E8F0"
 accent_color: "#047857"
-border_radius: "8px"
+h1_size: "28px"
+border_radius: "10px"
 content_width: "600px"
 ---
 
@@ -14,17 +18,9 @@ content_width: "600px"
 
 Here is a summary of activity on your account for 1–29 February 2026.
 
-::: columns gap="24px"
-
-::: column width="50%"
-**Opening balance.** $4,120.55 on 1 February.
-:::
-
-::: column width="50%"
-**Closing balance.** $4,905.20 on 29 February.
-:::
-
-:::
+| Opening balance | Closing balance |
+| ---: | ---: |
+| $4,120.55 | **$4,905.20** |
 
 ## Transactions
 
@@ -35,10 +31,11 @@ Here is a summary of activity on your account for 1–29 February 2026.
 | 14 Feb | Electricity bill | -$96.25 |
 | 21 Feb | Card refund | +$45.00 |
 
-::: spacer height="24px"
-:::
-
 [View statement](https://example.com/statements/2026-02){.button color="#FFFFFF"}
 
 For your security, we never ask for your full card number by email. If
 anything here looks wrong, contact us from the app.
+
+---
+
+Automated statement. Contact support if you have questions about your account.
