@@ -18,8 +18,9 @@ Configurer engine: YAML frontmatter parsing and theme resolution.
 Pure functions only. ``parse_frontmatter`` extracts a leading YAML block from
 markdown source without raising on malformed input. ``resolve_theme``
 normalizes a raw mapping into an immutable
-:class:`~amail_md.core.models.theme.Theme`, applying defaults and heading-font
-fallbacks.
+:class:`~amail_md.core.models.theme.Theme`, applying the Theme v2 defaults,
+heading-font fallbacks and the ``surface_color`` -> ``background_color``
+fallback.
 
 Frontmatter is render/theme configuration only; send metadata such as
 ``subject``, ``preheader``, recipients, or headers is not part of this contract.
@@ -36,9 +37,31 @@ import yaml
 from amail_md.core.models.theme import (
     DEFAULT_ACCENT_COLOR,
     DEFAULT_BACKGROUND_COLOR,
+    DEFAULT_BLOCK_SPACING,
+    DEFAULT_BORDER_COLOR,
     DEFAULT_BORDER_RADIUS,
+    DEFAULT_BUTTON_PADDING,
+    DEFAULT_BUTTON_TEXT_COLOR,
+    DEFAULT_CODE_BACKGROUND,
+    DEFAULT_CONTENT_PADDING,
+    DEFAULT_CONTENT_RADIUS,
     DEFAULT_CONTENT_WIDTH,
     DEFAULT_FONT_FAMILY,
+    DEFAULT_FONT_SIZE,
+    DEFAULT_H1_SIZE,
+    DEFAULT_H2_SIZE,
+    DEFAULT_H3_SIZE,
+    DEFAULT_H4_SIZE,
+    DEFAULT_H5_SIZE,
+    DEFAULT_H6_SIZE,
+    DEFAULT_HEADING_COLOR,
+    DEFAULT_HEADING_LINE_HEIGHT,
+    DEFAULT_LINE_HEIGHT,
+    DEFAULT_MUTED_COLOR,
+    DEFAULT_QUOTE_BACKGROUND,
+    DEFAULT_QUOTE_BORDER_COLOR,
+    DEFAULT_TABLE_CELL_PADDING,
+    DEFAULT_TABLE_HEADER_BACKGROUND,
     DEFAULT_TEXT_COLOR,
     Theme,
 )
@@ -129,10 +152,12 @@ def resolve_theme(config: Mapping[str, Any] | None) -> Theme:
     """
     Resolve a raw frontmatter/config mapping into a :class:`Theme`.
 
-    Missing keys take documented defaults. Each ``hN_font_family`` falls back
-    to ``font_family`` when omitted, so one base font drives every heading.
-    Scalar values (for example an integer ``content_width``) are normalized to
-    strings. Unknown keys are ignored. Headings are bold by default.
+    Missing keys take the documented Theme v2 defaults. Each
+    ``hN_font_family`` falls back to ``font_family`` when omitted, so one base
+    font drives every heading, and ``surface_color`` falls back to the resolved
+    ``background_color``. Scalar values (for example an integer ``content_width``
+    or a float ``line_height``) are normalized to strings. Unknown keys are
+    ignored. Headings are bold by default.
 
     Args:
         config: Raw mapping from frontmatter or the public ``config`` argument.
@@ -147,6 +172,8 @@ def resolve_theme(config: Mapping[str, Any] | None) -> Theme:
         level: _text(raw.get(f"h{level}_font_family"), font_family)
         for level in _HEADING_LEVELS
     }
+    background_color = _text(raw.get("background_color"), DEFAULT_BACKGROUND_COLOR)
+    surface_color = _text(raw.get("surface_color"), background_color)
 
     return Theme(
         font_family=font_family,
@@ -156,11 +183,44 @@ def resolve_theme(config: Mapping[str, Any] | None) -> Theme:
         h4_font_family=heading_fonts[4],
         h5_font_family=heading_fonts[5],
         h6_font_family=heading_fonts[6],
-        background_color=_text(raw.get("background_color"), DEFAULT_BACKGROUND_COLOR),
+        font_size=_text(raw.get("font_size"), DEFAULT_FONT_SIZE),
+        line_height=_text(raw.get("line_height"), DEFAULT_LINE_HEIGHT),
+        h1_size=_text(raw.get("h1_size"), DEFAULT_H1_SIZE),
+        h2_size=_text(raw.get("h2_size"), DEFAULT_H2_SIZE),
+        h3_size=_text(raw.get("h3_size"), DEFAULT_H3_SIZE),
+        h4_size=_text(raw.get("h4_size"), DEFAULT_H4_SIZE),
+        h5_size=_text(raw.get("h5_size"), DEFAULT_H5_SIZE),
+        h6_size=_text(raw.get("h6_size"), DEFAULT_H6_SIZE),
+        heading_line_height=_text(
+            raw.get("heading_line_height"), DEFAULT_HEADING_LINE_HEIGHT
+        ),
+        background_color=background_color,
+        surface_color=surface_color,
         text_color=_text(raw.get("text_color"), DEFAULT_TEXT_COLOR),
+        muted_color=_text(raw.get("muted_color"), DEFAULT_MUTED_COLOR),
+        heading_color=_text(raw.get("heading_color"), DEFAULT_HEADING_COLOR),
+        border_color=_text(raw.get("border_color"), DEFAULT_BORDER_COLOR),
         accent_color=_text(raw.get("accent_color"), DEFAULT_ACCENT_COLOR),
-        border_radius=_text(raw.get("border_radius"), DEFAULT_BORDER_RADIUS),
+        button_text_color=_text(
+            raw.get("button_text_color"), DEFAULT_BUTTON_TEXT_COLOR
+        ),
+        table_header_background=_text(
+            raw.get("table_header_background"), DEFAULT_TABLE_HEADER_BACKGROUND
+        ),
+        quote_background=_text(raw.get("quote_background"), DEFAULT_QUOTE_BACKGROUND),
+        quote_border_color=_text(
+            raw.get("quote_border_color"), DEFAULT_QUOTE_BORDER_COLOR
+        ),
+        code_background=_text(raw.get("code_background"), DEFAULT_CODE_BACKGROUND),
         content_width=_text(raw.get("content_width"), DEFAULT_CONTENT_WIDTH),
+        content_padding=_text(raw.get("content_padding"), DEFAULT_CONTENT_PADDING),
+        content_radius=_text(raw.get("content_radius"), DEFAULT_CONTENT_RADIUS),
+        block_spacing=_text(raw.get("block_spacing"), DEFAULT_BLOCK_SPACING),
+        border_radius=_text(raw.get("border_radius"), DEFAULT_BORDER_RADIUS),
+        table_cell_padding=_text(
+            raw.get("table_cell_padding"), DEFAULT_TABLE_CELL_PADDING
+        ),
+        button_padding=_text(raw.get("button_padding"), DEFAULT_BUTTON_PADDING),
         resources_origin=_optional_text(raw.get("resources-origin")),
     )
 

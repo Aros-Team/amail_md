@@ -11,7 +11,7 @@ AAA pattern: Arrange -> Act -> Assert.
 
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, asdict
 
 import pytest
 
@@ -144,6 +144,160 @@ class TestResolveThemeDefaults:
         theme = resolve_theme({"content_width": 640})
 
         assert theme.content_width == "640"
+
+    def test_resolve_theme_none_matches_theme_v2_token_map(self) -> None:
+        """Every Theme v2 token resolves to its documented default."""
+        expected = {
+            "font_family": "Arial, sans-serif",
+            "h1_font_family": "Arial, sans-serif",
+            "h2_font_family": "Arial, sans-serif",
+            "h3_font_family": "Arial, sans-serif",
+            "h4_font_family": "Arial, sans-serif",
+            "h5_font_family": "Arial, sans-serif",
+            "h6_font_family": "Arial, sans-serif",
+            "font_size": "16px",
+            "line_height": "1.6",
+            "h1_size": "32px",
+            "h2_size": "24px",
+            "h3_size": "20px",
+            "h4_size": "18px",
+            "h5_size": "16px",
+            "h6_size": "16px",
+            "heading_line_height": "1.25",
+            "headings_bold": True,
+            "background_color": "#FFFFFF",
+            "surface_color": "#FFFFFF",
+            "text_color": "#111827",
+            "muted_color": "#6B7280",
+            "heading_color": "#111827",
+            "border_color": "#E5E7EB",
+            "accent_color": "#0F766E",
+            "button_text_color": "#FFFFFF",
+            "table_header_background": "#F9FAFB",
+            "quote_background": "#F9FAFB",
+            "quote_border_color": "#0F766E",
+            "code_background": "#F3F4F6",
+            "content_width": "600px",
+            "content_padding": "32px",
+            "content_radius": "12px",
+            "block_spacing": "24px",
+            "border_radius": "10px",
+            "table_cell_padding": "10px 12px",
+            "button_padding": "14px 24px",
+            "resources_origin": None,
+        }
+
+        theme = resolve_theme(None)
+
+        assert asdict(theme) == expected
+
+
+class TestResolveThemeTokens:
+    """Tests for Theme v2 token overrides."""
+
+    def test_resolve_theme_overrides_typography_tokens(self) -> None:
+        """Typography tokens accept string and numeric overrides."""
+        theme = resolve_theme(
+            {
+                "font_size": "18px",
+                "line_height": 1.8,
+                "h1_size": "40px",
+                "h2_size": "28px",
+                "h3_size": "22px",
+                "h4_size": "20px",
+                "h5_size": "18px",
+                "h6_size": "17px",
+                "heading_line_height": "1.3",
+            }
+        )
+
+        assert theme.font_size == "18px"
+        assert theme.line_height == "1.8"
+        assert theme.h1_size == "40px"
+        assert theme.h2_size == "28px"
+        assert theme.h3_size == "22px"
+        assert theme.h4_size == "20px"
+        assert theme.h5_size == "18px"
+        assert theme.h6_size == "17px"
+        assert theme.heading_line_height == "1.3"
+
+    def test_resolve_theme_overrides_color_tokens(self) -> None:
+        """Color tokens are preserved verbatim from the config mapping."""
+        theme = resolve_theme(
+            {
+                "background_color": "#101010",
+                "surface_color": "#202020",
+                "text_color": "#303030",
+                "muted_color": "#404040",
+                "heading_color": "#505050",
+                "border_color": "#606060",
+                "accent_color": "#707070",
+                "button_text_color": "#808080",
+                "table_header_background": "#909090",
+                "quote_background": "#A0A0A0",
+                "quote_border_color": "#B0B0B0",
+                "code_background": "#C0C0C0",
+            }
+        )
+
+        assert theme.background_color == "#101010"
+        assert theme.surface_color == "#202020"
+        assert theme.text_color == "#303030"
+        assert theme.muted_color == "#404040"
+        assert theme.heading_color == "#505050"
+        assert theme.border_color == "#606060"
+        assert theme.accent_color == "#707070"
+        assert theme.button_text_color == "#808080"
+        assert theme.table_header_background == "#909090"
+        assert theme.quote_background == "#A0A0A0"
+        assert theme.quote_border_color == "#B0B0B0"
+        assert theme.code_background == "#C0C0C0"
+
+    def test_resolve_theme_overrides_layout_tokens(self) -> None:
+        """Layout tokens accept string and numeric overrides."""
+        theme = resolve_theme(
+            {
+                "content_width": 720,
+                "content_padding": "24px",
+                "content_radius": "8px",
+                "block_spacing": "16px",
+                "border_radius": "6px",
+                "table_cell_padding": "8px 10px",
+                "button_padding": "12px 20px",
+            }
+        )
+
+        assert theme.content_width == "720"
+        assert theme.content_padding == "24px"
+        assert theme.content_radius == "8px"
+        assert theme.block_spacing == "16px"
+        assert theme.border_radius == "6px"
+        assert theme.table_cell_padding == "8px 10px"
+        assert theme.button_padding == "12px 20px"
+
+    def test_resolve_theme_ignores_unknown_keys(self) -> None:
+        """Unknown frontmatter keys do not reach the resolved theme."""
+        theme = resolve_theme({"unknown_token": "ignored", "theme": {"a": 1}})
+
+        assert asdict(theme) == asdict(resolve_theme(None))
+
+
+class TestResolveThemeSurfaceFallback:
+    """Tests for the ``surface_color`` -> ``background_color`` fallback."""
+
+    def test_resolve_theme_surface_color_falls_back_to_background(self) -> None:
+        """An overridden background also drives the omitted surface color."""
+        theme = resolve_theme({"background_color": "#101010"})
+
+        assert theme.surface_color == "#101010"
+
+    def test_resolve_theme_explicit_surface_color_wins(self) -> None:
+        """An explicit surface color wins over the background fallback."""
+        theme = resolve_theme(
+            {"background_color": "#101010", "surface_color": "#202020"}
+        )
+
+        assert theme.surface_color == "#202020"
 
 
 class TestResolveThemeFonts:

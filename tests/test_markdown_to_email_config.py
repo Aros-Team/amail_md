@@ -72,8 +72,73 @@ class TestMetaResolution:
         result = markdown_to_email("# Title")
 
         assert result["meta"]["font_family"] == "Arial, sans-serif"
-        assert result["meta"]["background_color"] == "#ffffff"
+        assert result["meta"]["background_color"] == "#FFFFFF"
         assert result["meta"]["content_width"] == "600px"
+
+    def test_markdown_to_email_meta_contains_theme_v2_tokens(self) -> None:
+        """``meta`` exposes every resolved Theme v2 token with its default."""
+        result = markdown_to_email("# Title")
+
+        meta = result["meta"]
+        assert meta["surface_color"] == "#FFFFFF"
+        assert meta["text_color"] == "#111827"
+        assert meta["muted_color"] == "#6B7280"
+        assert meta["heading_color"] == "#111827"
+        assert meta["border_color"] == "#E5E7EB"
+        assert meta["accent_color"] == "#0F766E"
+        assert meta["button_text_color"] == "#FFFFFF"
+        assert meta["table_header_background"] == "#F9FAFB"
+        assert meta["quote_background"] == "#F9FAFB"
+        assert meta["quote_border_color"] == "#0F766E"
+        assert meta["code_background"] == "#F3F4F6"
+        assert meta["font_size"] == "16px"
+        assert meta["line_height"] == "1.6"
+        assert meta["h1_size"] == "32px"
+        assert meta["h2_size"] == "24px"
+        assert meta["h3_size"] == "20px"
+        assert meta["h4_size"] == "18px"
+        assert meta["h5_size"] == "16px"
+        assert meta["h6_size"] == "16px"
+        assert meta["heading_line_height"] == "1.25"
+        assert meta["content_padding"] == "32px"
+        assert meta["content_radius"] == "12px"
+        assert meta["block_spacing"] == "24px"
+        assert meta["border_radius"] == "10px"
+        assert meta["table_cell_padding"] == "10px 12px"
+        assert meta["button_padding"] == "14px 24px"
+
+    def test_markdown_to_email_surface_color_falls_back_to_background(self) -> None:
+        """Frontmatter that only overrides the background drives the surface."""
+        source = '---\nbackground_color: "#101010"\n---\n# Title'
+
+        result = markdown_to_email(source)
+
+        assert result["meta"]["background_color"] == "#101010"
+        assert result["meta"]["surface_color"] == "#101010"
+
+    def test_markdown_to_email_explicit_surface_color_wins(self) -> None:
+        """Frontmatter surface color wins over the background fallback."""
+        source = (
+            "---\n"
+            'background_color: "#101010"\n'
+            'surface_color: "#202020"\n'
+            "---\n"
+            "# Title"
+        )
+
+        result = markdown_to_email(source)
+
+        assert result["meta"]["background_color"] == "#101010"
+        assert result["meta"]["surface_color"] == "#202020"
+
+    def test_markdown_to_email_ignores_unknown_theme_keys(self) -> None:
+        """Unknown frontmatter keys are ignored instead of reaching ``meta``."""
+        source = "---\nunknown_token: ignored\n---\n# Title"
+
+        result = markdown_to_email(source)
+
+        assert "unknown_token" not in result["meta"]
+        assert result["meta"]["accent_color"] == "#0F766E"
 
 
 class TestConfigOverride:

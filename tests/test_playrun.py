@@ -45,7 +45,7 @@ def test_render_returns_html_when_markdown_valid() -> None:
     assert "<h1>Hello playrun</h1>" in body["html"]
     assert "<p>This is a test email.</p>" in body["html"]
     assert body["text"] == "Hello playrun\n\nThis is a test email.\n"
-    assert body["meta"]["accent_color"] == "#2563eb"
+    assert body["meta"]["accent_color"] == "#0F766E"
     assert body["warnings"] == []
 
 
