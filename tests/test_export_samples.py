@@ -44,7 +44,7 @@ EXPECTED_LABELS = {
 EMAIL_TYPE_PALETTES = {
     "newsletter": {"accent_color": "#0F766E", "background_color": "#FAFAF8"},
     "account-activation": {"accent_color": "#2563EB", "background_color": "#F4F7FB"},
-    "banking-code": {"accent_color": "#38BDF8", "background_color": "#0B1220"},
+    "banking-code": {"accent_color": "#38BDF8", "background_color": "#060B14"},
     "invoice": {"accent_color": "#B45309", "background_color": "#FFFFFF"},
     "bank-statement": {"accent_color": "#047857", "background_color": "#F8FAFC"},
     "password-reset": {"accent_color": "#65A30D", "background_color": "#F5F5F4"},
@@ -53,6 +53,26 @@ EMAIL_TYPE_PALETTES = {
 }
 
 DIRECTIVE_SAMPLE_IDS = ("gfm-showcase", "product-launch")
+
+LIGHT_SAMPLE_IDS = tuple(
+    sample_id for sample_id in EXPECTED_IDS if sample_id != "banking-code"
+)
+
+TABLE_SAMPLE_IDS = (
+    "newsletter",
+    "invoice",
+    "bank-statement",
+    "event-invite",
+    "product-launch",
+    "gfm-showcase",
+)
+
+QUOTE_SAMPLE_IDS = (
+    "newsletter",
+    "banking-code",
+    "product-launch",
+    "gfm-showcase",
+)
 
 EVENT_SAMPLE_ID = "event-invite"
 
@@ -83,6 +103,14 @@ IMAGE_SAMPLE_IDS = tuple(LOCAL_IMAGES)
 NO_IMAGE_SAMPLE_IDS = ("banking-code", "invoice", "bank-statement")
 
 IMAGES_DIR = Path(__file__).resolve().parents[1] / "web" / "public" / "images"
+
+FIXTURE_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "web"
+    / "src"
+    / "data"
+    / "samples.generated.json"
+)
 
 # Exact email-safe font stacks authored in each sample's frontmatter.
 EMAIL_TYPOGRAPHY = {
@@ -176,7 +204,10 @@ THEME_KEYS = {
     "h5_font_family",
     "h6_font_family",
     "background_color",
+    "surface_color",
     "text_color",
+    "border_color",
+    "code_background",
     "accent_color",
     "border_radius",
     "content_width",
@@ -190,6 +221,11 @@ def _sample_by_id(sample_id: str) -> dict[str, Any]:
         if sample["id"] == sample_id:
             return sample
     raise AssertionError(f"missing sample {sample_id}")
+
+
+def _committed_payload() -> dict[str, Any]:
+    """Return the committed fixture payload."""
+    return json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
 
 def _rendered_image_tags(sample_id: str) -> list[str]:
@@ -246,6 +282,22 @@ def test_email_type_samples_span_distinct_palettes() -> None:
     backgrounds = {str(meta["background_color"]).upper() for meta in metas}
     assert len(accents) >= 5
     assert len(backgrounds) >= 5
+
+
+def test_light_samples_render_a_white_content_card() -> None:
+    """Every light sample puts a white card on its tinted page."""
+    for sample_id in LIGHT_SAMPLE_IDS:
+        meta = _sample_by_id(sample_id)["meta"]
+        assert meta["surface_color"] == "#FFFFFF", sample_id
+
+
+def test_banking_code_keeps_its_dark_card_border_and_code_background() -> None:
+    """The dark sample overrides the card, border and code surfaces."""
+    meta = _sample_by_id("banking-code")["meta"]
+    assert meta["background_color"] == "#060B14"
+    assert meta["surface_color"] == "#0B1220"
+    assert meta["border_color"] == "#1E293B"
+    assert meta["code_background"] == "#111C2E"
 
 
 def test_email_samples_use_self_hosted_hero_images_with_alt() -> None:
@@ -333,7 +385,7 @@ def test_banking_code_renders_a_dark_code_block_without_images() -> None:
     """The one-time code renders as a dark, fenced code block with no assets."""
     sample = _sample_by_id("banking-code")
     html = sample["html"]
-    assert sample["meta"]["background_color"] == "#0B1220"
+    assert sample["meta"]["background_color"] == "#060B14"
     assert "<pre><code>" in html
     assert "482913" in html
     assert "<img" not in html
@@ -565,6 +617,36 @@ def test_generated_file_matches_a_fresh_payload(tmp_path: Path) -> None:
     fresh = tmp_path / "fresh.json"
     exporter.write_payload(exporter.build_payload(), fresh)
     assert fresh.read_bytes() == exporter.DEFAULT_OUT.read_bytes()
+
+
+def test_committed_fixture_renders_the_theme_v2_card() -> None:
+    """Every committed sample carries the bordered, rounded content card."""
+    for sample in _committed_payload()["samples"]:
+        html = sample["html"]
+        assert "border-radius:12px" in html, sample["id"]
+        assert "border:1px solid" in html, sample["id"]
+
+
+def test_committed_fixture_renders_the_theme_v2_typography() -> None:
+    """Every committed sample uses the 16px body and 32px h1 scale."""
+    for sample in _committed_payload()["samples"]:
+        html = sample["html"]
+        assert "font-size:16px" in html, sample["id"]
+        assert "font-size:32px" in html, sample["id"]
+
+
+def test_committed_fixture_renders_the_table_header_background() -> None:
+    """Committed table samples paint their header row with the v2 tint."""
+    samples = {sample["id"]: sample for sample in _committed_payload()["samples"]}
+    for sample_id in TABLE_SAMPLE_IDS:
+        assert "background:#F9FAFB" in samples[sample_id]["html"], sample_id
+
+
+def test_committed_fixture_renders_the_quote_callout() -> None:
+    """Committed quote samples render the v2 left-bordered callout."""
+    samples = {sample["id"]: sample for sample in _committed_payload()["samples"]}
+    for sample_id in QUOTE_SAMPLE_IDS:
+        assert "border-left:4px solid" in samples[sample_id]["html"], sample_id
 
 
 def test_check_mode_returns_zero_for_the_committed_fixture() -> None:

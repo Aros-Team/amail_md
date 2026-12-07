@@ -112,6 +112,23 @@ system font family and downloads no web font.
 differs from the body stack. `banking-code` sets only `h1_font_family`, so its
 `h2` inherits the Courier body stack.
 
+### Sample surfaces (Theme v2)
+
+Theme v2 wraps every message in a single card. The page is painted with
+`background_color`; the card uses `surface_color` with a `1px solid
+border_color` border, a `12px` radius (`content_radius`) and `32px` padding
+(`content_padding`). The nine light samples keep their tinted `background_color`
+and set `surface_color: "#FFFFFF"`, so white content sits on the page tint.
+`banking-code` reverses the pattern: a `#060B14` page, a `#0B1220` card, a
+`#1E293B` border and a `#111C2E` code surface.
+
+Tokens live directly at the top of each sample's frontmatter (or in the
+`config` mapping when rendering through the API). Omit a token to inherit the
+Theme v2 default: `16px`/`1.6` body, `32px` h1, `#111827` text, `#E5E7EB`
+borders, `#F9FAFB` table headers and quote callouts, `#F3F4F6` code and
+`#0F766E` accents. The full token list and rendering semantics are in
+[`docs/planning/contracts.md`](../docs/planning/contracts.md#theme-v2).
+
 ### Demo images
 
 The sample hero images are committed as JPEG files under `web/public/images/`
@@ -163,15 +180,15 @@ library and writes `src/data/samples.generated.json`; the typed loader in
 
 The gallery ships ten samples in a fixed order: five **utility** emails with
 genuinely different transactional layouts, three **marketing** emails that stay
-hero-led, and two neutral **technical** showcases. Background, ink and accent
-come from each file's theme frontmatter; the fonts column names the body and
-heading stacks.
+hero-led, and two neutral **technical** showcases. Page background, ink and
+accent come from each file's theme frontmatter; the fonts column names the body
+and heading stacks.
 
-| Sample | Type | Structure | Background | Ink | Accent | Fonts | Hero image |
+| Sample | Type | Structure | Page background | Ink | Accent | Fonts | Hero image |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `newsletter` | Marketing — editorial digest | Hero, two-column "What shipped", pull quote, metrics table, CTA, footer note | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | `images/newsletter.jpg` (office desks) |
 | `account-activation` | Utility — activation | Hero, single centered column, intro, activate CTA, fallback link, expiry note; no columns, no table | `#F4F7FB` | `#0F1B2D` | `#2563EB` | Verdana body, Palatino headings | `images/account-activation.jpg` (team at a laptop) |
-| `banking-code` | Utility — one-time code | Dark theme, heading, intro, plain fenced six-digit code, expiry, blockquote security warning, support link; no image, table or columns | `#0B1220` | `#E5E7EB` | `#38BDF8` | Courier New body, Trebuchet h1 | None |
+| `banking-code` | Utility — one-time code | Dark theme, heading, intro, plain fenced six-digit code, expiry, blockquote security warning, support link; no image, table or columns | `#060B14` (card `#0B1220`) | `#E5E7EB` | `#38BDF8` | Courier New body, Trebuchet h1 | None |
 | `invoice` | Utility — invoice | Invoice number, two-column Bill to / Payment, line-item table with right-aligned amounts, total row, Paid note, download button; no image | `#FFFFFF` | `#111827` | `#B45309` | Courier New body, Verdana headings | None |
 | `bank-statement` | Utility — statement | Period heading, two-column opening/closing balance, transactions table with right-aligned amounts, view-statement button, security note; no image | `#F8FAFC` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | None |
 | `password-reset` | Utility — security | Hero, reset button, expiry note, divider, safety note, support link; no columns, no table | `#F5F5F4` | `#1C1917` | `#65A30D` | Tahoma body, Lucida h1 | `images/password-reset.jpg` (padlock) |
