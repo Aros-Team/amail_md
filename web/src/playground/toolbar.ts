@@ -1,12 +1,20 @@
 /**
- * Playground toolbar: sample selector, device segmented control and actions.
+ * Playground toolbar: visible examples strip, device control and actions.
+ *
+ * The examples strip lives inside the workspace; there is no separate gallery
+ * page or route. It renders one chip per curated sample in fixture order, each
+ * with a palette dot resolved from the sample theme and its label. The active
+ * chip is marked with `aria-pressed="true"` and is the single tab stop; pointer
+ * clicks, Enter/Space on a focused chip and ArrowLeft/ArrowRight navigation all
+ * call `onSelectSample`. The strip scrolls horizontally on narrow screens and
+ * `setSampleId` reflects an external selection without firing the callback.
  *
  * The toolbar is a dumb renderer: it forwards user intent to the callbacks
  * provided by {@link mountPlayground} and exposes setters for external state
  * changes. It owns no rendering or request logic.
  */
 
-import type { Sample } from "../data/samples";
+import { exampleItems, type Sample } from "../data/samples";
 import type { Device } from "./state";
 
 /** Options accepted by {@link createToolbar}. */
@@ -76,42 +84,56 @@ export function createToolbar(options: ToolbarOptions): ToolbarHandle {
   element.setAttribute("role", "toolbar");
   element.setAttribute("aria-label", "Playground controls");
   element.innerHTML = `
-    <label class="pg-field">
-      <span class="sr-only">Sample</span>
-      <select class="pg-select" aria-label="Sample">
-        ${options.samples
+    <div class="pg-examples">
+      <span class="pg-examples__title" id="pg-examples-title">Examples</span>
+      <div class="pg-examples__track" role="group"
+           aria-labelledby="pg-examples-title">
+        ${exampleItems(options.samples)
           .map(
-            (sample) =>
-              `<option value="${escapeAttribute(sample.id)}">` +
-              `${escapeText(sample.label)}</option>`,
+            (item) =>
+              `<button class="pg-example" type="button" ` +
+              `data-sample-id="${escapeAttribute(item.id)}" ` +
+              `aria-pressed="false">` +
+              `<span class="pg-example__dot" aria-hidden="true" ` +
+              `style="background-color: ${item.accent}"></span>` +
+              `<span class="pg-example__label">${escapeText(item.label)}</span>` +
+              `</button>`,
           )
           .join("")}
-      </select>
-    </label>
-
-    <div class="pg-segmented" role="group" aria-label="Preview width">
-      <button class="pg-segment" type="button" data-device="desktop">Desktop</button>
-      <button class="pg-segment" type="button" data-device="mobile">Mobile</button>
+      </div>
     </div>
 
-    <div class="pg-toolbar__actions">
-      <button class="pg-icon-button" type="button" data-action="copy"
-              aria-label="Copy active tab" title="Copy active tab">
-        ${COPY_ICON}
-      </button>
-      <button class="pg-icon-button" type="button" data-action="download"
-              aria-label="Download active tab" title="Download active tab">
-        ${DOWNLOAD_ICON}
-      </button>
-      <button class="pg-button pg-button--solid pg-render" type="button"
-              data-action="render" title="Render (Ctrl or Cmd + Enter)">
-        ${RENDER_ICON}
-        <span class="pg-render__label">Render</span>
-        <kbd class="pg-render__kbd" aria-hidden="true">Ctrl/&#8984; &#9166;</kbd>
-      </button>
+    <div class="pg-toolbar__controls">
+      <div class="pg-segmented" role="group" aria-label="Preview width">
+        <button class="pg-segment" type="button" data-device="desktop">Desktop</button>
+        <button class="pg-segment" type="button" data-device="mobile">Mobile</button>
+      </div>
+
+      <div class="pg-toolbar__actions">
+        <button class="pg-icon-button" type="button" data-action="copy"
+                aria-label="Copy active tab" title="Copy active tab">
+          ${COPY_ICON}
+        </button>
+        <button class="pg-icon-button" type="button" data-action="download"
+                aria-label="Download active tab" title="Download active tab">
+          ${DOWNLOAD_ICON}
+        </button>
+        <button class="pg-button pg-button--solid pg-render" type="button"
+                data-action="render" title="Render (Ctrl or Cmd + Enter)">
+          ${RENDER_ICON}
+          <span class="pg-render__label">Render</span>
+          <kbd class="pg-render__kbd" aria-hidden="true">Ctrl/&#8984; &#9166;</kbd>
+        </button>
+      </div>
     </div>`;
 
-  const select = requireElement<HTMLSelectElement>(element, ".pg-select");
+  const exampleTrack = requireElement<HTMLElement>(
+    element,
+    ".pg-examples__track",
+  );
+  const examples = Array.from(
+    element.querySelectorAll<HTMLButtonElement>(".pg-example"),
+  );
   const segments = Array.from(
     element.querySelectorAll<HTMLButtonElement>(".pg-segment"),
   );
@@ -134,6 +156,27 @@ export function createToolbar(options: ToolbarOptions): ToolbarHandle {
 
   let busy = false;
 
+  const applySample = (id: string): void => {
+    let activeChip: HTMLButtonElement | null = null;
+    for (const chip of examples) {
+      const active = chip.dataset["sampleId"] === id;
+      chip.setAttribute("aria-pressed", String(active));
+      chip.tabIndex = active ? 0 : -1;
+      if (active) {
+        activeChip = chip;
+      }
+    }
+    if (activeChip && exampleTrack.clientWidth > 0) {
+      const chipStart = activeChip.offsetLeft;
+      const chipEnd = chipStart + activeChip.offsetWidth;
+      if (chipStart < exampleTrack.scrollLeft) {
+        exampleTrack.scrollLeft = chipStart;
+      } else if (chipEnd > exampleTrack.scrollLeft + exampleTrack.clientWidth) {
+        exampleTrack.scrollLeft = chipEnd - exampleTrack.clientWidth;
+      }
+    }
+  };
+
   const applyDevice = (device: Device): void => {
     for (const button of segments) {
       button.setAttribute(
@@ -150,9 +193,57 @@ export function createToolbar(options: ToolbarOptions): ToolbarHandle {
     renderLabel.textContent = value ? "Rendering…" : "Render";
   };
 
-  select.value = options.initialSampleId;
-  select.addEventListener("change", () => {
-    options.onSelectSample(select.value);
+  for (const chip of examples) {
+    chip.addEventListener("click", () => {
+      const id = chip.dataset["sampleId"];
+      if (id) {
+        options.onSelectSample(id);
+      }
+    });
+  }
+
+  exampleTrack.addEventListener("keydown", (event) => {
+    const current = (event.target as Element | null)?.closest<HTMLButtonElement>(
+      ".pg-example",
+    );
+    if (!current) {
+      return;
+    }
+    const index = examples.indexOf(current);
+    if (index === -1) {
+      return;
+    }
+
+    let nextIndex = index;
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+        nextIndex = (index + 1) % examples.length;
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        nextIndex = (index - 1 + examples.length) % examples.length;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = examples.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    const next = examples[nextIndex];
+    if (!next) {
+      return;
+    }
+    event.preventDefault();
+    const id = next.dataset["sampleId"];
+    if (id) {
+      options.onSelectSample(id);
+    }
+    next.focus();
   });
 
   for (const button of segments) {
@@ -172,15 +263,14 @@ export function createToolbar(options: ToolbarOptions): ToolbarHandle {
   copyButton.addEventListener("click", options.onCopy);
   downloadButton.addEventListener("click", options.onDownload);
 
+  applySample(options.initialSampleId);
   applyDevice(options.initialDevice);
 
   return {
     element,
     setBusy: applyBusy,
     setDevice: applyDevice,
-    setSampleId(id: string) {
-      select.value = id;
-    },
+    setSampleId: applySample,
   };
 }
 

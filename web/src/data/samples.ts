@@ -4,6 +4,10 @@
  * The JSON fixture is produced at build time by the real Python library
  * (`scripts/export_playground_samples.py`). This module is the only place the
  * rest of the app reads it, so the generated shape stays in one contract.
+ *
+ * The playground examples strip is derived from the same fixture through
+ * {@link exampleItems}: one ordered chip per sample with a stable id, label and
+ * validated hex palette colours. There is no separate gallery model or page.
  */
 
 import generated from "./samples.generated.json";
@@ -63,6 +67,27 @@ export const SAMPLE_SCHEMA_VERSION = payload.schemaVersion;
 /** Sample selected when the playground first loads. */
 export const DEFAULT_SAMPLE_ID = "newsletter";
 
+/** One visible chip in the playground examples strip. */
+export interface ExampleItem {
+  /** Stable sample id, matched against the active sample id. */
+  id: string;
+  /** Visible chip label. */
+  label: string;
+  /** Validated hex accent used for the palette dot. */
+  accent: string;
+  /** Validated hex background from the sample theme. */
+  background: string;
+}
+
+/** Studio accent used when a sample theme has no valid accent hex. */
+const FALLBACK_ACCENT = "#0F766E";
+
+/** Studio paper colour used when a sample theme has no valid background hex. */
+const FALLBACK_BACKGROUND = "#FAFAF8";
+
+/** Hex colours accepted from the theme: `#rgb`, `#rrggbb` or `#rrggbbaa`. */
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
 /**
  * Resolve the sample used when an unknown id is requested.
  *
@@ -87,4 +112,58 @@ const fallbackSample: Sample = resolveFallback();
  */
 export function getSample(id: string): Sample {
   return samples.find((sample) => sample.id === id) ?? fallbackSample;
+}
+
+/**
+ * Resolve a sample's accent colour as a safe hex string.
+ *
+ * The value comes from the generated theme mapping, so it is validated before it
+ * reaches an inline style. Missing or malformed values fall back to the studio
+ * teal accent.
+ *
+ * @param sample - Curated sample whose theme provides `accent_color`.
+ * @returns A validated `#rgb`, `#rrggbb` or `#rrggbbaa` string.
+ */
+export function sampleAccent(sample: Sample): string {
+  return normalizeHex(sample.meta["accent_color"], FALLBACK_ACCENT);
+}
+
+/**
+ * Resolve a sample's background colour as a safe hex string.
+ *
+ * @param sample - Curated sample whose theme provides `background_color`.
+ * @returns A validated `#rgb`, `#rrggbb` or `#rrggbbaa` string.
+ */
+function sampleBackground(sample: Sample): string {
+  return normalizeHex(sample.meta["background_color"], FALLBACK_BACKGROUND);
+}
+
+/**
+ * Build the ordered visible items for the playground examples strip.
+ *
+ * Every curated sample becomes one chip with its stable id, label and validated
+ * palette colours. The fixture order is preserved, so the strip and the active
+ * state agree without a separate gallery model or page.
+ *
+ * @param source - Samples to project, usually {@link samples}.
+ * @returns One {@link ExampleItem} per sample, in the same order.
+ */
+export function exampleItems(source: readonly Sample[]): readonly ExampleItem[] {
+  return source.map((sample) => ({
+    id: sample.id,
+    label: sample.label,
+    accent: sampleAccent(sample),
+    background: sampleBackground(sample),
+  }));
+}
+
+/**
+ * Validate a theme colour, falling back when it is not a hex string.
+ *
+ * @param value - Raw theme value from the generated fixture.
+ * @param fallback - Studio colour used when validation fails.
+ * @returns The original value when it is hex, otherwise the fallback.
+ */
+function normalizeHex(value: unknown, fallback: string): string {
+  return typeof value === "string" && HEX_COLOR.test(value) ? value : fallback;
 }

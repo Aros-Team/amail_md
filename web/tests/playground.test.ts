@@ -1,6 +1,11 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import type { Sample } from "../src/data/samples";
+import {
+  DEFAULT_SAMPLE_ID,
+  exampleItems,
+  samples as fixtureSamples,
+  type Sample,
+} from "../src/data/samples";
 import {
   beginRender,
   createInitialState,
@@ -283,6 +288,25 @@ describe("buildPreviewDocument", () => {
 
   it("wraps an empty fragment with an empty body", () => {
     expect(buildPreviewDocument("")).toContain("<body></body>");
+  });
+});
+
+describe("example strip selection", () => {
+  it("keeps the active sample inside the visible example items", () => {
+    const items = exampleItems(fixtureSamples);
+    const initial = createInitialState(makeSample());
+
+    expect(initial.sampleId).toBe(DEFAULT_SAMPLE_ID);
+    expect(items[0]?.id).toBe(DEFAULT_SAMPLE_ID);
+    expect(items.some((item) => item.id === initial.sampleId)).toBe(true);
+
+    const selected = selectSample(
+      initial,
+      makeSample({ id: "welcome", label: "Welcome" }),
+    );
+    const active = items.find((item) => item.id === selected.sampleId);
+
+    expect(active?.label).toBe("Welcome");
   });
 });
 
