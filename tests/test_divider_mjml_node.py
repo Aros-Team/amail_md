@@ -28,6 +28,15 @@ class TestDividerMjmlNode:
         assert result.startswith("<mj-divider")
         assert result.endswith(" />")
 
+    def test_render_divider_uses_theme_border_and_spacing(self) -> None:
+        """Dividers use the border color at 1px plus block spacing."""
+        d = Divider()
+        result = render_divider(d)
+        assert result == (
+            '<mj-divider border-color="#E5E7EB" border-width="1px" '
+            'padding="0 0 24px" />'
+        )
+
 
 class TestDividerMjmlNodeRegistry:
     """Tests that render_divider is registered in RENDER_REGISTRY."""

@@ -9,7 +9,9 @@ AAA pattern: Arrange → Act → Assert.
 """
 
 from amail_md.core.models.email_structure.button import Button
+from amail_md.core.models.theme import Theme
 from amail_md.infrastructure.adapters.mjml.nodes.button import render_button
+from amail_md.infrastructure.adapters.mjml.theme_context import use_theme
 
 
 class TestButtonMjmlNode:
@@ -40,17 +42,24 @@ class TestButtonMjmlNode:
         result = render_button(btn)
         assert ">Click me</mj-button>" in result
 
-    def test_render_button_default_border_radius(self) -> None:
-        """render_button must include default border-radius of 8px."""
+    def test_render_button_uses_theme_border_radius(self) -> None:
+        """render_button uses the theme corner radius (10px by default)."""
         btn = Button(href="https://example.com", text="Click")
         result = render_button(btn)
-        assert 'border-radius="8px"' in result
+        assert 'border-radius="10px"' in result
 
-    def test_render_button_custom_border_radius(self) -> None:
-        """render_button must include custom border-radius."""
-        btn = Button(href="https://example.com", text="Click", border_radius="16px")
-        result = render_button(btn)
+    def test_render_button_uses_custom_theme_radius(self) -> None:
+        """A custom theme radius drives the rendered button."""
+        btn = Button(href="https://example.com", text="Click")
+        with use_theme(Theme(border_radius="16px")):
+            result = render_button(btn)
         assert 'border-radius="16px"' in result
+
+    def test_render_button_uses_default_label_color(self) -> None:
+        """Without a custom color the label uses the theme button color."""
+        btn = Button(href="https://example.com", text="Click")
+        result = render_button(btn)
+        assert 'color="#FFFFFF"' in result
 
     def test_render_button_with_color(self) -> None:
         """render_button must include color attribute when set."""
@@ -58,11 +67,13 @@ class TestButtonMjmlNode:
         result = render_button(btn)
         assert 'color="#dc2626"' in result
 
-    def test_render_button_without_color(self) -> None:
-        """render_button must not include color attribute when None."""
+    def test_render_button_applies_theme_background_and_padding(self) -> None:
+        """Buttons use the accent background and theme inner padding."""
         btn = Button(href="https://example.com", text="Click")
         result = render_button(btn)
-        assert "color=" not in result
+        assert 'background-color="#0F766E"' in result
+        assert 'inner-padding="14px 24px"' in result
+        assert 'font-weight="600"' in result
 
     def test_render_button_width_full(self) -> None:
         """render_button must convert width='full' to 100%."""

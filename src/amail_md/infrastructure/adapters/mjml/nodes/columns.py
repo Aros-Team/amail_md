@@ -37,6 +37,9 @@ def render_columns(element: Columns) -> str:
     becomes one ``<mj-column>``. The authored cell ``width`` is passed through
     unchanged.
 
+    The section carries ``padding="0"`` because the content card wrapper owns
+    the outer padding; only the gap contributes horizontal column padding.
+
     The ``gap`` is approximated as horizontal inner padding split evenly
     between the two sides: a ``24px`` gap becomes ``padding="0 12px"`` (top and
     bottom zero, half the gap on the left and right). A gap that is not a
@@ -59,7 +62,7 @@ def render_columns(element: Columns) -> str:
     """
     padding = _horizontal_padding(element.gap)
     cols_html = "".join(_render_column(cell, padding) for cell in element.columns)
-    return f"<mj-section>{cols_html}</mj-section>"
+    return f'<mj-section padding="0">{cols_html}</mj-section>'
 
 
 def _render_column(cell: ColumnCell, padding: str) -> str:

@@ -21,12 +21,20 @@ class TestCodeMjmlNode:
         result = render_code(c)
         assert isinstance(result, str)
 
-    def test_render_code_contains_mj_text_tag(self) -> None:
-        """render_code must produce <mj-text> element."""
+    def test_render_code_contains_themed_mj_text_tag(self) -> None:
+        """render_code must produce a themed <mj-text> element."""
         c = Code(code="print('hello')")
         result = render_code(c)
-        assert result.startswith("<mj-text>")
+        assert result.startswith("<mj-text ")
         assert result.endswith("</mj-text>")
+
+    def test_render_code_uses_code_background(self) -> None:
+        """Code blocks use the theme code background, padding and radius."""
+        c = Code(code="print('hello')")
+        result = render_code(c)
+        assert 'container-background-color="#F3F4F6"' in result
+        assert 'border-radius="10px"' in result
+        assert 'padding="16px"' in result
 
     def test_render_code_includes_pre_tag(self) -> None:
         """render_code must include <pre> tag."""

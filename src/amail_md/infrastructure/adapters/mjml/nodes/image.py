@@ -17,12 +17,16 @@
 from amail_md.core.models.email_structure.image import Image
 
 from ..registry import register_node
+from ..theme_context import current_theme
 
 
 @register_node(Image)
 def render_image(element: Image) -> str:
     """
-    Render an Image to an MJML ``<mj-image>`` element.
+    Render an Image to a themed MJML ``<mj-image>`` element.
+
+    An authored ``border_radius`` wins; otherwise the active theme's
+    ``border_radius`` is applied.
 
     Args:
         element: The Image EmailStructure to render.
@@ -42,8 +46,8 @@ def render_image(element: Image) -> str:
     if element.height:
         attrs.append(f'height="{element.height}"')
 
-    if element.border_radius:
-        attrs.append(f'border-radius="{element.border_radius}"')
+    radius = element.border_radius or current_theme().border_radius
+    attrs.append(f'border-radius="{radius}"')
 
     attrs_str = " ".join(attrs)
     return f"<mj-image {attrs_str} />"

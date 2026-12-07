@@ -58,6 +58,12 @@ class TestImageMjmlNode:
         result = render_image(img)
         assert 'border-radius="50%"' in result
 
+    def test_render_image_uses_theme_radius_by_default(self) -> None:
+        """Without an authored radius the image uses the theme radius."""
+        img = Image(src="https://example.com/photo.jpg")
+        result = render_image(img)
+        assert 'border-radius="10px"' in result
+
 
 class TestImageMjmlNodeRegistry:
     """Tests that render_image is registered in RENDER_REGISTRY."""

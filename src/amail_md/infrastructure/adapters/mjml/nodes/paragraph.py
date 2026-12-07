@@ -28,6 +28,10 @@ def render_paragraph(element: Paragraph) -> str:
     so it is inserted verbatim: re-escaping here would corrupt the allowed
     tags and turn ``&lt;`` into ``&amp;lt;``.
 
+    Body copy takes ``font_size``, ``line_height`` and ``text_color`` from the
+    ``mj-all`` attributes and its bottom rhythm from the ``p`` rule in the
+    theme stylesheet, so the paragraph markup stays minimal.
+
     Args:
         element: The Paragraph EmailStructure to render.
 

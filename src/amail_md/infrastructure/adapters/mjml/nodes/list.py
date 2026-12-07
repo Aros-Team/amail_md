@@ -67,7 +67,8 @@ def render_list(element: List) -> str:
     Render a List to an MJML ``<mj-text>`` element.
 
     Task items get a glyph checkbox cell before their text; normal items keep
-    their inline HTML unchanged.
+    their inline HTML unchanged. Body type and bottom rhythm come from the
+    theme ``mj-all`` attributes and stylesheet.
 
     Args:
         element: The List EmailStructure to render.

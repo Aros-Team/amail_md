@@ -21,18 +21,28 @@ class TestQuoteMjmlNode:
         result = render_quote(q)
         assert isinstance(result, str)
 
-    def test_render_quote_contains_mj_text_tag(self) -> None:
-        """render_quote must produce <mj-text> element."""
+    def test_render_quote_contains_themed_mj_text_tag(self) -> None:
+        """render_quote must produce a themed <mj-text> element."""
         q = Quote(text="Great quote")
         result = render_quote(q)
-        assert result.startswith("<mj-text>")
+        assert result.startswith("<mj-text ")
         assert result.endswith("</mj-text>")
+
+    def test_render_quote_renders_callout(self) -> None:
+        """Quotes use the callout background and left accent border."""
+        q = Quote(text="Great quote")
+        result = render_quote(q)
+        assert "background:#F9FAFB" in result
+        assert "border-left:4px solid #0F766E" in result
+        assert "padding:16px 20px" in result
+        assert "margin:0" in result
+        assert ">Great quote</blockquote>" in result
 
     def test_render_quote_includes_blockquote(self) -> None:
         """render_quote must include <blockquote> tag."""
         q = Quote(text="Great quote")
         result = render_quote(q)
-        assert "<blockquote>" in result
+        assert "<blockquote " in result
         assert "</blockquote>" in result
 
     def test_render_quote_includes_text(self) -> None:

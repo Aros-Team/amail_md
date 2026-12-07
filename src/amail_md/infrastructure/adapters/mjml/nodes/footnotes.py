@@ -45,7 +45,8 @@ def render_footnotes(element: Footnotes) -> str:
 
     The section is an ordered list at the end of the document. Each item is
     anchored by the numeric index (never the authored label) and links back to
-    the superscript reference.
+    the superscript reference. Body type and link color come from the theme
+    ``mj-all`` attributes and stylesheet.
 
     Args:
         element: The Footnotes EmailStructure to render.

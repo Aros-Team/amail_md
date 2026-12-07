@@ -26,7 +26,8 @@ def render_math_block(element: MathBlock) -> str:
     Render a MathBlock to a centered MJML ``<mj-text>`` element.
 
     The display wrapper and its email-safe content are generated from the TeX
-    source, so no image, SVG, MathML or script is ever emitted (ADR-017).
+    source, so no image, SVG, MathML or script is ever emitted (ADR-017). Body
+    type and color come from the theme ``mj-all`` attributes.
 
     Args:
         element: The MathBlock EmailStructure to render.

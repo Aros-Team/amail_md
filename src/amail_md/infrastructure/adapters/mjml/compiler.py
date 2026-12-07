@@ -16,6 +16,14 @@
 MrmlCompiler adapter: compiles MJML to email-safe HTML.
 
 Uses the mrml Rust library for fast, email-safe HTML compilation.
+
+Rendering applies the resolved :class:`~amail_md.core.models.theme.Theme` for
+the whole build through the MJML theme context
+(:func:`~amail_md.infrastructure.adapters.mjml.theme_context.use_theme`), so
+node renderers can read it without changing the registry signature. The
+white-minimal output wraps every block in one content card
+(``surface_color`` background, ``border_color`` border, ``content_radius`` and
+``content_padding``) and sets the Theme v2 typography on ``mj-all``.
 """
 
 from __future__ import annotations
@@ -31,6 +39,7 @@ from amail_md.core.models.theme import Theme
 
 from . import nodes  # noqa: F401 — forces decorator execution
 from .registry import RENDER_REGISTRY
+from .theme_context import use_theme
 
 
 def resolve_resources(
@@ -65,9 +74,17 @@ def build_mjml(elements: list[EmailStructure], theme: Theme | None = None) -> st
     """
     Assemble the themed MJML document from EmailStructure objects.
 
-    Applies theme defaults to the head and body, wraps loose elements in a
+    Applies the Theme v2 defaults to the head and body, wraps every block in a
+    single content card (``mj-wrapper``) carrying the surface background, the
+    card border/radius and the content padding, wraps loose elements in a
     section/column so ``content_width`` takes effect, keeps section-level
     elements at the top level, and resolves relative resources.
+
+    The resolved theme is published through
+    :func:`~amail_md.infrastructure.adapters.mjml.theme_context.use_theme` for
+    the duration of the render and reset in a ``finally`` block, so node
+    renderers read it via ``current_theme()`` and no state leaks between
+    sequential or nested builds.
 
     Args:
         elements: List of EmailStructure objects to render.
@@ -81,18 +98,26 @@ def build_mjml(elements: list[EmailStructure], theme: Theme | None = None) -> st
 
     """
     active_theme = theme if theme is not None else Theme()
-    mjml_lines = [
-        "<mjml>",
-        *_head_markup(active_theme),
-        (
-            f'<mj-body background-color="{active_theme.background_color}" '
-            f'width="{active_theme.content_width}">'
-        ),
-        *_body_markup(elements, active_theme),
-        "</mj-body>",
-        "</mjml>",
-    ]
-    return "\n".join(mjml_lines)
+    with use_theme(active_theme):
+        mjml_lines = [
+            "<mjml>",
+            *_head_markup(active_theme),
+            (
+                f'<mj-body background-color="{active_theme.background_color}" '
+                f'width="{active_theme.content_width}">'
+            ),
+            (
+                f'<mj-wrapper background-color="{active_theme.surface_color}" '
+                f'border="1px solid {active_theme.border_color}" '
+                f'border-radius="{active_theme.content_radius}" '
+                f'padding="{active_theme.content_padding}">'
+            ),
+            *_body_markup(elements, active_theme),
+            "</mj-wrapper>",
+            "</mj-body>",
+            "</mjml>",
+        ]
+        return "\n".join(mjml_lines)
 
 
 def compile_mjml(elements: list[EmailStructure], theme: Theme | None = None) -> str:
@@ -153,6 +178,9 @@ def _column_group(rendered: list[str]) -> list[str]:
     """
     Wrap grouped element markup in a section and column.
 
+    The section padding is zero because the content card wrapper already owns
+    the outer padding; the group only needs the column for width.
+
     Args:
         rendered: Rendered MJML fragments for loose elements.
 
@@ -163,7 +191,7 @@ def _column_group(rendered: list[str]) -> list[str]:
     if not rendered:
         return []
     return [
-        "<mj-section>",
+        '<mj-section padding="0">',
         "<mj-column>",
         *rendered,
         "</mj-column>",
@@ -197,6 +225,12 @@ def _head_markup(theme: Theme) -> list[str]:
     """
     Build the themed MJML head block.
 
+    Sets the Theme v2 body typography on ``mj-all`` and keeps button/image
+    defaults. The inline stylesheet carries the heading weight and per-level
+    families, removes default heading/list margins in favor of
+    ``block_spacing``, colors links with ``accent_color`` and removes the
+    ``<pre>`` margin.
+
     Args:
         theme: Resolved theme values.
 
@@ -218,12 +252,24 @@ def _head_markup(theme: Theme) -> list[str]:
     ]
     for level, font_family in enumerate(heading_fonts, start=1):
         styles.append(f"h{level} {{ font-family: {font_family}; }}")
+    styles.append("h1, h2, h3, h4, h5, h6 { margin: 0; }")
+    styles.append(
+        f"p {{ color:{theme.text_color}; " f"margin: 0 0 {theme.block_spacing} 0; }}"
+    )
+    styles.append(f"ul, ol {{ margin: 0 0 {theme.block_spacing} 0; }}")
+    styles.append(f".math-display {{ margin: 0 0 {theme.block_spacing} 0; }}")
+    styles.append(f"a {{ color: {theme.accent_color}; }}")
+    styles.append("pre { margin: 0; }")
     styles.append("</mj-style>")
 
     return [
         "<mj-head>",
         "<mj-attributes>",
-        f'<mj-all font-family="{theme.font_family}" color="{theme.text_color}" />',
+        (
+            f'<mj-all font-family="{theme.font_family}" '
+            f'font-size="{theme.font_size}" line-height="{theme.line_height}" '
+            f'color="{theme.text_color}" />'
+        ),
         (
             f'<mj-button background-color="{theme.accent_color}" '
             f'border-radius="{theme.border_radius}" />'

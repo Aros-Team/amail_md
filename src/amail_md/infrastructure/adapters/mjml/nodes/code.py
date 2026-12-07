@@ -20,25 +20,31 @@ from amail_md.core.models.email_structure.code import Code
 from amail_md.infrastructure.adapters.highlight import highlight
 
 from ..registry import register_node
+from ..theme_context import current_theme
 
 
 @register_node(Code)
 def render_code(element: Code) -> str:
     """
-    Render a Code to an MJML ``<mj-text>`` element.
+    Render a Code block to a themed MJML ``<mj-text>`` element.
 
     Syntax highlighting is attempted through the optional Pygments extra.
     Highlighted output carries inline styles only. When the language is unset,
     unsupported, or Pygments is unavailable, the code is HTML-escaped and
     rendered as a plain ``<pre><code>`` block.
 
+    The active theme supplies ``code_background``, the box radius, the body
+    type and the padding. The inner ``<pre>`` margin is removed by the theme
+    stylesheet, so the ``<pre><code>`` markup itself stays email-safe.
+
     Args:
         element: The Code EmailStructure to render.
 
     Returns:
-        An MJML string ``<mj-text><pre><code>...</code></pre></mj-text>``.
+        An MJML string ``<mj-text ...><pre><code>...</code></pre></mj-text>``.
 
     """
+    theme = current_theme()
     highlighted, _warning = highlight(element.code, element.language)
     body = highlighted if highlighted is not None else html.escape(element.code)
     lang_attr = (
@@ -46,4 +52,10 @@ def render_code(element: Code) -> str:
         if element.language
         else ""
     )
-    return f"<mj-text><pre><code{lang_attr}>{body}</code></pre></mj-text>"
+    attrs = (
+        f'container-background-color="{theme.code_background}" '
+        f'border-radius="{theme.border_radius}" '
+        f'color="{theme.text_color}" font-size="{theme.font_size}" '
+        f'line-height="{theme.line_height}" padding="16px"'
+    )
+    return f"<mj-text {attrs}><pre><code{lang_attr}>{body}</code></pre></mj-text>"

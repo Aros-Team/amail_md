@@ -48,6 +48,19 @@ class TestTableMjmlNode:
         result = render_table(t)
         assert "<mj-table" in result
 
+    def test_render_table_applies_theme_cell_style(self) -> None:
+        """Cells use the theme padding, border, header background and type."""
+        t = Table(headers=["Name"], rows=[["Alice"]], alignment=["right"])
+        result = render_table(t)
+
+        assert "padding:10px 12px" in result
+        assert "border:1px solid #E5E7EB" in result
+        assert "border-collapse:collapse" in result
+        assert "background:#F9FAFB" in result
+        assert "text-align:right" in result
+        assert 'font-size="16px"' in result
+        assert 'line-height="1.6"' in result
+
 
 class TestTableMjmlNodeRegistry:
     """Tests that render_table is registered in RENDER_REGISTRY."""

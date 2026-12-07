@@ -17,31 +17,41 @@
 from amail_md.core.models.email_structure.button import Button
 
 from ..registry import register_node
+from ..theme_context import current_theme
 
 
 @register_node(Button)
 def render_button(element: Button) -> str:
     """
-    Render a Button to an MJML ``<mj-button>`` element.
+    Render a Button to a themed MJML ``<mj-button>`` element.
+
+    The active theme supplies the accent background, the label color, the
+    inner padding, the corner radius and the body font size. An explicit
+    ``element.color`` still overrides the label color, and the authored width
+    is preserved.
 
     Args:
         element: The Button EmailStructure to render.
 
     Returns:
-        An MJML string ``<mj-button href="..." ...>text</mj-button>``.
+        An MJML string ``<mj-button ...>text</mj-button>``.
 
     """
-    attrs = [f'href="{element.href}"']
-
-    if element.color:
-        attrs.append(f'color="{element.color}"')
+    theme = current_theme()
+    attrs = [
+        f'background-color="{theme.accent_color}"',
+        f'color="{element.color or theme.button_text_color}"',
+        f'href="{element.href}"',
+        f'inner-padding="{theme.button_padding}"',
+        f'border-radius="{theme.border_radius}"',
+        f'font-size="{theme.font_size}"',
+        'font-weight="600"',
+    ]
 
     if element.width == "full":
         attrs.append('width="100%"')
     elif element.width:
         attrs.append(f'width="{element.width}"')
-
-    attrs.append(f'border-radius="{element.border_radius}"')
 
     attrs_str = " ".join(attrs)
     return f"<mj-button {attrs_str}>{element.text}</mj-button>"

@@ -21,12 +21,22 @@ class TestHeadingMjmlNode:
         result = render_heading(h)
         assert isinstance(result, str)
 
-    def test_render_heading_contains_mj_text_tag(self) -> None:
-        """render_heading must produce <mj-text> element."""
+    def test_render_heading_contains_themed_mj_text_tag(self) -> None:
+        """render_heading must produce a themed <mj-text> element."""
         h = Heading(level=1, text="Title")
         result = render_heading(h)
-        assert result.startswith("<mj-text>")
+        assert result.startswith("<mj-text ")
         assert result.endswith("</mj-text>")
+
+    def test_render_heading_applies_theme_scale(self) -> None:
+        """Heading color, size, line height, weight and rhythm are themed."""
+        h = Heading(level=1, text="Title")
+        result = render_heading(h)
+        assert 'color="#111827"' in result
+        assert 'font-size="32px"' in result
+        assert 'line-height="1.25"' in result
+        assert 'font-weight="bold"' in result
+        assert 'padding="0 0 24px 0"' in result
 
     def test_render_heading_level_1(self) -> None:
         """render_heading must render h1 for level 1."""

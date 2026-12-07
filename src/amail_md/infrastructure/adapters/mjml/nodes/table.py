@@ -22,8 +22,10 @@ Email-safe table contract:
   collapse`` and the ``mso-table-lspace``/``mso-table-rspace`` resets to
   ``table, td``, so borders collapse consistently and Outlook spacing is
   neutralized without per-cell hacks.
-- Every ``th``/``td`` receives explicit cell padding so cells keep breathing
-  room when borders or backgrounds are styled later.
+- The active theme supplies ``table_cell_padding``, ``border_color`` and
+  ``table_header_background``, plus the body font size, line height and color.
+  Every ``th``/``td`` receives an explicit collapsed border, padding and
+  header background so the styling survives clients that ignore stylesheets.
 - Per-column alignment from the GFM separator row is emitted as an inline
   ``text-align`` on each header and data cell; a default (unset) column gets
   no ``text-align`` declaration.
@@ -38,25 +40,33 @@ Email-safe table contract:
 from amail_md.core.models.email_structure.table import Table
 
 from ..registry import register_node
+from ..theme_context import current_theme
 
 _ALIGNMENTS = {"left", "center", "right"}
-_CELL_PADDING = "8px 12px"
 
 
-def _cell_style(alignment: str | None) -> str:
+def _cell_style(alignment: str | None, *, header: bool) -> str:
     """
-    Build the inline style for one table cell.
+    Build the inline style for one themed table cell.
 
     Args:
         alignment: Per-column alignment (``left``, ``center``, ``right``) or
             ``None``/empty for the default column alignment.
+        header: Whether the cell is a header cell, which also gets the theme
+            header background.
 
     Returns:
-        A ``style`` attribute string (including the leading space), or an
-        empty string when no style is needed.
+        A ``style`` attribute string (including the leading space).
 
     """
-    declarations = [f"padding:{_CELL_PADDING}"]
+    theme = current_theme()
+    declarations = [
+        "border-collapse:collapse",
+        f"padding:{theme.table_cell_padding}",
+        f"border:1px solid {theme.border_color}",
+    ]
+    if header:
+        declarations.append(f"background:{theme.table_header_background}")
     if alignment in _ALIGNMENTS:
         declarations.append(f"text-align:{alignment}")
     return f' style="{";".join(declarations)}"'
@@ -95,13 +105,19 @@ def render_table(element: Table) -> str:
         An MJML string ``<mj-table>...</mj-table>``.
 
     """
-    lines = ["<mj-table>"]
+    theme = current_theme()
+    lines = [
+        (
+            f'<mj-table font-size="{theme.font_size}" '
+            f'line-height="{theme.line_height}" color="{theme.text_color}">'
+        )
+    ]
 
     # Header row
     if element.headers:
         lines.append("  <tr>")
         for i, header in enumerate(element.headers):
-            style = _cell_style(_alignment_at(element, i))
+            style = _cell_style(_alignment_at(element, i), header=True)
             lines.append(f"    <th{style}>{header}</th>")
         lines.append("  </tr>")
 
@@ -109,7 +125,7 @@ def render_table(element: Table) -> str:
     for row in element.rows:
         lines.append("  <tr>")
         for i, cell in enumerate(row):
-            style = _cell_style(_alignment_at(element, i))
+            style = _cell_style(_alignment_at(element, i), header=False)
             lines.append(f"    <td{style}>{cell}</td>")
         lines.append("  </tr>")
 
