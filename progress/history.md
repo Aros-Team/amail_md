@@ -451,3 +451,17 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Captures: `us-027-statement-kpis.png`, `us-027-activation-steps.png`, `us-027-product-rating.png`.
 - notes:
   - Charts/sparkline are next (US-028) for the dashboard-style statement.
+
+## US-028 — Charts y sparkline HTML
+
+- at: 2026-12-08
+- status: done (approved by Jorge)
+- summary: Email-safe bar charts and Unicode sparklines render from Markdown lists; the bank statement now combines KPI tiles with a spending chart, and the newsletter shows an open-rate trend.
+- changes:
+  - Rust scanner tokens `chart`/`sparkline`; models/builders; MJML bar tables; glyph sparkline; plaintext; List fallback.
+  - Statement: 3 KPI tiles + `Spending by category` bar chart; newsletter: open-rate sparkline.
+- evidence:
+  - 1197 pytest; 105 Vitest; 45 pages, 0 broken links.
+  - Capture: `progress/assets/us-028-statement-chart.png`, `us-028-newsletter-sparkline.png`.
+- notes:
+  - HTML-only charts; no images/SVG/canvas.

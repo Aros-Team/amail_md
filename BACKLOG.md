@@ -291,7 +291,7 @@
 
 ## US-024 — Galería de al menos 5 tipos de correo con paletas distintas
 
-- status: awaiting-approval
+- status: active
 - value: el playground demuestra de un vistazo que amail-md sirve para correos reales distintos, no para una sola plantilla con el mismo color.
 - acceptance:
   - Al menos 5 utilidades reales con **estructuras distintas**: account activation, banking code, invoice, bank statement y password reset; más newsletter, event invite y product launch. Paletas y fuentes distintas.
@@ -353,7 +353,7 @@
 
 ## US-028 — Charts y sparkline HTML
 
-- status: active
+- status: done
 - value: los correos pueden mostrar datos y tendencias sin imágenes ni SVG, con degradación a texto claro.
 - acceptance:
   - `::: chart` con lista `- Label: Value` → barras horizontales con tablas/estilos inline y etiquetas.
