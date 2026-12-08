@@ -25,6 +25,7 @@ nav = [
         "contributing/development.md",
         "contributing/conventions.md",
         "contributing/testing.md",
+        "contributing/release.md",
         "adrs/index.md",
     ]},
 ]

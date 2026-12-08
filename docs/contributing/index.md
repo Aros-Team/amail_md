@@ -8,6 +8,7 @@ This section is for contributors who want to work on the library itself.
 - [Development Workflow](development.md) — Docs → Test → Implement
 - [Conventions](conventions.md) — code style, naming, patterns
 - [Testing](testing.md) — how to write and run tests
+- [Publishing](release.md) — TestPyPI, PyPI and trusted publishing
 - [ADRs](../adrs/index.md) — architectural decision records
 
 ## For Users
