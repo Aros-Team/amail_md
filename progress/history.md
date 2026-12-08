@@ -437,3 +437,17 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Captures: `progress/assets/us-026-bank-code.png`, `us-026-bank-statement.png`, before/after.
 - notes:
   - User still wants a bigger visual leap; KPI/steps/rating and charts are next.
+
+## US-027 — KPI tiles, step tracker y rating
+
+- at: 2026-12-08
+- status: done (approved by Jorge)
+- summary: Data components render from simple `:::` lists: KPI tiles, a step tracker with done/current/pending states, and a 1–5 star rating.
+- changes:
+  - Rust scanner tokens `kpis`/`steps`/`rating`; models/builders; MJML tables; plaintext; List fallback for invalid bodies.
+  - Statement uses 3 KPI tiles (24px nowrap values), activation uses steps, product launch uses a 5-star rating.
+- evidence:
+  - 1094 pytest; 105 Vitest; 45 pages, 0 broken links.
+  - Captures: `us-027-statement-kpis.png`, `us-027-activation-steps.png`, `us-027-product-rating.png`.
+- notes:
+  - Charts/sparkline are next (US-028) for the dashboard-style statement.

@@ -339,7 +339,7 @@
 
 ## US-027 — KPI tiles, step tracker y rating
 
-- status: active
+- status: done
 - value: los correos utilitarios pueden mostrar métricas, progreso y valoraciones con componentes nativos, como emailmd.
 - acceptance:
   - `::: kpis` con lista `- Label: Value` → columnas/tabla con valor grande y etiqueta.
@@ -353,7 +353,7 @@
 
 ## US-028 — Charts y sparkline HTML
 
-- status: pending
+- status: active
 - value: los correos pueden mostrar datos y tendencias sin imágenes ni SVG, con degradación a texto claro.
 - acceptance:
   - `::: chart` con lista `- Label: Value` → barras horizontales con tablas/estilos inline y etiquetas.
