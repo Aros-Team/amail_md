@@ -10,7 +10,6 @@ extra_css = ["stylesheets/extra.css"]
 
 nav = [
     { "Home" = "index.md" },
-    { "Playground" = "https://aros-team.github.io/amail_md/" },
     { "Getting Started" = "getting-started.md" },
     { "Email Structure" = "email-structure.md" },
     { "Linter" = "linter.md" },
@@ -29,6 +28,11 @@ nav = [
         "adrs/index.md",
     ]},
 ]
+
+# The header logo points at the playground home: the playground is the site
+# entry point and the docs live under `/docs/`.
+[project.extra]
+homepage = "../"
 
 # ── Theme ──────────────────────────────────────────────
 

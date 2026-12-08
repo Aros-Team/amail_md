@@ -24,5 +24,3 @@ too: $\alpha + \beta \le \infty$.
 $$
 x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
 $$
-
-Read the [math guide](https://example.com/math) for the supported syntax.

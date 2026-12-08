@@ -1143,8 +1143,10 @@ compatible.
 - Build-time fixtures are generated from the real library with
   `markdown_to_email` and committed under `web/src/data/`; CI fails when a
   fresh export differs from the committed file.
-- Rendered email HTML is shown in a sandboxed iframe with no `allow-scripts`
-  permission, so untrusted Markdown cannot execute in the site origin.
+- Rendered email HTML is shown in a sandboxed iframe with no `allow-scripts`,
+  no same-origin access and no top-level navigation. Links may open a new tab
+  (`allow-popups` plus an injected `<base target="_blank">`), but they can never
+  replace the preview. Untrusted Markdown cannot execute in the site origin.
 
 ### Sample fixture contract
 

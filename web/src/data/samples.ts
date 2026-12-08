@@ -5,9 +5,9 @@
  * (`scripts/export_playground_samples.py`). This module is the only place the
  * rest of the app reads it, so the generated shape stays in one contract.
  *
- * The playground examples strip is derived from the same fixture through
- * {@link exampleItems}: one ordered chip per sample with a stable id, label and
- * validated hex palette colours. There is no separate gallery model or page.
+ * The playground template gallery is derived from the same fixture through
+ * {@link exampleItems}: one ordered card per sample with a stable id, label,
+ * description and validated hex palette colours.
  */
 
 import generated from "./samples.generated.json";
@@ -67,16 +67,22 @@ export const SAMPLE_SCHEMA_VERSION = payload.schemaVersion;
 /** Sample selected when the playground first loads. */
 export const DEFAULT_SAMPLE_ID = "newsletter";
 
-/** One visible chip in the playground examples strip. */
+/** One card in the templates gallery. */
 export interface ExampleItem {
-  /** Stable sample id, matched against the active sample id. */
+  /** Stable sample id, used to open it in the playground. */
   id: string;
-  /** Visible chip label. */
+  /** Visible template name. */
   label: string;
-  /** Validated hex accent used for the palette dot. */
+  /** One-sentence summary shown under the name. */
+  description: string;
+  /** Validated hex accent used for the palette dot and card accents. */
   accent: string;
   /** Validated hex background from the sample theme. */
   background: string;
+  /** Validated hex surface from the sample theme. */
+  surface: string;
+  /** Validated hex text colour from the sample theme. */
+  text: string;
 }
 
 /** Studio accent used when a sample theme has no valid accent hex. */
@@ -84,6 +90,12 @@ const FALLBACK_ACCENT = "#0F766E";
 
 /** Studio paper colour used when a sample theme has no valid background hex. */
 const FALLBACK_BACKGROUND = "#FAFAF8";
+
+/** Studio surface colour used when a sample theme has no valid surface hex. */
+const FALLBACK_SURFACE = "#FFFFFF";
+
+/** Studio ink used when a sample theme has no valid text hex. */
+const FALLBACK_TEXT = "#151A1A";
 
 /** Hex colours accepted from the theme: `#rgb`, `#rrggbb` or `#rrggbbaa`. */
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -139,11 +151,30 @@ function sampleBackground(sample: Sample): string {
 }
 
 /**
- * Build the ordered visible items for the playground examples strip.
+ * Resolve a sample's surface colour as a safe hex string.
  *
- * Every curated sample becomes one chip with its stable id, label and validated
- * palette colours. The fixture order is preserved, so the strip and the active
- * state agree without a separate gallery model or page.
+ * @param sample - Curated sample whose theme provides `surface_color`.
+ * @returns A validated `#rgb`, `#rrggbb` or `#rrggbbaa` string.
+ */
+function sampleSurface(sample: Sample): string {
+  return normalizeHex(sample.meta["surface_color"], FALLBACK_SURFACE);
+}
+
+/**
+ * Resolve a sample's text colour as a safe hex string.
+ *
+ * @param sample - Curated sample whose theme provides `text_color`.
+ * @returns A validated `#rgb`, `#rrggbb` or `#rrggbbaa` string.
+ */
+function sampleText(sample: Sample): string {
+  return normalizeHex(sample.meta["text_color"], FALLBACK_TEXT);
+}
+
+/**
+ * Build the ordered cards for the templates gallery.
+ *
+ * Every curated sample becomes one card with its stable id, label, description
+ * and validated palette colours. The fixture order is preserved.
  *
  * @param source - Samples to project, usually {@link samples}.
  * @returns One {@link ExampleItem} per sample, in the same order.
@@ -152,8 +183,11 @@ export function exampleItems(source: readonly Sample[]): readonly ExampleItem[] 
   return source.map((sample) => ({
     id: sample.id,
     label: sample.label,
+    description: sample.description,
     accent: sampleAccent(sample),
     background: sampleBackground(sample),
+    surface: sampleSurface(sample),
+    text: sampleText(sample),
   }));
 }
 

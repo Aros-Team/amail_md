@@ -1,0 +1,159 @@
+/*
+ * Templates gallery: a single grid of email cards that open in the playground.
+ * Reuses the studio tokens; no additional shadows beyond the workspace card.
+ */
+
+.templates-page {
+  width: min(100% - 2 * var(--space-3), var(--content-width));
+  margin: 0 auto;
+  padding: var(--space-8) 0 var(--space-6);
+}
+
+.templates-intro {
+  max-width: 720px;
+  margin-bottom: var(--space-6);
+}
+
+.templates-intro__title {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.templates-intro__subhead {
+  max-width: 58ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  list-style: none;
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow: hidden;
+  transition:
+    border-color var(--transition),
+    transform var(--transition);
+}
+
+.template-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.template-card__visual {
+  display: block;
+  padding: var(--space-2);
+}
+
+.template-card__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  padding: var(--space-3);
+  border-radius: calc(var(--radius-card) - 6px);
+}
+
+.template-card__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 76%;
+  height: 78%;
+  padding: 14px;
+  border: 1px solid;
+  border-radius: 8px;
+}
+
+.template-card__accent {
+  width: 28px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.template-card__line {
+  height: 6px;
+  border-radius: 999px;
+}
+
+.template-card__line--title {
+  height: 9px;
+  width: 70%;
+}
+
+.template-card__line--short {
+  width: 48%;
+}
+
+.template-card__button {
+  width: 44%;
+  height: 14px;
+  margin-top: auto;
+  border-radius: 999px;
+}
+
+.template-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.template-card__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.template-card__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.template-card__label {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.template-card__description {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.template-card__action {
+  margin-top: auto;
+  padding-top: var(--space-1);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+  .templates-page {
+    padding-top: var(--space-6);
+  }
+}

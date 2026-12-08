@@ -13,8 +13,8 @@ content_width: "600px"
 # GFM showcase
 
 This sample exercises **bold**, *italic*, ~~struck~~ and `inline code`, plus
-[a normal link](https://example.com) and a bare autolink:
-https://example.com/docs.
+[a normal link](https://github.com/Aros-Team/amail_md) and a bare autolink:
+https://github.com/Aros-Team/amail_md/tree/main/docs.
 
 ::: spacer height="24px"
 :::
@@ -61,4 +61,4 @@ A footnote keeps long asides out of the flow.[^1]
 
 :::
 
-[Render this sample](https://example.com/render){.button}
+[Render this sample](https://github.com/Aros-Team/amail_md){.button}

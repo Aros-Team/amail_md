@@ -67,7 +67,7 @@ describe("sampleAccent", () => {
 });
 
 describe("exampleItems", () => {
-  it("projects one chip per sample in fixture order", () => {
+  it("projects one card per sample in fixture order", () => {
     const items = exampleItems(samples);
 
     expect(items).toHaveLength(10);
@@ -75,12 +75,17 @@ describe("exampleItems", () => {
     expect(items.map((item) => item.label)).toEqual(
       samples.map((sample) => sample.label),
     );
+    expect(items.map((item) => item.description)).toEqual(
+      samples.map((sample) => sample.description),
+    );
   });
 
-  it("resolves a valid hex accent and background for every sample", () => {
+  it("resolves valid hex colours for every sample", () => {
     for (const item of exampleItems(samples)) {
       expect(item.accent).toMatch(HEX_COLOR);
       expect(item.background).toMatch(HEX_COLOR);
+      expect(item.surface).toMatch(HEX_COLOR);
+      expect(item.text).toMatch(HEX_COLOR);
     }
   });
 
@@ -92,5 +97,7 @@ describe("exampleItems", () => {
 
     expect(item?.accent).toBe("#0F766E");
     expect(item?.background).toBe("#FAFAF8");
+    expect(item?.surface).toBe("#FFFFFF");
+    expect(item?.text).toBe("#151A1A");
   });
 });

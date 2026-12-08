@@ -4,67 +4,22 @@ import "./styles/app.css";
 import { apiBaseFromEnv } from "./api/client";
 import { samples } from "./data/samples";
 import { createLiveRenderHandler } from "./lib/live";
-import { THEME_STORAGE_KEY, applyTheme, nextTheme, resolveInitialTheme, themeToggleLabel, type Theme } from "./lib/theme";
+import { nextTheme, type Theme } from "./lib/theme";
 import { mountPlayground } from "./playground/playground";
 import { createFooter } from "./shell/footer";
 import { createHero } from "./shell/hero";
 import { createNav } from "./shell/nav";
+import {
+  initialTheme,
+  persistTheme,
+  syncThemeToggle,
+} from "./shell/theme-runtime";
 
 const baseUrl = import.meta.env.BASE_URL;
 const root = document.documentElement;
 
-/**
- * Read the persisted theme without assuming storage is available.
- *
- * @returns The raw stored value, or `null` when storage is blocked.
- */
-function readStoredTheme(): string | null {
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Report whether the operating system currently prefers a dark scheme.
- *
- * @returns `true` when `prefers-color-scheme: dark` matches.
- */
-function systemPrefersDark(): boolean {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
-}
-
-let theme: Theme = resolveInitialTheme(readStoredTheme(), systemPrefersDark());
+let theme: Theme = initialTheme();
 root.setAttribute("data-theme", theme);
-
-/**
- * Apply a theme and persist it, degrading to a visual-only change when the
- * browser blocks storage (private mode, embedded contexts).
- *
- * @param next - Theme to apply.
- */
-function persistTheme(next: Theme): void {
-  try {
-    applyTheme(next, root, window.localStorage);
-  } catch {
-    root.setAttribute("data-theme", next);
-  }
-}
-
-/**
- * Keep the toggle's accessible name in sync with the applied theme.
- */
-function syncThemeToggle(): void {
-  const toggle = document.querySelector<HTMLButtonElement>(".theme-toggle");
-  if (!toggle) {
-    return;
-  }
-
-  const label = themeToggleLabel(theme);
-  toggle.setAttribute("aria-label", label);
-  toggle.title = label;
-}
 
 /**
  * Create the main content landmark where the playground mounts.
@@ -87,22 +42,27 @@ if (app) {
     createNav({
       baseUrl,
       theme,
+      active: "playground",
       onToggleTheme: () => {
         theme = nextTheme(theme);
         persistTheme(theme);
-        syncThemeToggle();
+        syncThemeToggle(theme);
       },
     }),
   );
   app.append(createHero({ baseUrl }));
   const playground = createPlaygroundMount();
   app.append(playground);
+  const requestedTemplate = new URLSearchParams(window.location.search).get(
+    "template",
+  );
   mountPlayground(playground, {
     samples,
+    initialSampleId: requestedTemplate ?? undefined,
     onRender: createLiveRenderHandler(
       apiBaseFromEnv(import.meta.env.VITE_PLAYGROUND_API_BASE),
     ),
   });
   app.append(createFooter(baseUrl));
-  syncThemeToggle();
+  syncThemeToggle(theme);
 }

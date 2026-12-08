@@ -1,5 +1,8 @@
-import { docsHref, joinBase, repoHref } from "../lib/paths";
+import { docsHref, joinBase, repoHref, templatesHref } from "../lib/paths";
 import { themeToggleLabel, type Theme } from "../lib/theme";
+
+/** Pages that can be marked as current in the header. */
+export type NavPage = "playground" | "templates";
 
 /** Options accepted by {@link createNav}. */
 export interface NavOptions {
@@ -7,6 +10,8 @@ export interface NavOptions {
   baseUrl: string;
   /** Theme currently applied, used for the toggle's accessible name. */
   theme: Theme;
+  /** Page to mark with `aria-current="page"`. */
+  active?: NavPage;
   /** Called when the theme toggle is activated. */
   onToggleTheme: () => void;
 }
@@ -51,9 +56,12 @@ const SUN_ICON = `
  */
 export function createNav(options: NavOptions): HTMLElement {
   const home = joinBase(options.baseUrl, "");
+  const templates = templatesHref(options.baseUrl);
   const docs = docsHref(options.baseUrl);
   const repo = repoHref();
   const label = themeToggleLabel(options.theme);
+  const current = (page: NavPage): string =>
+    options.active === page ? ' aria-current="page"' : "";
 
   const header = document.createElement("header");
   header.className = "site-header";
@@ -66,7 +74,10 @@ export function createNav(options: NavOptions): HTMLElement {
 
       <ul class="nav__links">
         <li>
-          <a class="nav__link" href="${home}" aria-current="page">Playground</a>
+          <a class="nav__link" href="${home}"${current("playground")}>Playground</a>
+        </li>
+        <li>
+          <a class="nav__link" href="${templates}"${current("templates")}>Templates</a>
         </li>
         <li><a class="nav__link" href="${docs}">Docs</a></li>
         <li>

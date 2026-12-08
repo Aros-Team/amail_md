@@ -264,20 +264,23 @@ built site picks it up on the next `npm run build`.
 
 ```text
 web/
-├── index.html            meta, theme bootstrap
+├── index.html            playground entry: meta and theme bootstrap
+├── templates/index.html  templates gallery entry
 ├── scripts/check-links.mjs  post-build internal link checker
 ├── src/
 │   ├── main.ts           mounts nav, hero, playground and footer
-│   ├── lib/paths.ts      base-path joining, docs and repo links
+│   ├── templates.ts      renders the template gallery
+│   ├── lib/paths.ts      base-path joining, docs, templates and repo links
 │   ├── lib/live.ts       live RenderHandler factory from VITE_PLAYGROUND_API_BASE
 │   ├── lib/theme.ts      light/dark resolution and persistence
-│   ├── shell/            nav, hero and footer renderers
-│   └── styles/           Studio tokens + shell styles
+│   ├── shell/            nav, hero, footer and shared theme bootstrap
+│   └── styles/           Studio tokens + shell, playground and templates styles
 └── tests/                Vitest (node) tests for pure logic
 ```
 
-The playground editor and preview mount inside `<main id="playground">`. Do not
-add a UI framework or CSS framework.
+The playground editor and preview mount inside `<main id="playground">`, and the
+gallery inside `<main id="templates">`. Do not add a UI framework or CSS
+framework.
 
 ## Samples
 
@@ -359,24 +362,25 @@ determinism rules and drift gate are defined in
 
 ## Playground interaction contract
 
-The playground mounts into `<main id="playground">` and is composed from
-DOM-free state/highlight/preview modules plus thin DOM renderers. Its behaviour
-is fixed by the following contract:
+The site has two routes: the playground at `/` and the templates gallery at
+`/templates/`. The docs live at `/docs/`. The playground mounts into
+`<main id="playground">` and is composed from DOM-free state/highlight/preview
+modules plus thin DOM renderers. Its behaviour is fixed by the following
+contract:
 
-- **Examples strip** — a visible strip of sample chips in fixture order, each
-  showing its label and a palette dot; there is no separate gallery page or
-  route. The strip is a single tab stop with `aria-pressed="true"` on the active
-  chip; a click, Enter/Space on a focused chip, or Arrow/Home/End keys select a
-  sample, and the strip scrolls horizontally on narrow screens. Selecting one
-  replaces the editor with that sample's Markdown, resets the active tab to
-  **Markdown**, clears the dirty flag and repaints the preview from the fixture.
-  The selected device width is preserved.
+- **Single template** — the playground edits one template at a time. `/?template=<id>`
+  loads a curated sample; an unknown or missing id falls back to the default
+  sample. The template gallery is the only sample selector.
 - **Editable Markdown** — the left pane is a line-numbered editor. A transparent
   `<textarea>` sits over an escaped, highlighted `<pre>`; both share font metrics
   and scroll position so the caret and the highlight stay aligned. Editing marks
-  the document dirty when it differs from the sample source.
-- **Device toggle** — a segmented **Desktop / Mobile** control switches the
-  preview frame between fluid width (`100%`) and a `375px` mobile width.
+  the document dirty when it differs from the sample source. When a handler is
+  configured, edits are re-rendered live after a 300 ms quiet period, aborting
+  any request that is still in flight. An empty editor clears the preview instead
+  of calling the API.
+- **Device toggle** — the **Desktop / Mobile** segmented control lives in the
+  preview header and switches the preview frame between fluid width (`100%`) and
+  a `375px` mobile width.
 - **Tabs** — **Markdown**, **HTML** and **Text** share one tab list. Markdown is
   editable; HTML and Text are read-only views of the current render result.
   Text shows the rendered plaintext, not the Markdown source. The filename
@@ -384,23 +388,36 @@ is fixed by the following contract:
 - **Render** — the Render button, or `Ctrl`/`Cmd` + `Enter` from the editor,
   invokes the injected `RenderHandler`. Each run aborts the previous request
   through an `AbortController`, shows a busy state, and then updates the HTML,
-  Text and warning views. Without a handler the action keeps the fixture and the
-  status reads **Reference output**.
+  Text and warning views. With a handler configured, the first paint is followed
+  by a live render and the selected template is re-rendered from the API; without
+  a handler the action keeps the fixture and the status reads **Reference
+  output**.
 - **Copy / download** — the toolbar copies or downloads the active tab's content
   as `sampleId.md`, `sampleId.html` or `sampleId.txt`.
 - **Sandboxed preview** — rendered email HTML is shown in an
-  `<iframe sandbox="">` with **no** `allow-scripts` permission, plus
-  `referrerpolicy="no-referrer"` and a descriptive `title`. The sandbox attribute
-  is the security boundary: untrusted Markdown cannot run script in the site
-  origin.
+  `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox">` with **no**
+  `allow-scripts`, `allow-same-origin`, `allow-forms` or `allow-top-navigation`
+  permission, plus `referrerpolicy="no-referrer"` and a descriptive `title`.
+  The injected document declares `<base target="_blank">`, so a link opens in a
+  new tab instead of replacing the preview. The sandbox attribute is the
+  security boundary: untrusted Markdown cannot run script in the site origin.
 - **Status and warnings** — the status bar reports line count, UTF-8 byte size,
   render duration and state (`Reference output`, `Rendering…`, `Rendered in N ms`,
-  or a failure notice). API warnings are listed above the status bar.
-- **Handler boundary** — `mountPlayground(container, { samples, onRender? })`
+  `Nothing to render`, or a failure notice). API warnings are listed above the
+  status bar.
+- **Handler boundary** — `mountPlayground(container, { samples, initialSampleId?, onRender? })`
   never imports the API client itself. `src/main.ts` supplies the handler from
   `src/lib/live.ts`, which receives `(markdown, signal)` and resolves with
   `{ html, text, warnings }`. Without a configured base the shell mounts with
   fixtures only.
+
+## Templates page
+
+`templates/index.html` is a second Vite entry. It renders one card per curated
+sample with the sample's theme colours, label and description, and links to
+`/?template=<id>`. The page reuses the shared navigation, theme toggle and
+footer; the gallery markup lives in `src/templates.ts` and
+`src/styles/templates.css`.
 
 ## Design contract
 

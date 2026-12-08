@@ -42,6 +42,33 @@ export function docsHref(baseUrl: string = import.meta.env.BASE_URL): string {
 }
 
 /**
+ * Resolve the playground home, optionally selecting one template.
+ *
+ * @param baseUrl - Vite base URL; defaults to the injected `BASE_URL`.
+ * @param sampleId - Template id to load in the editor.
+ * @returns `/amail_md/` or `/amail_md/?template=<id>`.
+ */
+export function playgroundHref(
+  baseUrl: string = import.meta.env.BASE_URL,
+  sampleId?: string,
+): string {
+  const home = joinBase(baseUrl, "");
+  return sampleId === undefined || sampleId === ""
+    ? home
+    : `${home}?template=${encodeURIComponent(sampleId)}`;
+}
+
+/**
+ * Resolve the templates gallery page.
+ *
+ * @param baseUrl - Vite base URL; defaults to the injected `BASE_URL`.
+ * @returns `/amail_md/templates/` under the Pages base, `/templates/` in dev.
+ */
+export function templatesHref(baseUrl: string = import.meta.env.BASE_URL): string {
+  return joinBase(baseUrl, "templates/");
+}
+
+/**
  * Canonical GitHub repository URL used by the navigation and hero links.
  *
  * @returns The public repository URL.

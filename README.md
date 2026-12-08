@@ -491,15 +491,21 @@ post-processing.
 
 ## Web playground and docs
 
-The playground at <https://aros-team.github.io/amail_md/> and the docs at
-<https://aros-team.github.io/amail_md/docs/> ship as one static GitHub Pages
-artifact. Node is a build-time tool only; the Python package never imports it.
+The playground at <https://aros-team.github.io/amail_md/>,
+the template gallery at <https://aros-team.github.io/amail_md/templates/> and
+the docs at <https://aros-team.github.io/amail_md/docs/> ship as one static
+GitHub Pages artifact. Node is a build-time tool only; the Python package never
+imports it.
 
 ```bash
-# Playground (Vite + TypeScript) at http://localhost:5173/
+# Playground at http://localhost:5173/ (templates at /templates/)
 cd web
 npm install
 npm run dev
+
+# Or, from the repository root: build the playrun image and serve the
+# playground against it in one command
+task playrun
 
 # Static production build into ../site/
 npm run build

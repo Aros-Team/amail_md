@@ -1,4 +1,4 @@
-import { docsHref, repoHref } from "../lib/paths";
+import { docsHref, repoHref, templatesHref } from "../lib/paths";
 
 /** Options accepted by {@link createHero}. */
 export interface HeroOptions {
@@ -52,6 +52,9 @@ export function createHero(options: HeroOptions): HTMLElement {
         </button>
         <a class="button button--solid" href="${docsHref(options.baseUrl)}">
           Read the docs
+        </a>
+        <a class="button button--outline" href="${templatesHref(options.baseUrl)}">
+          Browse templates
         </a>
         <a class="button button--outline" href="${repoHref()}"
            target="_blank" rel="noreferrer">

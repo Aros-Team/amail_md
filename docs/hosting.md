@@ -6,11 +6,14 @@ the optional `playrun` API owned by the site operator.
 
 | URL | What it serves |
 |-----|----------------|
-| `https://aros-team.github.io/amail_md/` | TypeScript playground (Vite bundle). |
+| `https://aros-team.github.io/amail_md/` | Playground (Vite bundle). |
+| `https://aros-team.github.io/amail_md/templates/` | Templates gallery (Vite bundle). |
 | `https://aros-team.github.io/amail_md/docs/` | Zensical documentation. |
 
-Both entry points cross-link: the playground navigation points at `docs/`, and
-the docs home has a **Try the playground** link back to `../`.
+The playground is the site home. The three entry points cross-link: the site
+navigation points at the gallery and the docs, the docs logo points at the
+playground home, and the docs home has a **Try the playground** link back to
+`../`.
 
 ## Theme
 
@@ -26,7 +29,9 @@ Everything is written into a single `site/` directory:
 ```text
 site/
 ├── index.html          # playground entry (Vite)
-├── assets/             # playground JS/CSS bundle
+├── templates/
+│   └── index.html      # templates gallery (second Vite entry)
+├── assets/             # playground/gallery JS/CSS bundle
 └── docs/
     ├── index.html      # documentation home (Zensical)
     ├── assets/         # Zensical theme assets
@@ -35,7 +40,8 @@ site/
 ```
 
 The GitHub Pages workflow uploads `site/` as-is, so the artifact root maps to
-`/amail_md/` and the docs subtree maps to `/amail_md/docs/`.
+`/amail_md/`, the gallery maps to `/amail_md/templates/` and the docs subtree
+maps to `/amail_md/docs/`.
 
 ## Build order
 
@@ -46,7 +52,7 @@ first would leave them vulnerable to the next web build.
 From the repository root:
 
 ```bash
-# 1. Playground: tests, type check and static bundle into site/
+# 1. Web app: playground and templates, tests, type check and static bundle into site/
 cd web
 npm ci
 npm test
@@ -75,12 +81,28 @@ the playground.
 The playground and the docs have separate dev servers:
 
 ```bash
-# Playground at http://localhost:5173/
+# Playground at http://localhost:5173/ and templates at /templates/
 cd web && npm install && npm run dev
 
 # Docs served by Zensical
 uv run --group docs zensical serve
 ```
+
+To exercise the live render API locally, one command builds the `playrun`
+image, starts the container on <http://127.0.0.1:8080> and serves the playground
+against it:
+
+```bash
+task playrun
+```
+
+The task waits for `/health`, passes `VITE_PLAYGROUND_API_BASE` to the Vite dev
+server and stops the container when the dev server exits. With the API
+configured, the playground renders the first paint and every edit through the
+container instead of showing only the committed fixtures. `task playrun:down`
+stops a container left behind; `task playrun:image` only rebuilds the image.
+`PLAYRUN_PORT` and `PLAYGROUND_PORT` can be overridden on the command line
+(`task playrun PLAYRUN_PORT=8081`).
 
 Use a production-like build when changing the base path or the cross-links:
 

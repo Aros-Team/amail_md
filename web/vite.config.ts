@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
@@ -10,6 +11,14 @@ export default defineConfig(({ command, mode }) => {
     build: {
       outDir: "../site",
       emptyOutDir: true,
+      rollupOptions: {
+        input: {
+          playground: fileURLToPath(new URL("./index.html", import.meta.url)),
+          templates: fileURLToPath(
+            new URL("./templates/index.html", import.meta.url),
+          ),
+        },
+      },
     },
     test: {
       environment: "node",

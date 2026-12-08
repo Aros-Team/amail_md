@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Email templates rendered with amail-md. Open one in the playground and edit its Markdown."
+    />
+    <meta name="theme-color" content="#FAFAF8" />
+    <title>Templates — amail-md</title>
+
+    <script>
+      (() => {
+        try {
+          const stored = localStorage.getItem("amail-md:theme");
+          const theme =
+            stored === "light" || stored === "dark"
+              ? stored
+              : window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#templates">Skip to templates</a>
+    <div id="app"></div>
+    <script type="module" src="/src/templates.ts"></script>
+  </body>
+</html>

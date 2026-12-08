@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { docsHref, joinBase, repoHref } from "../src/lib/paths";
+import {
+  docsHref,
+  joinBase,
+  playgroundHref,
+  repoHref,
+  templatesHref,
+} from "../src/lib/paths";
 
 describe("joinBase", () => {
   it("joins the Pages base and a docs path with a single slash", () => {
@@ -42,6 +48,30 @@ describe("docsHref", () => {
 
   it("normalises a base without a trailing slash", () => {
     expect(docsHref("/amail_md")).toBe("/amail_md/docs/");
+  });
+});
+
+describe("playgroundHref", () => {
+  it("returns the home root without a template", () => {
+    expect(playgroundHref("/amail_md/")).toBe("/amail_md/");
+    expect(playgroundHref("/")).toBe("/");
+  });
+
+  it("encodes the requested template in the query string", () => {
+    expect(playgroundHref("/amail_md/", "event-invite")).toBe(
+      "/amail_md/?template=event-invite",
+    );
+    expect(playgroundHref("/", "invoice")).toBe("/?template=invoice");
+  });
+});
+
+describe("templatesHref", () => {
+  it("returns the templates page under the Pages base", () => {
+    expect(templatesHref("/amail_md/")).toBe("/amail_md/templates/");
+  });
+
+  it("returns the templates page at the site root in development", () => {
+    expect(templatesHref("/")).toBe("/templates/");
   });
 });
 
