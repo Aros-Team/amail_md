@@ -481,3 +481,19 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Final captures: `progress/assets/us-028-statement-chart.png`, `us-027-statement-kpis.png`, `us-028-newsletter-sparkline.png`.
 - notes:
   - All work is local; no push. The gallery is a static playground; live rendering still needs Cloud Run + VITE_PLAYGROUND_API_BASE.
+
+## US-025 — Tema v2: tokens y restyle de los elementos existentes
+
+- at: 2026-12-08
+- status: done (approved by Jorge)
+- summary: Default white-minimal theme with a coherent surface/text/border/spacing/type scale; every existing element reads the resolved theme and the samples keep their own palettes on top.
+- changes:
+  - Theme tokens and defaults: white body/card, `#111827` text, teal accent, 17px/1.65 body, 30/24/20/18/17/17 headings, 12px content radius, 10px box radius, `card_padding` 24 separate from `content_padding` 32.
+  - Nodes (headings, text, tables, quotes, buttons, dividers, images, cards, callouts) consume the theme via the theme context; no global state.
+  - Samples re-rendered with v2, keeping their own palettes/typography.
+  - No new dependencies, no parser changes and no ADR (user decision): contracts + docs are the record.
+- evidence:
+  - 1197 pytest; 105 Vitest; 45 docs pages, 0 broken links.
+  - Captures: `progress/assets/us-028-statement-chart.png`, `us-027-activation-steps.png`.
+- notes:
+  - US-026–US-028 built cards/callouts, data components and charts on top of this theme.
