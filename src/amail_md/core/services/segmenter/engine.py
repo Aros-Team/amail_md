@@ -58,7 +58,15 @@ _TEXT_BLOCK_TYPES = {"heading_open", "paragraph_open"}
 # Atomic registered tokens whose builder consumes ``children`` itself. Their
 # children must not be walked again by the engine, or column, card, callout and
 # data-component bodies would also surface as duplicate top-level elements.
-_SELF_CONTAINED_TYPES = {"columns", "card", "callout", "kpis", "steps"}
+_SELF_CONTAINED_TYPES = {
+    "columns",
+    "card",
+    "callout",
+    "kpis",
+    "steps",
+    "chart",
+    "sparkline",
+}
 
 
 def segment(tokens: list[GenericToken]) -> list[EmailStructure]:

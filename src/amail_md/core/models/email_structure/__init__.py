@@ -18,6 +18,7 @@ from .base import EmailStructure
 from .button import Button
 from .callout import Callout
 from .card import Card
+from .chart import Chart, ChartItem
 from .code import Code
 from .column_cell import ColumnCell
 from .columns import Columns
@@ -34,6 +35,7 @@ from .paragraph import Paragraph
 from .quote import Quote
 from .rating import Rating
 from .spacer import Spacer
+from .sparkline import Sparkline
 from .steps import StepItem, Steps
 from .table import Table
 
@@ -42,6 +44,8 @@ __all__ = [
     "Button",
     "Callout",
     "Card",
+    "Chart",
+    "ChartItem",
     "Code",
     "ColumnCell",
     "Columns",
@@ -60,6 +64,7 @@ __all__ = [
     "Quote",
     "Rating",
     "Spacer",
+    "Sparkline",
     "StepItem",
     "Steps",
     "Table",

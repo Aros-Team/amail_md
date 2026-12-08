@@ -36,6 +36,7 @@ from amail_md.core.models.email_structure import (
     Button,
     Callout,
     Card,
+    Chart,
     Code,
     Columns,
     Divider,
@@ -51,9 +52,11 @@ from amail_md.core.models.email_structure import (
     Quote,
     Rating,
     Spacer,
+    Sparkline,
     Steps,
     Table,
 )
+from amail_md.core.models.email_structure.sparkline import sparkline_glyphs
 from amail_md.core.services.math import math_to_text
 
 from .inline import (
@@ -239,6 +242,73 @@ def _render_rating(element: Rating) -> str:
     filled = "★" * element.value
     empty = "☆" * (5 - element.value)
     return f"{filled}{empty} ({element.value}/5)"
+
+
+#: Block drawn for each plaintext chart unit and the maximum bar length.
+_CHART_BLOCK = "█"
+_CHART_UNITS = 10
+
+#: En dash (U+2013) separating the sparkline range endpoints.
+_EN_DASH = "\u2013"
+
+
+def _format_number(value: float) -> str:
+    """
+    Format a numeric value without a trailing ``.0`` for integral numbers.
+
+    Args:
+        value: Finite numeric value.
+
+    Returns:
+        ``420`` for ``420.0`` and ``2.1`` for ``2.1``.
+
+    """
+    return str(int(value)) if value.is_integer() else f"{value:g}"
+
+
+def _chart_bar(value: float, maximum: float) -> str:
+    """
+    Return the proportional plaintext bar for one chart value.
+
+    The bar has ``round(value / maximum * 10)`` blocks, with at least one block
+    for a positive value. A zero value, an all-zero series or a non-positive
+    maximum draws no blocks, so no division by zero occurs.
+
+    Args:
+        value: Bar value.
+        maximum: Largest value in the series.
+
+    Returns:
+        A run of ``█`` blocks, possibly empty.
+
+    """
+    if value <= 0 or maximum <= 0:
+        return ""
+    return _CHART_BLOCK * max(1, round(value / maximum * _CHART_UNITS))
+
+
+@render_element.register
+def _render_chart(element: Chart) -> str:
+    """Render one ``Label: █████ Value`` line per chart item."""
+    maximum = max((item.value for item in element.items), default=0.0)
+    lines: list[str] = []
+    for item in element.items:
+        value = _format_number(item.value)
+        bar = _chart_bar(item.value, maximum)
+        line = f"{item.label}: {bar} {value}" if bar else f"{item.label}: {value}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+@render_element.register
+def _render_sparkline(element: Sparkline) -> str:
+    """Render the glyph run followed by the ``min-max`` range."""
+    if not element.values:
+        return ""
+    lowest = min(element.values)
+    highest = max(element.values)
+    glyphs = sparkline_glyphs(element.values)
+    return f"{glyphs} {_format_number(lowest)}{_EN_DASH}{_format_number(highest)}"
 
 
 @render_element.register

@@ -577,3 +577,26 @@ class TestDataComponentLeaves:
         source = "::: kpis\n- Homepage: /relative\n:::\n"
 
         assert verify_markdown(source) == []
+
+    def test_iter_elements_yields_visualization_leaves_once(self) -> None:
+        """Chart and Sparkline are leaves yielded exactly once."""
+        from amail_md.core.models.email_structure.chart import Chart, ChartItem
+        from amail_md.core.models.email_structure.sparkline import Sparkline
+        from amail_md.core.services.linter.engine import iter_elements
+
+        elements = [
+            Chart(items=[ChartItem(label="A", value=1.0)]),
+            Sparkline(values=[1.0, 2.0]),
+        ]
+
+        assert list(iter_elements(elements)) == elements
+
+    def test_linter_valid_visualizations_have_no_findings(self) -> None:
+        """Valid chart and sparkline blocks produce no lint findings."""
+        from amail_md import verify_markdown
+
+        source = (
+            "::: chart\n- Groceries: 420\n:::\n\n" "::: sparkline\n- 12\n- 18\n:::\n"
+        )
+
+        assert verify_markdown(source) == []

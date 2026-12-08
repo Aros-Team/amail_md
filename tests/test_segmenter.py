@@ -14,6 +14,7 @@ from __future__ import annotations
 from amail_md import markdown_to_email
 from amail_md.core.models.email_structure.callout import Callout
 from amail_md.core.models.email_structure.card import Card
+from amail_md.core.models.email_structure.chart import Chart
 from amail_md.core.models.email_structure.code import Code
 from amail_md.core.models.email_structure.columns import Columns
 from amail_md.core.models.email_structure.kpis import Kpis
@@ -21,6 +22,7 @@ from amail_md.core.models.email_structure.list import List
 from amail_md.core.models.email_structure.math import MathBlock
 from amail_md.core.models.email_structure.paragraph import Paragraph
 from amail_md.core.models.email_structure.rating import Rating
+from amail_md.core.models.email_structure.sparkline import Sparkline
 from amail_md.core.models.email_structure.steps import Steps
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
@@ -261,3 +263,40 @@ class TestDataComponentSegmentation:
         assert len(elements) == 1
         assert isinstance(elements[0], List)
         assert elements[0].items == ["Revenue 1"]
+
+    def test_chart_body_list_does_not_leak_top_level(self) -> None:
+        """A chart token yields exactly one Chart with its items inside."""
+        elements = _segment(
+            ComrakParser(), "::: chart\n- Groceries: 420\n- Dining: 260\n:::\n"
+        )
+
+        assert len(elements) == 1
+        chart = elements[0]
+        assert isinstance(chart, Chart)
+        assert [item.label for item in chart.items] == ["Groceries", "Dining"]
+        assert [item.value for item in chart.items] == [420.0, 260.0]
+
+    def test_sparkline_body_list_does_not_leak_top_level(self) -> None:
+        """A sparkline token yields exactly one Sparkline with its values inside."""
+        elements = _segment(ComrakParser(), "::: sparkline\n- 12\n- 18\n:::\n")
+
+        assert len(elements) == 1
+        sparkline = elements[0]
+        assert isinstance(sparkline, Sparkline)
+        assert sparkline.values == [12.0, 18.0]
+
+    def test_invalid_chart_body_falls_back_to_one_list(self) -> None:
+        """An invalid chart body still yields one List, never loose blocks."""
+        elements = _segment(ComrakParser(), "::: chart\n- Debt: -20\n:::\n")
+
+        assert len(elements) == 1
+        assert isinstance(elements[0], List)
+        assert elements[0].items == ["Debt: -20"]
+
+    def test_invalid_sparkline_body_falls_back_to_one_list(self) -> None:
+        """An invalid sparkline body still yields one List, never loose blocks."""
+        elements = _segment(ComrakParser(), "::: sparkline\n- high\n:::\n")
+
+        assert len(elements) == 1
+        assert isinstance(elements[0], List)
+        assert elements[0].items == ["high"]

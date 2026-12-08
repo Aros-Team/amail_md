@@ -1003,6 +1003,79 @@ class TestDataComponentTypes:
         assert PublicRating is ModelRating
 
 
+class TestVisualizationTypes:
+    """Tests for the Chart and Sparkline data components."""
+
+    def test_chart_can_be_imported(self) -> None:
+        """Chart must be importable from the canonical model package."""
+        from amail_md.core.models.email_structure import Chart
+
+        assert callable(Chart)
+
+    def test_chart_inherits_from_email_structure(self) -> None:
+        """Chart must inherit from EmailStructure."""
+        from amail_md.core.models.email_structure import Chart, EmailStructure
+
+        assert issubclass(Chart, EmailStructure)
+
+    def test_chart_item_stores_label_and_value(self) -> None:
+        """ChartItem is a plain value object with a label and a float value."""
+        from amail_md.core.models.email_structure import ChartItem
+
+        item = ChartItem(label="Groceries", value=420.0)
+
+        assert (item.label, item.value) == ("Groceries", 420.0)
+
+    def test_chart_items_default_to_empty(self) -> None:
+        """Chart.items must default to an empty list."""
+        from amail_md.core.models.email_structure import Chart
+
+        assert Chart().items == []
+
+    def test_sparkline_can_be_imported(self) -> None:
+        """Sparkline must be importable from the canonical model package."""
+        from amail_md.core.models.email_structure import Sparkline
+
+        assert callable(Sparkline)
+
+    def test_sparkline_inherits_from_email_structure(self) -> None:
+        """Sparkline must inherit from EmailStructure."""
+        from amail_md.core.models.email_structure import EmailStructure, Sparkline
+
+        assert issubclass(Sparkline, EmailStructure)
+
+    def test_sparkline_values_default_to_empty(self) -> None:
+        """Sparkline.values must default to an empty list."""
+        from amail_md.core.models.email_structure import Sparkline
+
+        assert Sparkline().values == []
+
+    def test_visualization_types_are_re_exported_publicly(self) -> None:
+        """The public package re-exports the canonical visualization types."""
+        from amail_md.core.models.email_structure import (
+            Chart as ModelChart,
+        )
+        from amail_md.core.models.email_structure import (
+            ChartItem as ModelChartItem,
+        )
+        from amail_md.core.models.email_structure import (
+            Sparkline as ModelSparkline,
+        )
+        from amail_md.email_structure import (
+            Chart as PublicChart,
+        )
+        from amail_md.email_structure import (
+            ChartItem as PublicChartItem,
+        )
+        from amail_md.email_structure import (
+            Sparkline as PublicSparkline,
+        )
+
+        assert PublicChart is ModelChart
+        assert PublicChartItem is ModelChartItem
+        assert PublicSparkline is ModelSparkline
+
+
 # ─── Diagram removal ──────────────────────────────────────────────────────────
 
 
