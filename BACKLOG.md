@@ -325,7 +325,7 @@
 
 ## US-026 — Contenedores `card` y `callout`
 
-- status: active
+- status: done
 - value: los correos pueden tener bloques con fondo, borde y jerarquía visual (tarjetas y avisos) sin HTML propio.
 - acceptance:
   - `::: card` y `::: callout info|success|warning|error` con Markdown anidado, renderizados como tablas email-safe con fondo/borde/padding del tema.
@@ -339,7 +339,7 @@
 
 ## US-027 — KPI tiles, step tracker y rating
 
-- status: pending
+- status: active
 - value: los correos utilitarios pueden mostrar métricas, progreso y valoraciones con componentes nativos, como emailmd.
 - acceptance:
   - `::: kpis` con lista `- Label: Value` → columnas/tabla con valor grande y etiqueta.

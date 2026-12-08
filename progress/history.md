@@ -422,3 +422,18 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - 801 pytest passed; 99 Vitest; 7 samples; 45 docs pages, 0 broken links; fixture deterministic (69,110 bytes).
 - notes:
   - The README still contains a GitHub-rendered Mermaid sequence diagram in "How It Works"; it documents the architecture, not a library feature.
+
+## US-026 — Contenedores `card` y `callout`
+
+- at: 2026-12-07
+- status: done (approved by Jorge)
+- summary: Card and callout blocks render as email-safe sections with theme surfaces, padding, radii and semantic colors; the bank emails use them and adopt a cohesive type scale/spacing.
+- changes:
+  - Rust scanner emits atomic `card`/`callout` tokens; models, recursive builders, section-level MJML, plaintext prefixes and linter recursion.
+  - Theme v2 cohesion: 17px/1.65 body, 30/24/20 headings, card_padding 24, table cells 12x14, accent-derived info callout.
+  - Northstar Bank brand: transparent wordmark, professional bank structure, cards/callouts, footer.
+- evidence:
+  - 967 pytest; 105 Vitest; 45 pages, 0 broken links.
+  - Captures: `progress/assets/us-026-bank-code.png`, `us-026-bank-statement.png`, before/after.
+- notes:
+  - User still wants a bigger visual leap; KPI/steps/rating and charts are next.
