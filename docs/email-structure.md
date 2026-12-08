@@ -391,6 +391,166 @@ completo como texto literal.
 
 ---
 
+## Kpis
+
+Tiles de métricas para mostrar cifras clave (ingresos, clientes, churn...) como
+una fila de tarjetas, al estilo de un dashboard. Se renderizan como tablas HTML
+seguras para email, sin imágenes ni SVG.
+
+### Sintaxis
+
+```markdown
+::: kpis
+- Revenue: $12,400
+- Customers: 1,240
+- Churn: 2.1%
+:::
+```
+
+El bloque lleva una única lista (con viñetas u ordenada, sin ítems de tarea) y
+cada ítem se escribe `Etiqueta: Valor`. El separador es el **primer** `:` del
+ítem; etiqueta y valor se recortan. Un bloque sin lista, con contenido extra o
+con un ítem sin `:` o con etiqueta/valor vacíos queda como texto literal. No
+acepta argumentos en la línea de apertura y se cierra con `:::`.
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `items` | `list[KpiItem]` | Métricas del bloque, en orden |
+| `KpiItem.label` | `str` | Etiqueta de la métrica (texto plano) |
+| `KpiItem.value` | `str` | Valor de la métrica (texto plano) |
+
+### Render
+
+Dentro de `<mj-text>` se emite una tabla HTML `role="presentation"` al 100% de
+ancho. Los ítems se agrupan en filas de como máximo tres: dos KPIs usan dos
+celdas al 50% y tres o más usan filas de tres celdas al 33.33%. Las celdas usan
+`vertical-align:top` y anchos porcentuales, de modo que la cuadrícula escala con
+el ancho del contenido. Cada tile usa `table_header_background` como fondo, un
+borde `1px solid` en `border_color`, `border_radius` como radio y
+`table_cell_padding` como padding. El valor se muestra a 28px, peso 600 y
+`accent_color`; la etiqueta es una leyenda pequeña (13px) en `muted_color`.
+
+### Texto plano
+
+En `result["text"]`, cada ítem ocupa una línea con el formato `Etiqueta: Valor`,
+unidas por saltos de línea simples.
+
+### Límites
+
+Es un bloque de nivel superior (reconocido en la columna 1 y fence-safe). Puede
+vivir dentro de `card`, `callout` o una celda `::: column`, pero no contiene
+secciones, contenedores ni otras directivas. Para el linter es una hoja: sus
+ítems son valores de texto, no elementos anidados.
+
+---
+
+## Steps
+
+Tracker de progreso para flujos de varios pasos. Deriva el estado de cada paso a
+partir de una lista de tareas GFM y lo renderiza con tablas y glifos de texto.
+
+### Sintaxis
+
+```markdown
+::: steps
+- [x] Account created
+- [x] Identity verified
+- [ ] Add a payment method
+- [ ] Invite your team
+:::
+```
+
+El bloque lleva una única lista cuyos ítems son todos tareas GFM (`- [x]` /
+`- [ ]`). Las viñetas normales, una lista mixta o cualquier bloque extra dejan
+el bloque completo como texto literal. No acepta argumentos en la línea de
+apertura y se cierra con `:::`.
+
+### Estados
+
+| Estado | Entrada | Glifo | Color |
+|--------|---------|-------|-------|
+| `done` | `- [x]` | `✓` | `accent_color` |
+| `current` | primer `- [ ]` sin marcar | `→` | `accent_color`, etiqueta en negrita |
+| `pending` | siguientes `- [ ]` sin marcar | `○` | `muted_color` |
+
+Si no queda ningún ítem sin marcar no hay paso `current`.
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `items` | `list[StepItem]` | Pasos del tracker, en orden |
+| `StepItem.text` | `str` | Texto del paso sin el checkbox (texto plano) |
+| `StepItem.state` | `str` | `done`, `current` o `pending` |
+
+### Render
+
+Dentro de `<mj-text>` se emite una tabla HTML `role="presentation"` con una fila
+por paso. Una celda estrecha lleva el glifo con `aria-label` (`✓`, `→` u `○`) y
+una celda lleva el texto. El estado `done` usa el marcador en `accent_color` y
+la etiqueta en `muted_color`; `current` usa marcador y etiqueta en
+`accent_color` con peso 600; `pending` usa el marcador en `muted_color` y la
+etiqueta en `text_color`. Las filas usan `font_size`, `line_height` y
+`table_cell_padding`.
+
+### Texto plano
+
+En `result["text"]`, cada paso ocupa una línea: `[x] <texto>` para `done`,
+`[→] <texto>` para `current` y `[ ] <texto>` para `pending`.
+
+### Límites
+
+Igual que `kpis`: nivel superior, fence-safe, sin secciones ni contenedores
+anidados. Puede vivir dentro de `card`, `callout` o una celda `::: column`, y es
+una hoja para el linter.
+
+---
+
+## Rating
+
+Valoración de 1 a 5 estrellas con glifos Unicode, texto accesible y degradación
+legible en texto plano.
+
+### Sintaxis
+
+```markdown
+::: rating 4
+:::
+```
+
+La línea de apertura lleva un único argumento posicional entero entre 1 y 5. El
+cuerpo debe estar vacío. Un valor ausente, no entero o fuera de rango, argumentos
+extra o contenido en el cuerpo dejan el bloque completo como texto literal. El
+cierre `:::` es obligatorio.
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `value` | `int` | Puntuación de 1 a 5 (nunca se aplica un valor por defecto) |
+
+### Render
+
+Dentro de `<mj-text>` se muestran cinco estrellas Unicode: las rellenas `★`
+(U+2605) en `accent_color` y las vacías `☆` (U+2606) en `muted_color`, dentro de
+un `span` con `role="img"` y `aria-label="N out of 5"`. Después aparece el texto
+visible `N out of 5` en `muted_color`. No se usan imágenes, SVG ni fuentes de
+iconos.
+
+### Texto plano
+
+En `result["text"]`, el bloque renderiza `★★★★☆ (4/5)`: cinco glifos (rellenos y
+luego vacíos) más la puntuación numérica.
+
+### Límites
+
+Nivel superior y fence-safe, sin hijos. Puede vivir dentro de `card`, `callout`
+o una celda `::: column`, y es una hoja para el linter.
+
+---
+
 ## Table
 
 Tablas GFM con alineación de columnas. Para datos estructurados.

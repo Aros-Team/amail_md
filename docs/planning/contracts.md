@@ -462,7 +462,8 @@ allowlist. A `text` or `plaintext` fence renders as plain `<pre><code>`.
 
 This section is the authoritative token contract for the email-only block
 elements documented in `docs/email-structure.md`: `spacer`, `columns`, `column`,
-`card` and `callout`. The comrak parser must emit these tokens with this shape.
+`card`, `callout`, `kpis`, `steps` and `rating`. The comrak parser must emit
+these tokens with this shape.
 ADR-014 records the decision; ADR-015 makes comrak the only parser, so the
 scanner lives in `crates/comrak_parser` and there is no Python preprocessor or
 second parser to keep in parity.
@@ -479,18 +480,26 @@ and nested content in `children`. Directive tokens start at column 1.
 | `column` | `column` | optional `width` | normal block tokens of the body |
 | `card` | `card` | none | normal block tokens of the body |
 | `callout` | `callout` | optional `variant` | normal block tokens of the body |
+| `kpis` | `kpis` | none | normal block tokens of the body (exactly one plain list) |
+| `steps` | `steps` | none | normal block tokens of the body (exactly one task list) |
+| `rating` | `rating` | `value` (`1`..`5`) | `[]` |
 
 - `line`/`column` point at the opening directive line (1-based, first `:`), so
   directive tokens report `column = 1`.
 - `content` is empty for all directive tokens.
 - `attrs` contains a key only when authored. The parser never injects defaults;
   builders apply them: spacer height `24px`, columns gap `16px`, column width
-  auto, callout variant `info`.
+  auto, callout variant `info`. For `rating`, the positional integer argument is
+  stored as `attrs["value"]` (a decimal string such as `"4"`); the parser
+  rejects a missing or out-of-range value instead of defaulting it.
 - `column`, `card` and `callout` children are the ordinary block tokens of the
   body (`paragraph_open` / `inline` / `paragraph_close`, `heading_*`, lists,
   fences, tables, buttons, images, math, ...) with their original positions.
   Inline children keep their normal shape. A `card` or `callout` token has no
   `column` children and a `column` token has no `card`/`callout` children.
+  `kpis` and `steps` children are one ordinary list (`list_open`,
+  `list_item_open`, `inline`, `list_item_close`, `list_close`) with its authored
+  positions; `rating` has no children.
 
 ### Attribute syntax
 
@@ -512,6 +521,19 @@ Card body.
 ::: callout warning
 Security check: never share this code.
 :::
+
+::: kpis
+- Revenue: $12,400
+- Customers: 1,240
+:::
+
+::: steps
+- [x] Account created
+- [ ] Add a payment method
+:::
+
+::: rating 4
+:::
 ```
 
 - Opener: `:::` + at least one space + directive name, followed by either the
@@ -522,10 +544,13 @@ Security check: never share this code.
   and required when the value contains spaces.
 - Recognized keys: `height` (spacer), `gap` (columns), `width` (column). Unknown
   keys are ignored and never reach `attrs`.
-- `card` takes no argument.
+- `card`, `kpis` and `steps` take no argument.
 - `callout` takes at most one optional **positional variant** token, one of
   `info`, `success`, `warning` or `error`. `key=value` pairs are not accepted for
   `callout`. The variant becomes `attrs["variant"]` only when authored.
+- `rating` takes exactly one positional integer token in `1..5`. `key=value`
+  pairs and extra tokens are not accepted; the value becomes `attrs["value"]`
+  only when valid.
 - Closer: a line containing only `:::` and optional surrounding whitespace.
 
 ### Card and callout semantics
@@ -599,9 +624,13 @@ never duplicated.
   `card`, `callout`, `columns` or `column`: MJML sections cannot nest sections.
   A nested directive opener makes the **whole outer container** malformed and
   literal, so no content is silently promoted or dropped.
+- A `kpis` body must be exactly one plain list and a `steps` body exactly one
+  task list; any other block, a nested directive opener, or an invalid item
+  keeps the whole block literal. A `rating` body must be empty, and its opener
+  must carry one integer in `1..5`.
 - `:::` inside a fenced code block (``` or ~~~) is ignored at the document top
-  level and while scanning a `column`, `card` or `callout` body; fence content
-  is preserved byte-for-byte.
+  level and while scanning a `column`, `card`, `callout`, `kpis` or `steps`
+  body; fence content is preserved byte-for-byte.
 - Malformed, unclosed or unknown containers remain literal Markdown: no
   exception, no dropped content. That includes a stray `:::`, an unknown name, a
   top-level `::: column`, and a `spacer` with a non-whitespace body. The whole
@@ -634,6 +663,134 @@ acceptance test; the table is the source of truth for the tests.
 | 18 | Unknown callout variant | `::: callout danger` / `Body` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
 | 19 | Nested container fallback | `::: card` / `::: callout` / `Body` / `:::` / `:::` | no `card`/`callout` tokens; the whole block stays literal, including every `:::` line |
 | 20 | Card fence-safe | a `card` whose body is a fence containing `:::` | the card contains exactly one `fence` token; the `:::` line does not close the card |
+| 21 | Minimal kpis | `::: kpis` / `- Revenue: $12,400` / `:::` | `[kpis]` at the opener line, `column=1`, `attrs={}`; `children` = one `bullet_list_open`/`list_item`/`list_close` group for the item |
+| 22 | KPI split | `- Revenue: $12,400` inside `::: kpis` | the builder yields `KpiItem(label="Revenue", value="$12,400")` |
+| 23 | KPI extra block | a `kpis` body with a paragraph after the list | no `kpis` token; ordinary paragraph tokens containing the literal `:::` lines |
+| 24 | KPI item without colon | `- Revenue $12,400` inside `::: kpis` | no `kpis` token; the whole block stays literal |
+| 25 | Minimal steps | `::: steps` / `- [x] Done` / `- [ ] Next` / `:::` | `[steps]` with one task list; the builder yields states `done`, `current` |
+| 26 | Step state order | `[x]`, `[ ]`, `[ ]` | states `done`, `current`, `pending` |
+| 27 | Steps normal bullets | `::: steps` / `- One` / `:::` | no `steps` token; the whole block stays literal |
+| 28 | Rating value | `::: rating 4` / `:::` | `[rating]` at the opener line, `attrs["value"]=="4"`, `children=[]` |
+| 29 | Rating out of range | `::: rating 6` / `:::` | no `rating` token; the whole block stays literal |
+| 30 | Rating body fallback | `::: rating 4` / `Body` / `:::` | no `rating` token; the whole block stays literal |
+| 31 | Data fence-safe | a fence containing `::: rating 4` / `:::` | exactly one `fence` token; no `rating` token |
+| 32 | Data nested opener | `::: kpis` / `::: card` / `- Revenue: 1` / `:::` / `:::` | no `kpis`/`card` token; the whole outer block stays literal |
+
+### Data components: `kpis`, `steps` and `rating`
+
+`kpis`, `steps` and `rating` are atomic, top-level directives. They render as
+email-safe tables inside `<mj-text>`, never as MJML sections, so they can live
+at the top level or inside a `card`, a `callout` or a `column` cell without
+nesting sections. None of them emits an image, SVG, external asset, stylesheet
+or script.
+
+#### Models
+
+All three are `EmailStructure` subclasses registered in the segmenter builder
+registry and the MJML/plaintext registries. `KpiItem` and `StepItem` are plain
+immutable value objects, not `EmailStructure` nodes.
+
+| Element | Fields | Directive |
+|---|---|---|
+| `Kpis` | `items: list[KpiItem]` | `::: kpis` |
+| `KpiItem` | `label: str`, `value: str` | one `- Label: Value` item |
+| `Steps` | `items: list[StepItem]` | `::: steps` |
+| `StepItem` | `text: str`, `state: str` (`done`, `current`, `pending`) | one task item |
+| `Rating` | `value: int` (1–5) | `::: rating N` |
+
+- `KpiItem.label` and `KpiItem.value` are the trimmed halves of the item split
+  at the first `:`. Inline Markdown is flattened to plain text; the renderer
+  HTML-escapes both.
+- `StepItem.text` is the item's visible text without the checkbox marker,
+  flattened to plain text. `state` is `done` for `[x]`, `current` for the first
+  unchecked `[ ]` item, and `pending` for the remaining unchecked items. A step
+  list with no unchecked item has no `current` entry.
+- `Rating.value` is the authored integer and is never defaulted.
+
+#### Syntax and validation
+
+```markdown
+::: kpis
+- Revenue: $12,400
+- Customers: 1,240
+- Churn: 2.1%
+:::
+
+::: steps
+- [x] Account created
+- [x] Identity verified
+- [ ] Add a payment method
+- [ ] Invite your team
+:::
+
+::: rating 4
+:::
+```
+
+- `kpis` and `steps` take no opener argument. `rating` takes exactly one
+  positional integer token in `1..5`; the canonical form is `::: rating 4`
+  followed by `:::`. The closing line is required for all three, like every
+  other directive.
+- `kpis` body: exactly one plain list (ordered or unordered, with no task items)
+  and nothing else. Every item must contain `:` with a non-empty label and value
+  after trimming; otherwise the whole block stays literal.
+- `steps` body: exactly one list whose items are all GFM task items
+  (`class="task-list-item"`). Normal bullets, a mixed list, or any extra block
+  make the whole block literal.
+- `rating` body: empty or whitespace only. A missing value, a non-integer, a
+  value outside `1..5`, extra arguments, or any body content makes the whole
+  block literal.
+- A nested directive opener inside a `kpis` or `steps` body makes the whole
+  outer block literal. Fenced code is skipped while scanning for the closer, so
+  `:::` inside a fence never closes the block.
+
+#### Rendering
+
+**KPI tiles.** `<mj-text>` wraps a `role="presentation"` HTML table at
+`width="100%"`. Items are laid out in rows of at most three: two KPIs use two
+50% cells, and three or more use rows of three 33.33% cells. Every cell is
+`vertical-align:top` and sized in percent, so the grid scales with the content
+width. Each tile is a neutral surface: background `table_header_background`, a
+`1px solid` border in `border_color`, `border-radius` from `border_radius` and
+inner padding from `table_cell_padding`. The value is 28px, weight 600 and
+`accent_color`; the label is a small caption (13px) in `muted_color`. Both are
+HTML-escaped text.
+
+**Step tracker.** `<mj-text>` wraps a `role="presentation"` table with one row
+per step. A narrow marker cell carries a text glyph with an `aria-label`
+(`✓` done, `→` current, `○` pending) and a label cell carries the step text.
+Done markers use `accent_color` with the label in `muted_color`; the current
+marker and label use `accent_color` with a `600` weight; pending markers use
+`muted_color` with the label in `text_color`. Rows use `font_size`,
+`line_height` and `table_cell_padding`.
+
+**Rating.** `<mj-text>` renders five Unicode stars: filled `★` (U+2605) in
+`accent_color` and empty `☆` (U+2606) in `muted_color`, wrapped in a
+`role="img"` span whose `aria-label` is `"N out of 5"`. A visible caption
+`"N out of 5"` in `muted_color` follows the stars. No image, SVG or star font is
+used.
+
+#### Plaintext
+
+- `kpis`: one `Label: Value` line per item, joined with single newlines.
+- `steps`: one line per item, `[x] <text>` for done, `[→] <text>` for current
+  and `[ ] <text>` for pending.
+- `rating`: `★★★★☆ (4/5)` (five glyphs, filled then empty, plus the numeric
+  score).
+
+#### Linter
+
+`Kpis`, `Steps` and `Rating` are leaves: they hold value objects, not nested
+`EmailStructure` children. The linter yields them but does not recurse into
+them, and the parser guarantees their values, so no new lint rule is required.
+
+#### Nesting and fallback
+
+- Recognized only at the document top level, like the other directives.
+- May appear inside `card`, `callout` or `column`; they cannot contain a
+  section, container or another directive.
+- An invalid body or argument, an unknown name, an unclosed block or a nested
+  opener leaves the entire block as literal Markdown; no content is dropped.
 
 ## Math
 

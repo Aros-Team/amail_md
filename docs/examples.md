@@ -118,6 +118,62 @@ border and `content_padding`. Both render as section-level `<mj-section>` nodes
 and support the normal block Markdown surface. They cannot contain another
 card, callout or `::: columns`, because MJML sections do not nest.
 
+## Data Components
+
+KPI tiles, step trackers and ratings are directives that render as email-safe
+tables inside `<mj-text>`. They are theme-aware (accent, muted, border and table
+background tokens) and never emit images or SVG.
+
+```markdown
+---
+accent_color: "#0F766E"
+---
+
+::: kpis
+- Revenue: $12,400
+- Customers: 1,240
+- Churn: 2.1%
+:::
+
+::: steps
+- [x] Account created
+- [x] Identity verified
+- [ ] Add a payment method
+- [ ] Invite your team
+:::
+
+::: rating 4
+:::
+```
+
+The `kpis` block takes one `- Label: Value` list (split at the first `:`); the
+`steps` block takes one task list and derives `done` (`[x]`), `current` (first
+unchecked item) and `pending` (remaining unchecked items); the `rating` block
+takes one integer `1..5` and an empty body, with its own `:::` closer. An invalid
+body or value stays as literal Markdown instead of failing.
+
+The same document as `result["text"]`:
+
+```text
+Revenue: $12,400
+Customers: 1,240
+Churn: 2.1%
+
+[x] Account created
+[x] Identity verified
+[→] Add a payment method
+[ ] Invite your team
+
+★★★★☆ (4/5)
+```
+
+KPI values render at 28px in the theme `accent_color` over a
+`table_header_background` tile, with the label in `muted_color`. Steps use `✓`,
+`→` and `○` glyphs, with the current step in the accent. The rating uses filled
+and empty stars in the accent and muted colours plus the visible `4 out of 5`
+text. See [Email Structure](email-structure.md#kpis) for the full field list and
+limits.
+
 ## Custom Theme
 
 The default is white-minimal; a document overrides only the tokens it needs.

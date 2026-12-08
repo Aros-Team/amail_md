@@ -73,6 +73,7 @@ This is bold and this is italic.
 | **Highlighting (optional)** | Inline-styled code highlighting through the `highlight` extra |
 | **Designed by default** | White-minimal theme out of the box, with every token configurable in flat YAML frontmatter |
 | **Email blocks** | `::: card` surfaces and `::: callout` notices in info, success, warning and error variants |
+| **Data blocks** | `::: kpis` tiles, `::: steps` trackers and `::: rating` stars, theme-aware and email-safe |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
 | **comrak only** | Ships the compiled comrak parser wheel as the only parser; there is no Python fallback |
@@ -236,6 +237,36 @@ left accent border. In the `text` part, a callout is prefixed with `[INFO]`,
 section-level, so they cannot contain another card, callout or `::: columns`.
 See [Email Structure](docs/email-structure.md) for the full element reference.
 
+## KPIs, Steps and Ratings
+
+Show metrics, progress and a score without images or SVG:
+
+```markdown
+::: kpis
+- Revenue: $12,400
+- Customers: 1,240
+- Churn: 2.1%
+:::
+
+::: steps
+- [x] Account created
+- [x] Identity verified
+- [ ] Add a payment method
+- [ ] Invite your team
+:::
+
+::: rating 4
+:::
+```
+
+The `kpis` block builds a tile row from a `- Label: Value` list, `steps` derives
+`done`/`current`/`pending` from a task list, and `rating` renders 1-5 Unicode
+stars with an accessible `4 out of 5` label. All three are theme-aware, render
+as `<mj-text>` tables (no images or SVG), and fall back to literal Markdown when
+invalid. In the `text` part they render `Revenue: $12,400`, `[x]`/`[→]`/`[ ]`
+steps and `★★★★☆ (4/5)`. See [Email Structure](docs/email-structure.md#kpis) for
+the field list and limits.
+
 ## Format Markdown
 
 Normalize a template to the canonical house style without changing its meaning.
@@ -382,6 +413,9 @@ The intermediate representation between parser and compiler:
 | `ColumnCell` | One column within a Columns block |
 | `Card` | Section-level surface grouping related blocks |
 | `Callout` | Section-level tinted notice with a semantic variant |
+| `Kpis` | KPI tile row from `- Label: Value` items |
+| `Steps` | Progress tracker with done/current/pending items |
+| `Rating` | 1-5 star rating |
 | `Table` | GFM table with column alignment |
 | `Code` | Code block with syntax highlighting |
 | `MathBlock` | Display math (`$$...$$`) rendered as email-safe HTML |
