@@ -32,7 +32,7 @@ WORKDIR /app
 
 # Only the inputs required to build and install the project. `crates/` holds
 # the `amail-md-comrak` path dependency declared by pyproject.toml.
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
 COPY crates ./crates
 COPY playrun ./playrun

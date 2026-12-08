@@ -1,8 +1,9 @@
 # Build context filter for the repository-root build used by
 # `docker build -f playrun/Dockerfile .` and the playrun CI workflow.
 #
-# The Dockerfile only needs: pyproject.toml, uv.lock, README.md, src/, crates/
-# and playrun/. Everything listed below is dropped before the context is sent.
+# The Dockerfile only needs: pyproject.toml, uv.lock, README.md, LICENSE, src/,
+# crates/ and playrun/. Everything listed below is dropped before the context is
+# sent.
 
 # Version control, CI and harness state
 .git
@@ -35,15 +36,16 @@ wheels
 **/*.egg-info
 site
 
-# Rust build cache: the crate source is copied, its compiled artifacts are not
+# Rust build cache: the crate source is copied, its compiled artifacts and
+# local virtualenv are not.
 crates/comrak_parser/target
+crates/comrak_parser/.venv
 
 # Tests, scripts and local tooling
 tests
 scripts
 Taskfile.yml
 CHANGELOG.md
-LICENSE
 release-please-config.json
 .release-please-manifest.json
 zensical.toml
