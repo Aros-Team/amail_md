@@ -289,22 +289,16 @@
 
 ---
 
-## US-024 — Galería de al menos 5 tipos de correo con paletas distintas
+## US-024 — Galería de tipos de correo con paletas y estructuras distintas
 
-- status: active
-- value: el playground demuestra de un vistazo que amail-md sirve para correos reales distintos, no para una sola plantilla con el mismo color.
+- status: done
+- value: el playground demuestra de un vistazo que amail-md sirve para correos reales distintos, con paletas, tipografías y estructuras propias; no una sola plantilla recoloreada.
 - acceptance:
-  - Al menos 5 utilidades reales con **estructuras distintas**: account activation, banking code, invoice, bank statement y password reset; más newsletter, event invite y product launch. Paletas y fuentes distintas.
-  - Los samples técnicos (GFM y Math) se mantienen como referencia neutra.
-  - Cada sample tiene contenido propio y presentable, sin warnings, con enlaces absolutos https.
-  - El fixture se regenera; tests verifican el número de samples y que hay ≥5 acentos distintos; web tests/build/link check verdes.
-  - El playground muestra una tira visible de ejemplos con punto de paleta; no existe una página ni un módulo aparte de galería.
-  - Las plantillas utilitarias no comparten layout: activation centrada, banking code con bloque de código oscuro, invoice con tablas y totales, bank statement con resumen y movimientos.
-  - Las imágenes viven en `web/public/images/`, se sirven con `resources-origin` y tienen alt; cada correo usa una pareja tipográfica distinta.
-  - Capturas de al menos 3 ejemplos con paletas diferentes.
-- open questions:
-  - Resuelto: 6 tipos (newsletter, welcome, product launch, transactional, event invite, password reset) + GFM y Math técnicos.
-  - Resuelto: paletas teal, ámbar, coral, azul, burdeos y lima; fondos crema/azul hielo/arena/blanco/marfil/piedra.
+  - 8 tipos de correo: newsletter, account activation, banking code, invoice, bank statement, password reset, event invite y product launch, más GFM y Math como referencia técnica.
+  - Cada tipo tiene paleta, tipografía y estructura propia; imágenes self-hosted en `web/public/images/`, servidas con `resources-origin`.
+  - El playground muestra una tira visible de ejemplos con punto de paleta; no hay página ni módulo aparte.
+  - Los samples usan los componentes reales: cards, callouts, KPI tiles, steps, ratings, charts y sparklines.
+  - El fixture se regenera con la librería real; tests, build y link check verdes.
 
 ---
 

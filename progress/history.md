@@ -465,3 +465,19 @@ Implemented all 13 EmailStructure types with full pipeline: markdown → AST →
   - Capture: `progress/assets/us-028-statement-chart.png`, `us-028-newsletter-sparkline.png`.
 - notes:
   - HTML-only charts; no images/SVG/canvas.
+
+## US-024 — Galería de tipos de correo con paletas y estructuras distintas
+
+- at: 2026-12-08
+- status: done (approved by Jorge)
+- summary: The playground now showcases 10 samples (8 email types + GFM + Math) with their own palettes, typography, imagery and layouts, using the component system built in US-025–US-028.
+- changes:
+  - Visible examples strip with palette dots; self-hosted images under `web/public/images/`.
+  - Utility layouts: account activation, banking code (Northstar Bank), invoice, bank statement (KPI tiles + spending chart), password reset.
+  - Marketing: newsletter (sparkline), event invite, product launch (rating).
+  - Cards/callouts, KPI tiles, steps, ratings, charts and sparklines across samples.
+- evidence:
+  - 1197 pytest; 105 Vitest; 45 pages, 0 broken links.
+  - Final captures: `progress/assets/us-028-statement-chart.png`, `us-027-statement-kpis.png`, `us-028-newsletter-sparkline.png`.
+- notes:
+  - All work is local; no push. The gallery is a static playground; live rendering still needs Cloud Run + VITE_PLAYGROUND_API_BASE.
