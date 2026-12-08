@@ -2,8 +2,8 @@
 
 PyO3 extension crate that exposes a [comrak](https://crates.io/crates/comrak)
 CommonMark + GFM parse to Python. It is the comrak parser selected by
-[ADR-011](../../docs/adrs/011-comrak-pyo3-parser.md) and, after
-[ADR-015](../../docs/adrs/015-single-comrak-parser.md), the **only** parser used
+[ADR-011](https://github.com/Aros-Team/amail_md/blob/main/docs/adrs/011-comrak-pyo3-parser.md) and, after
+[ADR-015](https://github.com/Aros-Team/amail_md/blob/main/docs/adrs/015-single-comrak-parser.md), the **only** parser used
 by `amail_md`. The Python segmenter and linter stay in Python; this crate only
 parses.
 

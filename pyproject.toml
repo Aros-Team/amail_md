@@ -3,15 +3,37 @@ name = "amail-md"
 version = "0.2.2"
 description = "A Python library that turns Markdown into HTML emails. Parses Markdown → generates MJML → renders with MRML (Rust). No Node.js. No MJML to write. Just Markdown"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
     { name = "spalax-dev", email = "jorge@spalax.dev" }
 ]
 requires-python = ">=3.13"
+keywords = ["email", "html", "markdown", "mjml", "newsletter"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Communications :: Email",
+    "Topic :: Text Processing :: Markup :: Markdown",
+    "Typing :: Typed",
+]
 dependencies = [
-    "amail-md-comrak>=0.1.0",
+    "amail-md-comrak>=0.1.0,<0.2.0",
     "mrml>=0.2.4",
     "pyyaml>=6.0.3",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Aros-Team/amail_md"
+Documentation = "https://aros-team.github.io/amail_md/docs/"
+Repository = "https://github.com/Aros-Team/amail_md"
+Issues = "https://github.com/Aros-Team/amail_md/issues"
+Changelog = "https://github.com/Aros-Team/amail_md/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 cli = ["typer>=0.9.0"]
@@ -30,6 +52,18 @@ build-backend = "uv_build"
 
 [tool.uv.sources]
 amail-md-comrak = { path = "crates/comrak_parser" }
+
+[tool.uv.build-backend]
+# Keep the source distribution self-contained: it vendors the native crate so
+# `uv sync` on the sdist can build amail-md-comrak. pip ignores tool.uv.sources
+# and resolves the published amail-md-comrak package from PyPI instead.
+source-include = ["crates/comrak_parser/**"]
+source-exclude = [
+    "crates/comrak_parser/.venv/**",
+    "crates/comrak_parser/target/**",
+    "crates/comrak_parser/dist/**",
+    "**/__pycache__/**",
+]
 
 [dependency-groups]
 dev = [
@@ -87,6 +121,7 @@ ignore = [
     "D107",    # __init__ covered by the class docstring
     "D203",    # conflicts with D211 and the formatter
     "D212",    # conflicts with D213
+    "RUF200",  # ruff 0.6.9 cannot parse PEP 639 license-files
 ]
 
 [tool.ruff.lint.per-file-ignores]
