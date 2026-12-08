@@ -19,6 +19,18 @@ uv run uvicorn playrun.app:app --reload
 The API listens on <http://127.0.0.1:8000>. Interactive docs are available at
 <http://127.0.0.1:8000/docs>.
 
+To test the browser playground against the real image instead, run from the
+repository root:
+
+```bash
+task playrun
+```
+
+That builds the image below, starts it on <http://127.0.0.1:8080>, waits for
+`/health` and serves the Vite playground on <http://localhost:5173> with
+`VITE_PLAYGROUND_API_BASE` pointed at the container. The container is removed
+when the dev server exits (`task playrun:down` cleans up manually).
+
 ## API usage
 
 | Method | Path | Description |
@@ -68,9 +80,10 @@ PLAYRUN_ALLOWED_ORIGINS=https://aros-team.github.io \
 ## Docker
 
 Build from the repository root so the image can install the library and its
-`playrun` extra. The build is multi-stage: a `uv` builder resolves the locked
-runtime dependencies into a virtualenv, and a slim runtime image receives only
-that virtualenv plus the `src` and `playrun` directories.
+`playrun` extra. The build is multi-stage: a `uv` builder compiles the
+`amail-md-comrak` Rust extension and resolves the locked runtime dependencies
+into a virtualenv, and a slim runtime image receives only that virtualenv plus
+the `src` and `playrun` directories.
 
 ```bash
 docker build -f playrun/Dockerfile -t amail-md-playrun .
@@ -79,9 +92,9 @@ docker build -f playrun/Dockerfile -t amail-md-playrun .
 ### Build context
 
 The image is always built from the **repository root** (`context: .` in CI),
-because the Dockerfile copies `pyproject.toml`, `uv.lock`, `README.md`, `src/`
-and `playrun/`. The root `.dockerignore` trims that context: it drops VCS
-metadata, CI files, caches, the virtualenv, tests, docs, scripts and generated
+because the Dockerfile copies `pyproject.toml`, `uv.lock`, `README.md`, `src/`,
+`crates/` and `playrun/`. The root `.dockerignore` trims that context: it drops
+VCS metadata, CI files, caches, the virtualenv, tests, docs, scripts and generated
 sites, while keeping the packaging inputs the Dockerfile needs.
 
 `playrun/.dockerignore` is **not** consulted for a root-context build; the root
@@ -110,7 +123,7 @@ deploys.**
 
 | Trigger | Behavior |
 |---------|----------|
-| Push to `main` touching `playrun/**`, `src/**`, `pyproject.toml`, `uv.lock`, `README.md`, `.dockerignore` or the workflow | Build and push |
+| Push to `main` touching `playrun/**`, `crates/comrak_parser/**`, `src/**`, `pyproject.toml`, `uv.lock`, `README.md`, `.dockerignore` or the workflow | Build and push |
 | Pull request touching the same paths | Build only — the registry login is skipped and `push` is `false` |
 | Manual `workflow_dispatch` | Build and push |
 

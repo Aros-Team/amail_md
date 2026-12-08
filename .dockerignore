@@ -1,8 +1,8 @@
 # Build context filter for the repository-root build used by
 # `docker build -f playrun/Dockerfile .` and the playrun CI workflow.
 #
-# The Dockerfile only needs: pyproject.toml, uv.lock, README.md, src/ and
-# playrun/. Everything listed below is dropped before the context is sent.
+# The Dockerfile only needs: pyproject.toml, uv.lock, README.md, src/, crates/
+# and playrun/. Everything listed below is dropped before the context is sent.
 
 # Version control, CI and harness state
 .git
@@ -35,6 +35,9 @@ wheels
 **/*.egg-info
 site
 
+# Rust build cache: the crate source is copied, its compiled artifacts are not
+crates/comrak_parser/target
+
 # Tests, scripts and local tooling
 tests
 scripts
@@ -46,9 +49,11 @@ release-please-config.json
 zensical.toml
 
 # Markdown not needed inside the image. The root README.md must stay because
-# pyproject.toml declares it as the project readme.
+# pyproject.toml declares it as the project readme, and the crate readme stays
+# because maturin packages it into the wheel metadata.
 **/*.md
 !README.md
+!crates/comrak_parser/README.md
 playrun/README.md
 playrun/.dockerignore
 

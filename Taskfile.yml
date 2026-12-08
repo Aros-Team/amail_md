@@ -1,5 +1,11 @@
 version: "3"
 
+vars:
+  PLAYRUN_IMAGE: amail-md-playrun:local
+  PLAYRUN_CONTAINER: amail-md-playrun-local
+  PLAYRUN_PORT: "8080"
+  PLAYGROUND_PORT: "5173"
+
 tasks:
   test:
     desc: Ejecuta pytest
@@ -7,11 +13,56 @@ tasks:
       - uv run pytest
 
   check:
-    desc: Verifica lint y formato con ruff (sin modificar)
+    desc: Verifica tipos, lint y formato con ty y ruff (sin modificar)
     cmds:
-      - uv run mypy src
+      - uv run ty check src
       - uv run ruff check .
       - uv run ruff format --check .
+
+  playrun:
+    desc: Construye la imagen del API y sirve el playground en http://localhost:5173
+    env:
+      # IPv4 loopback: rootless container port forwarding only binds IPv4, while
+      # `localhost` may resolve to ::1 first.
+      VITE_PLAYGROUND_API_BASE: http://127.0.0.1:{{.PLAYRUN_PORT}}
+    cmds:
+      - defer: { task: playrun:down }
+      - task: playrun:image
+      - task: playrun:up
+      - test -d web/node_modules || npm --prefix web ci
+      - npm --prefix web run dev -- --port {{.PLAYGROUND_PORT}} --strictPort
+
+  playrun:image:
+    desc: Construye la imagen local del API de playrun
+    cmds:
+      - docker build -f playrun/Dockerfile -t {{.PLAYRUN_IMAGE}} .
+
+  playrun:up:
+    desc: Arranca el contenedor del API y espera a que /health responda
+    cmds:
+      - docker rm -f {{.PLAYRUN_CONTAINER}} >/dev/null 2>&1 || true
+      - >-
+        docker run --rm -d
+        --name {{.PLAYRUN_CONTAINER}}
+        -p 127.0.0.1:{{.PLAYRUN_PORT}}:8080
+        -e PLAYRUN_ALLOWED_ORIGINS=http://localhost:{{.PLAYGROUND_PORT}},http://127.0.0.1:{{.PLAYGROUND_PORT}}
+        {{.PLAYRUN_IMAGE}}
+      - |
+        for _ in $(seq 1 30); do
+          if curl -fsS http://127.0.0.1:{{.PLAYRUN_PORT}}/health >/dev/null 2>&1; then
+            echo "playrun listo en http://127.0.0.1:{{.PLAYRUN_PORT}}"
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "playrun no respondió en 30 s; revisa: docker logs {{.PLAYRUN_CONTAINER}}" >&2
+        exit 1
+
+  playrun:down:
+    desc: Detiene y elimina el contenedor del API
+    silent: true
+    cmds:
+      - docker rm -f {{.PLAYRUN_CONTAINER}} >/dev/null 2>&1 || true
 
   clean:
     desc: Limpia caches y pycache

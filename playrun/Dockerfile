@@ -1,5 +1,10 @@
 # syntax=docker/dockerfile:1
 
+# Toolchain for the native parser. `amail-md-comrak` is a Rust/PyO3 extension
+# built from `crates/comrak_parser`, so the build stage needs a modern Rust
+# compiler (edition 2024, MSRV 1.85) next to the Python toolchain.
+FROM rust:1.99-slim-bookworm AS rust
+
 # Builder: resolve the locked runtime dependencies and install the project with
 # only the playrun extra into an isolated virtualenv. No dev dependencies.
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
@@ -11,11 +16,25 @@ ENV UV_COMPILE_BYTECODE=0 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
 
+# The Rust toolchain is copied from the official image. The C linker comes from
+# Debian because linking the cdylib needs a system `cc`.
+COPY --from=rust /usr/local/rustup /usr/local/rustup
+COPY --from=rust /usr/local/cargo /usr/local/cargo
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH="/usr/local/cargo/bin:${PATH}"
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# Only the packaging inputs required to build and install the project.
+# Only the inputs required to build and install the project. `crates/` holds
+# the `amail-md-comrak` path dependency declared by pyproject.toml.
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
+COPY crates ./crates
 COPY playrun ./playrun
 
 RUN uv sync --frozen --no-dev --no-editable --extra playrun
