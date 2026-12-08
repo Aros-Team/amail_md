@@ -551,6 +551,119 @@ o una celda `::: column`, y es una hoja para el linter.
 
 ---
 
+## Chart
+
+Gráfico de barras horizontales para comparar los valores de una lista. Se
+renderiza con tablas HTML y estilos inline, sin imágenes ni SVG, y escala cada
+barra respecto al valor máximo de la serie.
+
+### Sintaxis
+
+```markdown
+::: chart
+- Groceries: 420
+- Dining: 260
+- Transport: 180
+- Shopping: 340
+:::
+```
+
+El bloque lleva una única lista (con viñetas u ordenada, sin ítems de tarea) y
+cada ítem se escribe `Etiqueta: Valor`. El separador es el **primer** `:` del
+ítem; etiqueta y valor se recortan. El valor debe ser un número finito **no
+negativo** (`>= 0`). Un bloque sin lista, con contenido extra, con un ítem sin
+`:` o con un valor no numérico o negativo devuelve el cuerpo parseado como
+`List` (sin perder contenido y sin filtrar `:::`). No acepta argumentos en la
+línea de apertura y se cierra con `:::`.
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `items` | `list[ChartItem]` | Barras del gráfico, en orden |
+| `ChartItem.label` | `str` | Etiqueta de la barra (texto plano) |
+| `ChartItem.value` | `float` | Valor no negativo de la barra |
+
+### Render
+
+Dentro de `<mj-text>` se emite una tabla HTML `role="presentation"` al 100% de
+ancho, con una fila por ítem y tres celdas: la etiqueta (~30%) en `muted_color`;
+una pista de fondo `table_header_background` con borde `1px solid` en
+`border_color` y una barra interior con `background` = `accent_color` y unos
+`10px` de alto, cuyo ancho es el porcentaje del valor respecto al máximo; y el
+valor alineado a la derecha en `text_color`. Un valor `0` deja la barra vacía
+(0%). Si todos los valores son `0`, todas las barras quedan vacías y no se
+divide por cero. El padding y el espaciado salen de los tokens del
+[Theme v2](planning/contracts.md#theme-v2).
+
+### Texto plano
+
+En `result["text"]`, cada ítem ocupa una línea `Etiqueta: █████ Valor`, donde la
+secuencia de `█` es proporcional a `valor / máximo` (redondeada a bloques, con
+al menos uno para un valor positivo). Un valor `0` no dibuja bloques; una serie
+de solo ceros no dibuja ninguna barra.
+
+### Límites
+
+Es un bloque de nivel superior (columna 1 y fence-safe). Puede vivir dentro de
+`card`, `callout` o una celda `::: column`, pero no contiene secciones,
+contenedores ni otras directivas. Para el linter es una hoja.
+
+---
+
+## Sparkline
+
+Tendencia compacta con glifos Unicode, sin imágenes ni SVG.
+
+### Sintaxis
+
+```markdown
+::: sparkline
+- 12
+- 18
+- 15
+- 22
+- 28
+:::
+```
+
+El bloque lleva una única lista con al menos un ítem, y cada ítem es un valor
+numérico. Un bloque sin lista, vacío, con contenido extra o con un ítem no
+numérico devuelve el cuerpo parseado como `List` (sin perder contenido y sin
+filtrar `:::`). No acepta argumentos en la línea de apertura y se cierra con
+`:::`.
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `values` | `list[float]` | Valores de la serie, en orden |
+
+### Render
+
+Dentro de `<mj-text>` se dibuja un glifo por valor con los bloques Unicode
+`▁▂▃▄▅▆▇█` (ocho niveles) en `accent_color`. Los valores se normalizan entre el
+mínimo y el máximo de la serie con `índice = round((valor - mínimo) /
+(máximo - mínimo) * 7)`: el mínimo es `▁`, el máximo `█` y cada valor cae al
+nivel más cercano. Si todos los valores son iguales, cada glifo es el bloque
+central `▄`. La secuencia va dentro de un `span` con `role="img"` y un
+`aria-label` que lista los valores y el rango `mín–máx`, para que la tendencia
+sea legible con tecnologías de asistencia. No se usan imágenes, SVG ni librerías
+de gráficos.
+
+### Texto plano
+
+En `result["text"]`, el bloque renderiza la misma secuencia de glifos más el
+rango, por ejemplo `▁▄▂▅█ 12–28`.
+
+### Límites
+
+Igual que `chart`: nivel superior, fence-safe, sin secciones ni contenedores
+anidados. Puede vivir dentro de `card`, `callout` o una celda `::: column`, y es
+una hoja para el linter.
+
+---
+
 ## Table
 
 Tablas GFM con alineación de columnas. Para datos estructurados.

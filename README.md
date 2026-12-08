@@ -74,6 +74,7 @@ This is bold and this is italic.
 | **Designed by default** | White-minimal theme out of the box, with every token configurable in flat YAML frontmatter |
 | **Email blocks** | `::: card` surfaces and `::: callout` notices in info, success, warning and error variants |
 | **Data blocks** | `::: kpis` tiles, `::: steps` trackers and `::: rating` stars, theme-aware and email-safe |
+| **Charts** | `::: chart` horizontal bars and `::: sparkline` trends, theme-aware and email-safe |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
 | **comrak only** | Ships the compiled comrak parser wheel as the only parser; there is no Python fallback |
@@ -267,6 +268,36 @@ invalid. In the `text` part they render `Revenue: $12,400`, `[x]`/`[→]`/`[ ]`
 steps and `★★★★☆ (4/5)`. See [Email Structure](docs/email-structure.md#kpis) for
 the field list and limits.
 
+## Charts and Sparklines
+
+Compare values with horizontal bars or show a compact trend without images or
+SVG:
+
+```markdown
+::: chart
+- Groceries: 420
+- Dining: 260
+- Transport: 180
+- Shopping: 340
+:::
+
+::: sparkline
+- 12
+- 18
+- 15
+- 22
+- 28
+:::
+```
+
+`chart` builds horizontal bars from a `- Label: Value` list, scaled to the
+largest value; `sparkline` maps a numeric series to Unicode block glyphs scaled
+between the minimum and maximum. Both are theme-aware, render as `<mj-text>`
+tables/glyphs (no images or SVG), and fall back to a plain list when the body is
+invalid. In the `text` part, a chart renders `Label: █████ Value` and a
+sparkline renders the glyph run plus its `min–max` range. See
+[Email Structure](docs/email-structure.md#chart) for the field list and limits.
+
 ## Format Markdown
 
 Normalize a template to the canonical house style without changing its meaning.
@@ -416,6 +447,8 @@ The intermediate representation between parser and compiler:
 | `Kpis` | KPI tile row from `- Label: Value` items |
 | `Steps` | Progress tracker with done/current/pending items |
 | `Rating` | 1-5 star rating |
+| `Chart` | Horizontal bar chart from `- Label: Value` items |
+| `Sparkline` | Compact trend from a numeric series |
 | `Table` | GFM table with column alignment |
 | `Code` | Code block with syntax highlighting |
 | `MathBlock` | Display math (`$$...$$`) rendered as email-safe HTML |

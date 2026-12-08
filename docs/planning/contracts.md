@@ -462,8 +462,8 @@ allowlist. A `text` or `plaintext` fence renders as plain `<pre><code>`.
 
 This section is the authoritative token contract for the email-only block
 elements documented in `docs/email-structure.md`: `spacer`, `columns`, `column`,
-`card`, `callout`, `kpis`, `steps` and `rating`. The comrak parser must emit
-these tokens with this shape.
+`card`, `callout`, `kpis`, `steps`, `rating`, `chart` and `sparkline`. The comrak
+parser must emit these tokens with this shape.
 ADR-014 records the decision; ADR-015 makes comrak the only parser, so the
 scanner lives in `crates/comrak_parser` and there is no Python preprocessor or
 second parser to keep in parity.
@@ -483,6 +483,8 @@ and nested content in `children`. Directive tokens start at column 1.
 | `kpis` | `kpis` | none | normal block tokens of the body (exactly one plain list) |
 | `steps` | `steps` | none | normal block tokens of the body (exactly one task list) |
 | `rating` | `rating` | `value` (`1`..`5`) | `[]` |
+| `chart` | `chart` | none | normal block tokens of the body (exactly one plain list) |
+| `sparkline` | `sparkline` | none | normal block tokens of the body (exactly one plain list) |
 
 - `line`/`column` point at the opening directive line (1-based, first `:`), so
   directive tokens report `column = 1`.
@@ -491,15 +493,16 @@ and nested content in `children`. Directive tokens start at column 1.
   builders apply them: spacer height `24px`, columns gap `16px`, column width
   auto, callout variant `info`. For `rating`, the positional integer argument is
   stored as `attrs["value"]` (a decimal string such as `"4"`); the parser
-  rejects a missing or out-of-range value instead of defaulting it.
+  rejects a missing or out-of-range value instead of defaulting it. `chart` and
+  `sparkline` take no opener argument and carry no `attrs`.
 - `column`, `card` and `callout` children are the ordinary block tokens of the
   body (`paragraph_open` / `inline` / `paragraph_close`, `heading_*`, lists,
   fences, tables, buttons, images, math, ...) with their original positions.
   Inline children keep their normal shape. A `card` or `callout` token has no
   `column` children and a `column` token has no `card`/`callout` children.
-  `kpis` and `steps` children are one ordinary list (`list_open`,
-  `list_item_open`, `inline`, `list_item_close`, `list_close`) with its authored
-  positions; `rating` has no children.
+  `kpis`, `steps`, `chart` and `sparkline` children are one ordinary list
+  (`list_open`, `list_item_open`, `inline`, `list_item_close`, `list_close`)
+  with its authored positions; `rating` has no children.
 
 ### Attribute syntax
 
@@ -544,7 +547,7 @@ Security check: never share this code.
   and required when the value contains spaces.
 - Recognized keys: `height` (spacer), `gap` (columns), `width` (column). Unknown
   keys are ignored and never reach `attrs`.
-- `card`, `kpis` and `steps` take no argument.
+- `card`, `kpis`, `steps`, `chart` and `sparkline` take no argument.
 - `callout` takes at most one optional **positional variant** token, one of
   `info`, `success`, `warning` or `error`. `key=value` pairs are not accepted for
   `callout`. The variant becomes `attrs["variant"]` only when authored.
@@ -628,6 +631,12 @@ never duplicated.
   task list; any other block, a nested directive opener, or an invalid item
   keeps the whole block literal. A `rating` body must be empty, and its opener
   must carry one integer in `1..5`.
+- A `chart` body must be exactly one plain list of `Label: Value` items whose
+  values are finite, non-negative numbers. A `sparkline` body must be exactly
+  one list with at least one numeric item. When the structure is valid but the
+  items fail validation (missing colon, non-numeric or negative chart value,
+  non-numeric sparkline value, extra block), the builder returns the parsed body
+  as a `List` fallback, so no content is dropped and no `:::` marker leaks.
 - `:::` inside a fenced code block (``` or ~~~) is ignored at the document top
   level and while scanning a `column`, `card`, `callout`, `kpis` or `steps`
   body; fence content is preserved byte-for-byte.
@@ -797,6 +806,136 @@ them, and the parser guarantees their values, so no new lint rule is required.
   section, container or another directive.
 - An invalid body or argument, an unknown name, an unclosed block or a nested
   opener leaves the entire block as literal Markdown; no content is dropped.
+
+### Charts and sparklines: `chart` and `sparkline`
+
+`chart` and `sparkline` are atomic, top-level directives for data visualization.
+They render as email-safe tables and Unicode glyph runs inside `<mj-text>`, never
+as MJML sections, and never emit an image, SVG, external asset, stylesheet or
+script. They can live at the top level or inside a `card`, a `callout` or a
+`column` cell without nesting sections.
+
+#### Models
+
+Both are `EmailStructure` subclasses registered in the segmenter builder
+registry and the MJML/plaintext registries. `ChartItem` is a plain immutable
+value object, not an `EmailStructure` node.
+
+| Element | Fields | Directive |
+|---|---|---|
+| `Chart` | `items: list[ChartItem]` | `::: chart` |
+| `ChartItem` | `label: str`, `value: float` | one `- Label: Value` item |
+| `Sparkline` | `values: list[float]` | `::: sparkline` |
+
+- `ChartItem.label` is the trimmed text before the first `:`. `ChartItem.value`
+  is the trimmed text after it, parsed as a float; it must be finite and
+  non-negative (`>= 0`). Inline Markdown is flattened to plain text; the
+  renderer HTML-escapes the label.
+- `Sparkline.values` are the list items parsed as finite floats, in source
+  order. Negative and zero values are allowed; at least one value is required.
+
+#### Syntax and validation
+
+```markdown
+::: chart
+- Groceries: 420
+- Dining: 260
+- Transport: 180
+- Shopping: 340
+:::
+
+::: sparkline
+- 12
+- 18
+- 15
+- 22
+- 28
+:::
+```
+
+- `chart` and `sparkline` take no opener argument. The closing line is required,
+  like every other directive.
+- `chart` body: exactly one plain list (ordered or unordered, no task items) and
+  nothing else. Every item must contain `:` with a non-empty label and a value
+  that parses as a finite, non-negative number after trimming. An invalid item
+  or extra block returns the parsed body as a `List` fallback.
+- `sparkline` body: exactly one plain list with at least one item and nothing
+  else. Every item must be a single finite numeric value after trimming. An
+  invalid item, an empty body or an extra block returns the parsed body as a
+  `List` fallback.
+- A nested directive opener inside the body makes the whole outer block literal.
+  Fenced code is skipped while scanning for the closer, so `:::` inside a fence
+  never closes the block.
+
+#### Rendering
+
+**Chart.** `<mj-text>` wraps a `role="presentation"` HTML table at
+`width="100%"` with one row per item and three cells:
+
+- a label cell (~30% width) in `muted_color`, using the body `font_size` and
+  truncated with CSS ellipsis when needed;
+- a track/bar cell filling the remaining width: a track in
+  `table_header_background` with a `1px solid` `border_color` edge and a nested
+  `<td>`/`<div>` bar whose inline `background` is `accent_color`, `height` about
+  `10px`, and width the item's percentage of the maximum value;
+- a value cell, right-aligned, in `text_color` at the body `font_size`.
+
+The bar width is `value / max * 100%` of the available track. A zero value
+renders an empty bar (`0%`). When every value is zero, the maximum is treated as
+zero and every bar is empty, so no division by zero occurs. Padding and vertical
+rhythm come from the Theme v2 tokens (`table_cell_padding`, `block_spacing`,
+`font_size`). No image is used.
+
+**Sparkline.** `<mj-text>` renders one Unicode block glyph per value from the
+eight-level set `▁▂▃▄▅▆▇█`, in `accent_color`. Values are normalized between the
+series minimum and maximum with `index = round((value - min) / (max - min) * 7)`
+into `▁▂▃▄▅▆▇█`; the minimum maps to `▁` and the maximum to `█`. When all values
+are equal, every glyph is the middle block `▄`. The glyph run is wrapped in a
+`role="img"` span whose `aria-label` lists the values and the `min–max` range,
+so the trend is readable to assistive technology. No image, SVG or chart library
+is used.
+
+#### Plaintext
+
+- `chart`: one line per item, `Label: █████ Value`, where the run of `█` has
+  `round(value / max * 10)` blocks (at least one block for a positive value and
+  no block for zero); a series of only zeros draws no bars.
+- `sparkline`: the same glyph run as the HTML followed by the numeric range, for
+  example `▁▄▂▅█ 12–28`.
+
+#### Linter
+
+`Chart` and `Sparkline` are leaves: they hold value objects, not nested
+`EmailStructure` children. The linter yields them but does not recurse into
+them, and the parser/builder guarantees their values, so no new lint rule is
+required.
+
+#### Nesting and fallback
+
+- Recognized only at the document top level, like the other directives.
+- May appear inside `card`, `callout` or `column`; they cannot contain a
+  section, container or another directive.
+- An invalid body, an unknown name, an unclosed block or a nested opener leaves
+  the entire block as literal Markdown; a structurally valid block whose list or
+  items fail validation returns the parsed body as a `List` fallback, so no
+  content is dropped and no `:::` marker leaks.
+
+#### Executable test matrix (charts)
+
+ACT-02 covers the parser cases (33, 34, 40 and 41); ACT-03 covers the builder,
+scaling, glyph and plaintext cases (35–39).
+
+| # | Case | Input | Expected |
+|---|---|---|---|
+| 33 | Minimal chart | `::: chart` / `- Groceries: 420` / `:::` | `[chart]` at the opener line, `column=1`, `attrs={}`; children = one plain list |
+| 34 | Minimal sparkline | `::: sparkline` / `- 12` / `:::` | `[sparkline]` at the opener line, `column=1`, `attrs={}`; children = one plain list |
+| 35 | Chart item split | `- Groceries: 420` inside `::: chart` | `ChartItem(label="Groceries", value=420.0)` |
+| 36 | Chart non-negative | `- Debt: -20` inside `::: chart` | invalid item; parsed body returned as a `List` fallback |
+| 37 | Sparkline numeric | `- 12` under `::: sparkline` | `Sparkline(values=[12.0])` |
+| 38 | Sparkline non-numeric | `- high` under `::: sparkline` | invalid item; parsed body returned as a `List` fallback |
+| 39 | Chart extra block | a paragraph after the list | parsed body returned as a `List` fallback |
+| 40 | Data fence-safe | a fence containing `::: chart` / `:::` | exactly one `fence` token; no `chart`/`sparkline` token |
+| 41 | Nested opener | `::: chart` / `::: card` / `- A: 1` / `:::` / `:::` | no `chart`/`card` token; the whole outer block stays literal |
 
 ## Math
 

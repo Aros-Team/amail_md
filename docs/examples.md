@@ -174,6 +174,54 @@ and empty stars in the accent and muted colours plus the visible `4 out of 5`
 text. See [Email Structure](email-structure.md#kpis) for the full field list and
 limits.
 
+## Charts and Sparklines
+
+Horizontal bar charts and compact trend lines render as email-safe HTML with no
+images or SVG. Both are theme-aware and fall back to a plain list when invalid.
+
+```markdown
+---
+accent_color: "#0F766E"
+---
+
+::: chart
+- Groceries: 420
+- Dining: 260
+- Transport: 180
+- Shopping: 340
+:::
+
+::: sparkline
+- 12
+- 18
+- 15
+- 22
+- 28
+:::
+```
+
+The `chart` block takes one `- Label: Value` list; each value must be a
+non-negative number and each item splits at the first `:`. The `sparkline`
+block takes one list of at least one numeric value. In HTML, `chart` renders
+horizontal bars scaled to the series maximum (zero values are empty bars) and
+`sparkline` renders Unicode block glyphs scaled between the series minimum and
+maximum, with an accessible label listing the values and range.
+
+The same document as `result["text"]`:
+
+```text
+Groceries: ██████████ 420
+Dining: ██████ 260
+Transport: ████ 180
+Shopping: ████████ 340
+
+▁▄▂▅█ 12–28
+```
+
+Bars are proportional to the maximum value; a zero value has no bar. With equal
+sparkline values every glyph is the middle block `▄`. See
+[Email Structure](email-structure.md#chart) for the field list and limits.
+
 ## Custom Theme
 
 The default is white-minimal; a document overrides only the tokens it needs.
