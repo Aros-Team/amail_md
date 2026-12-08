@@ -8,7 +8,9 @@
  */
 
 import type { Sample, SampleWarning } from "../data/samples";
+import { DEFAULT_SAMPLE_ID } from "../data/samples";
 import type { RenderResult } from "../api/types";
+import { createDebouncer } from "../lib/debounce";
 import "../styles/playground.css";
 import { createEditor } from "./editor";
 import { createPreview } from "./preview";
@@ -46,8 +48,10 @@ export type RenderHandler = (
 
 /** Options accepted by {@link mountPlayground}. */
 export interface PlaygroundOptions {
-  /** Curated samples shown in the selector, in fixture order. */
+  /** Curated samples the playground can load. */
   samples: readonly Sample[];
+  /** Optional template id to load instead of the default sample. */
+  initialSampleId?: string;
   /** Optional live renderer; fixtures are kept when omitted. */
   onRender?: RenderHandler;
 }
@@ -62,8 +66,8 @@ export interface PlaygroundApi {
   setMarkdown(markdown: string): void;
 }
 
-/** Preferred first-paint sample id, matching the fixture default. */
-const PREFERRED_SAMPLE_ID = "newsletter";
+/** Quiet period before an edit triggers a live request. */
+const RENDER_DEBOUNCE_MS = 300;
 
 /**
  * Mount the playground workspace inside a container.
@@ -79,7 +83,10 @@ export function mountPlayground(
   container: HTMLElement,
   options: PlaygroundOptions,
 ): PlaygroundApi {
-  const initialSample = resolveInitialSample(options.samples);
+  const initialSample = resolveInitialSample(
+    options.samples,
+    options.initialSampleId,
+  );
 
   container.classList.add("pg");
   container.replaceChildren();
@@ -87,17 +94,14 @@ export function mountPlayground(
   let state = createInitialState(initialSample);
   let controller: AbortController | null = null;
 
+  /** Debounced live render used while the user edits. */
+  const scheduleRender = createDebouncer(() => {
+    void handleRender();
+  }, RENDER_DEBOUNCE_MS);
+
   const toolbar = createToolbar({
-    samples: options.samples,
-    initialSampleId: state.sampleId,
-    initialDevice: state.device,
-    onSelectSample: (id) => {
-      selectSampleById(id);
-    },
-    onDeviceChange: (device) => {
-      applyDevice(device);
-    },
     onRender: () => {
+      scheduleRender.cancel();
       void handleRender();
     },
     onCopy: () => {
@@ -114,8 +118,13 @@ export function mountPlayground(
     onInput: (value) => {
       state = setMarkdown(state, value);
       syncStatus();
+      if (options.onRender) {
+        controller?.abort();
+        scheduleRender.schedule();
+      }
     },
     onRender: () => {
+      scheduleRender.cancel();
       void handleRender();
     },
     onTabChange: (tab) => {
@@ -125,7 +134,12 @@ export function mountPlayground(
     },
   });
 
-  const preview = createPreview();
+  const preview = createPreview({
+    initialDevice: state.device,
+    onDeviceChange: (device) => {
+      applyDevice(device);
+    },
+  });
 
   const workspace = document.createElement("div");
   workspace.className = "pg-workspace";
@@ -241,19 +255,25 @@ export function mountPlayground(
     }
 
     state = selectSample(state, sample);
-    toolbar.setSampleId(state.sampleId);
     editor.setValue(state.markdown);
     editor.setFilename(filenameFor(state));
     editor.setTab(state.activeTab);
     syncOutput();
     syncStatus();
     syncWarnings();
+
+    // Live mode re-renders the selected sample so the preview never depends on
+    // a stale fixture; without a handler the fixture stays on screen.
+    if (options.onRender) {
+      scheduleRender.cancel();
+      controller?.abort();
+      void handleRender();
+    }
   }
 
   /** Apply a preview width everywhere it is reflected. */
   function applyDevice(device: Device): void {
     state = setDevice(state, device);
-    toolbar.setDevice(device);
     preview.setDevice(device);
   }
 
@@ -262,6 +282,19 @@ export function mountPlayground(
     if (!options.onRender) {
       state = { ...state, status: "reference", durationMs: null, error: null };
       preview.setHtml(state.html);
+      syncStatus();
+      syncWarnings();
+      return;
+    }
+
+    // The API rejects empty documents, so an empty editor clears the preview
+    // locally instead of surfacing a request error.
+    if (state.markdown.trim() === "") {
+      controller?.abort();
+      controller = null;
+      toolbar.setBusy(false);
+      state = renderSucceeded(state, { html: "", text: "", warnings: [] }, 0);
+      syncOutput();
       syncStatus();
       syncWarnings();
       return;
@@ -341,9 +374,14 @@ export function mountPlayground(
   editor.setTab("markdown");
   syncOutput();
   preview.setDevice(state.device);
-  toolbar.setDevice(state.device);
   syncStatus();
   syncWarnings();
+
+  // Fixtures paint first; when live rendering is configured the API response
+  // becomes the primary output right away.
+  if (options.onRender) {
+    void handleRender();
+  }
 
   return {
     getState: () => state,
@@ -354,6 +392,10 @@ export function mountPlayground(
       state = setMarkdown(state, markdown);
       editor.setValue(markdown);
       syncStatus();
+      if (options.onRender) {
+        controller?.abort();
+        scheduleRender.schedule();
+      }
     },
   };
 }
@@ -362,12 +404,21 @@ export function mountPlayground(
  * Resolve the first-paint sample.
  *
  * @param samples - Curated samples from the fixture.
- * @returns The preferred sample when present, otherwise the first one.
+ * @param requestedId - Optional template id from the URL.
+ * @returns The requested sample, the default sample, or the first one.
  * @throws {Error} When no samples are available.
  */
-function resolveInitialSample(samples: readonly Sample[]): Sample {
+function resolveInitialSample(
+  samples: readonly Sample[],
+  requestedId?: string,
+): Sample {
+  const requested = requestedId
+    ? samples.find((sample) => sample.id === requestedId)
+    : undefined;
   const preferred =
-    samples.find((sample) => sample.id === PREFERRED_SAMPLE_ID) ?? samples[0];
+    requested ??
+    samples.find((sample) => sample.id === DEFAULT_SAMPLE_ID) ??
+    samples[0];
   if (!preferred) {
     throw new Error("mountPlayground requires at least one sample");
   }

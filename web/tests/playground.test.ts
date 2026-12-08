@@ -189,6 +189,15 @@ describe("statusLabel", () => {
     expect(
       statusLabel(
         renderSucceeded(
+          setMarkdown(state, "  \n "),
+          { html: "", text: "", warnings: [] },
+          0,
+        ),
+      ),
+    ).toBe("Nothing to render");
+    expect(
+      statusLabel(
+        renderSucceeded(
           state,
           {
             html: "",
@@ -243,11 +252,16 @@ describe("formatBytes", () => {
 });
 
 describe("preview frame contract", () => {
-  it("exposes an empty sandbox with no allow-scripts and hardened referrer", () => {
+  it("allows popups for links while blocking scripts and same-origin access", () => {
     const attributes = previewFrameAttributes();
 
-    expect(attributes.sandbox).toBe("");
+    expect(attributes.sandbox).toBe(
+      "allow-popups allow-popups-to-escape-sandbox",
+    );
     expect(attributes.sandbox).not.toContain("allow-scripts");
+    expect(attributes.sandbox).not.toContain("allow-same-origin");
+    expect(attributes.sandbox).not.toContain("allow-forms");
+    expect(attributes.sandbox).not.toContain("allow-top-navigation");
     expect(attributes.referrerpolicy).toBe("no-referrer");
     expect(attributes.title).toBe(PREVIEW_TITLE);
     expect(attributes.loading).toBe("lazy");
@@ -257,7 +271,9 @@ describe("preview frame contract", () => {
     const attributes = previewFrameAttributes("Campaign preview");
 
     expect(attributes.title).toBe("Campaign preview");
-    expect(attributes.sandbox).toBe("");
+    expect(attributes.sandbox).toBe(
+      "allow-popups allow-popups-to-escape-sandbox",
+    );
     expect(attributes.referrerpolicy).toBe("no-referrer");
   });
 
@@ -274,14 +290,36 @@ describe("buildPreviewDocument", () => {
     const doc = buildPreviewDocument("<p>Hi</p>", "Preview <x>");
 
     expect(doc).toBe(
-      '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      '<!doctype html><html lang="en"><head><base target="_blank">' +
+        '<meta charset="utf-8">' +
         '<meta name="referrer" content="no-referrer">' +
         "<title>Preview &lt;x&gt;</title></head><body><p>Hi</p></body></html>",
     );
   });
 
-  it("returns a complete document untouched", () => {
+  it("keeps a complete document and adds a blank link target", () => {
+    const full =
+      "<!doctype html><html><head><title>Email</title></head>" +
+      "<body><h1>Email</h1></body></html>";
+
+    const doc = buildPreviewDocument(full);
+
+    expect(doc).toContain('<base target="_blank">');
+    expect(doc.replace('<base target="_blank">', "")).toBe(full);
+  });
+
+  it("creates a head when the document has none", () => {
     const full = "<!doctype html><html><body><h1>Email</h1></body></html>";
+
+    const doc = buildPreviewDocument(full);
+
+    expect(doc).toContain("<head><base target=\"_blank\"></head>");
+  });
+
+  it("leaves documents that already declare a base untouched", () => {
+    const full =
+      '<!doctype html><html><head><base href="https://example.com/">' +
+      "</head><body><h1>Email</h1></body></html>";
 
     expect(buildPreviewDocument(full)).toBe(full);
   });
@@ -291,8 +329,8 @@ describe("buildPreviewDocument", () => {
   });
 });
 
-describe("example strip selection", () => {
-  it("keeps the active sample inside the visible example items", () => {
+describe("template gallery metadata", () => {
+  it("keeps the active sample inside the gallery items", () => {
     const items = exampleItems(fixtureSamples);
     const initial = createInitialState(makeSample());
 

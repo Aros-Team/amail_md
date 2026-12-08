@@ -204,6 +204,9 @@ export function renderFailed(
  * @returns A human-readable status message.
  */
 export function statusLabel(state: PlaygroundState): string {
+  if (state.status === "ready" && state.markdown.trim() === "") {
+    return "Nothing to render";
+  }
   if (state.status === "rendering") {
     return "Rendering…";
   }

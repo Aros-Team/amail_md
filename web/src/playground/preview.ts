@@ -1,10 +1,13 @@
 /**
  * Sandboxed preview frame for rendered email HTML.
  *
- * Email HTML is untrusted input, so the preview runs inside an `<iframe>` with
- * an empty `sandbox` attribute: scripts, forms and top-level navigation are all
- * blocked, and the document cannot reach the site origin. The document builder
- * and the attribute descriptor are pure so they can be tested without a DOM.
+ * Email HTML is untrusted input, so the preview runs inside an `<iframe>` whose
+ * sandbox blocks scripts, forms, same-origin access and top-level navigation.
+ * Links may open a separate tab, but they can never replace the preview itself:
+ * the injected document sets `<base target="_blank">`.
+ *
+ * The document builder and the attribute descriptor are pure so they can be
+ * tested without a DOM.
  */
 
 import { escapeHtml } from "./highlight";
@@ -13,9 +16,22 @@ import type { Device } from "./state";
 /** Default accessible name for the preview frame. */
 export const PREVIEW_TITLE = "Email preview";
 
+/**
+ * Sandbox flags for the preview frame.
+ *
+ * Popups are allowed so a link clicked in the email opens in a new tab instead
+ * of navigating the frame. Scripts, forms, same-origin access and top-level
+ * navigation stay blocked.
+ */
+export const PREVIEW_SANDBOX =
+  "allow-popups allow-popups-to-escape-sandbox";
+
+/** `<base>` tag that sends every link to a separate browsing context. */
+const BLANK_TARGET_BASE = '<base target="_blank">';
+
 /** Attributes applied to the sandboxed preview iframe. */
 export interface PreviewFrameAttributes {
-  /** Empty sandbox: no `allow-scripts`, no same-origin access. */
+  /** Sandbox flags: popups only, never scripts or same-origin access. */
   sandbox: string;
   /** Do not leak the site URL to remote resources in the email. */
   referrerpolicy: string;
@@ -28,9 +44,8 @@ export interface PreviewFrameAttributes {
 /**
  * Build the iframe attribute set used by {@link createPreview}.
  *
- * The sandbox value is intentionally the empty string. Adding
- * `allow-scripts` would let Markdown execute in the site origin, so it must
- * never appear here.
+ * `allow-scripts` and `allow-same-origin` must never appear here: a rendered
+ * email must not execute code in, or read, the site origin.
  *
  * @param title - Accessible frame name.
  * @returns The attribute contract for the preview iframe.
@@ -39,7 +54,7 @@ export function previewFrameAttributes(
   title: string = PREVIEW_TITLE,
 ): PreviewFrameAttributes {
   return {
-    sandbox: "",
+    sandbox: PREVIEW_SANDBOX,
     referrerpolicy: "no-referrer",
     title,
     loading: "lazy",
@@ -69,9 +84,10 @@ export function deviceWidthCss(device: Device): string {
 /**
  * Build the document injected into the preview iframe.
  *
- * Complete documents are returned unchanged. Fragments are wrapped in a
- * minimal document that repeats the `no-referrer` policy and escapes the
- * title.
+ * Complete documents keep their markup but receive a `<base target="_blank">`
+ * when they do not declare one. Fragments are wrapped in a minimal document
+ * that repeats the `no-referrer` policy, escapes the title and carries the same
+ * link target.
  *
  * @param html - Rendered email HTML or fragment.
  * @param title - Document title; defaults to {@link PREVIEW_TITLE}.
@@ -81,15 +97,49 @@ export function buildPreviewDocument(
   html: string,
   title: string = PREVIEW_TITLE,
 ): string {
-  if (/^\s*(?:<!doctype\b|<html\b)/i.test(html)) {
-    return html;
-  }
+  const document = /^\s*(?:<!doctype\b|<html\b)/i.test(html)
+    ? html
+    : '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="referrer" content="no-referrer">' +
+      `<title>${escapeHtml(title)}</title></head><body>${html}</body></html>`;
 
-  return (
-    '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-    '<meta name="referrer" content="no-referrer">' +
-    `<title>${escapeHtml(title)}</title></head><body>${html}</body></html>`
-  );
+  return withBlankLinkTargets(document);
+}
+
+/**
+ * Add a default `_blank` target without touching documents that already set a
+ * base URL.
+ *
+ * @param document - Complete HTML document.
+ * @returns The document with a `<base target="_blank">` in its head.
+ */
+function withBlankLinkTargets(document: string): string {
+  if (/<base\b/i.test(document)) {
+    return document;
+  }
+  if (/<head(\s[^>]*)?>/i.test(document)) {
+    return document.replace(
+      /<head(\s[^>]*)?>/i,
+      (head) => `${head}${BLANK_TARGET_BASE}`,
+    );
+  }
+  if (/<html(\s[^>]*)?>/i.test(document)) {
+    return document.replace(
+      /<html(\s[^>]*)?>/i,
+      (html) => `${html}<head>${BLANK_TARGET_BASE}</head>`,
+    );
+  }
+  return `${BLANK_TARGET_BASE}${document}`;
+}
+
+/** Options accepted by {@link createPreview}. */
+export interface PreviewOptions {
+  /** Accessible frame name; defaults to {@link PREVIEW_TITLE}. */
+  title?: string;
+  /** Initial preview width; defaults to desktop. */
+  initialDevice?: Device;
+  /** Called when the user picks a preview width in the header. */
+  onDeviceChange?: (device: Device) => void;
 }
 
 /** Imperative handle returned by {@link createPreview}. */
@@ -107,18 +157,25 @@ export interface PreviewHandle {
 }
 
 /**
- * Create the sandboxed preview pane.
+ * Create the sandboxed preview pane with its desktop/mobile control.
  *
- * @param title - Accessible frame name; defaults to {@link PREVIEW_TITLE}.
+ * @param options - Initial title, device and device-change callback.
  * @returns A handle exposing the element and its update methods.
  */
-export function createPreview(title: string = PREVIEW_TITLE): PreviewHandle {
+export function createPreview(options: PreviewOptions = {}): PreviewHandle {
+  let currentTitle = options.title ?? PREVIEW_TITLE;
+  let currentHtml = "";
+
   const section = document.createElement("section");
   section.className = "pg-preview";
   section.setAttribute("aria-label", "Email preview");
   section.innerHTML = `
     <div class="pg-preview__header">
       <span class="pg-preview__label">Preview</span>
+      <div class="pg-segmented" role="group" aria-label="Preview width">
+        <button class="pg-segment" type="button" data-device="desktop">Desktop</button>
+        <button class="pg-segment" type="button" data-device="mobile">Mobile</button>
+      </div>
     </div>
     <div class="pg-preview__stage">
       <div class="pg-preview__device">
@@ -137,9 +194,9 @@ export function createPreview(title: string = PREVIEW_TITLE): PreviewHandle {
 
   const stage = section.querySelector<HTMLElement>(".pg-preview__stage");
   const device = section.querySelector<HTMLElement>(".pg-preview__device");
-
-  let currentTitle = title;
-  let currentHtml = "";
+  const segments = Array.from(
+    section.querySelectorAll<HTMLButtonElement>(".pg-segment"),
+  );
 
   const applyAttributes = (): void => {
     const attributes = previewFrameAttributes(currentTitle);
@@ -157,14 +214,29 @@ export function createPreview(title: string = PREVIEW_TITLE): PreviewHandle {
     if (device) {
       device.style.maxWidth = deviceWidthCss(value);
     }
+    for (const button of segments) {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset["device"] === value),
+      );
+    }
   };
 
   const applyHtml = (): void => {
     iframe.srcdoc = buildPreviewDocument(currentHtml, currentTitle);
   };
 
+  for (const button of segments) {
+    button.addEventListener("click", () => {
+      const value = button.dataset["device"] as Device | undefined;
+      if (value) {
+        options.onDeviceChange?.(value);
+      }
+    });
+  }
+
   applyAttributes();
-  applyDevice("desktop");
+  applyDevice(options.initialDevice ?? "desktop");
 
   return {
     element: section,
