@@ -538,3 +538,42 @@ class TestResourcesOriginLintPolicy:
         errors = verify_markdown(source)
 
         assert [error.code for error in errors] == ["IMAGE_RELATIVE_URL"]
+
+
+class TestDataComponentLeaves:
+    """Kpis, Steps and Rating are linter leaves, never recursed into."""
+
+    def test_iter_elements_yields_each_data_component_once(self) -> None:
+        """iter_elements returns the three data elements unchanged."""
+        from amail_md.core.models.email_structure.kpis import KpiItem, Kpis
+        from amail_md.core.models.email_structure.rating import Rating
+        from amail_md.core.models.email_structure.steps import StepItem, Steps
+        from amail_md.core.services.linter.engine import iter_elements
+
+        elements = [
+            Kpis(items=[KpiItem(label="Revenue", value="1")]),
+            Steps(items=[StepItem(text="Done", state="done")]),
+            Rating(value=4),
+        ]
+
+        assert list(iter_elements(elements)) == elements
+
+    def test_linter_valid_data_components_have_no_findings(self) -> None:
+        """Valid kpis, steps and rating blocks produce no lint findings."""
+        from amail_md import verify_markdown
+
+        source = (
+            "::: kpis\n- Revenue: 1\n:::\n\n"
+            "::: steps\n- [x] Done\n- [ ] Next\n:::\n\n"
+            "::: rating 4\n:::\n"
+        )
+
+        assert verify_markdown(source) == []
+
+    def test_linter_does_not_inspect_data_component_text_for_links(self) -> None:
+        """A URL-shaped label is plain text, not a nested Link to lint."""
+        from amail_md import verify_markdown
+
+        source = "::: kpis\n- Homepage: /relative\n:::\n"
+
+        assert verify_markdown(source) == []

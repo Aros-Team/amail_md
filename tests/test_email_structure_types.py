@@ -890,6 +890,119 @@ class TestMathBlock:
         assert PublicMathBlock is MathBlock
 
 
+class TestDataComponentTypes:
+    """Tests for the Kpis, Steps and Rating data components."""
+
+    def test_kpis_can_be_imported(self) -> None:
+        """Kpis must be importable from the canonical model package."""
+        from amail_md.core.models.email_structure import Kpis
+
+        assert callable(Kpis)
+
+    def test_kpis_inherits_from_email_structure(self) -> None:
+        """Kpis must inherit from EmailStructure."""
+        from amail_md.core.models.email_structure import EmailStructure, Kpis
+
+        assert issubclass(Kpis, EmailStructure)
+
+    def test_kpi_item_stores_label_and_value(self) -> None:
+        """KpiItem is a plain value object with a label and a value."""
+        from amail_md.core.models.email_structure import KpiItem
+
+        item = KpiItem(label="Revenue", value="$12,400")
+
+        assert (item.label, item.value) == ("Revenue", "$12,400")
+
+    def test_kpis_items_default_to_empty(self) -> None:
+        """Kpis.items must default to an empty list."""
+        from amail_md.core.models.email_structure import Kpis
+
+        assert Kpis().items == []
+
+    def test_steps_can_be_imported(self) -> None:
+        """Steps must be importable from the canonical model package."""
+        from amail_md.core.models.email_structure import Steps
+
+        assert callable(Steps)
+
+    def test_steps_inherits_from_email_structure(self) -> None:
+        """Steps must inherit from EmailStructure."""
+        from amail_md.core.models.email_structure import EmailStructure, Steps
+
+        assert issubclass(Steps, EmailStructure)
+
+    def test_step_item_stores_text_and_state(self) -> None:
+        """StepItem is a plain value object with text and a state."""
+        from amail_md.core.models.email_structure import StepItem
+
+        item = StepItem(text="Account created", state="done")
+
+        assert (item.text, item.state) == ("Account created", "done")
+
+    def test_steps_items_default_to_empty(self) -> None:
+        """Steps.items must default to an empty list."""
+        from amail_md.core.models.email_structure import Steps
+
+        assert Steps().items == []
+
+    def test_rating_can_be_imported(self) -> None:
+        """Rating must be importable from the canonical model package."""
+        from amail_md.core.models.email_structure import Rating
+
+        assert callable(Rating)
+
+    def test_rating_inherits_from_email_structure(self) -> None:
+        """Rating must inherit from EmailStructure."""
+        from amail_md.core.models.email_structure import EmailStructure, Rating
+
+        assert issubclass(Rating, EmailStructure)
+
+    def test_rating_stores_the_authored_value(self) -> None:
+        """Rating.value must be the authored integer, never defaulted."""
+        from amail_md.core.models.email_structure import Rating
+
+        assert Rating(value=4).value == 4
+
+    def test_data_components_are_re_exported_publicly(self) -> None:
+        """The public package re-exports the canonical data-component types."""
+        from amail_md.core.models.email_structure import (
+            KpiItem as ModelKpiItem,
+        )
+        from amail_md.core.models.email_structure import (
+            Kpis as ModelKpis,
+        )
+        from amail_md.core.models.email_structure import (
+            Rating as ModelRating,
+        )
+        from amail_md.core.models.email_structure import (
+            StepItem as ModelStepItem,
+        )
+        from amail_md.core.models.email_structure import (
+            Steps as ModelSteps,
+        )
+        from amail_md.email_structure import (
+            KpiItem as PublicKpiItem,
+        )
+        from amail_md.email_structure import (
+            Kpis as PublicKpis,
+        )
+        from amail_md.email_structure import (
+            Rating as PublicRating,
+        )
+        from amail_md.email_structure import (
+            StepItem as PublicStepItem,
+        )
+        from amail_md.email_structure import (
+            Steps as PublicSteps,
+        )
+
+        assert PublicKpiItem is ModelKpiItem
+        assert PublicKpis is ModelKpis
+        assert PublicStepItem is ModelStepItem
+        assert PublicSteps is ModelSteps
+        assert PublicRating is ModelRating
+
+
 # ─── Diagram removal ──────────────────────────────────────────────────────────
 
 

@@ -43,12 +43,15 @@ from amail_md.core.models.email_structure import (
     Footnotes,
     Heading,
     Image,
+    Kpis,
     Link,
     List,
     MathBlock,
     Paragraph,
     Quote,
+    Rating,
     Spacer,
+    Steps,
     Table,
 )
 from amail_md.core.services.math import math_to_text
@@ -206,6 +209,36 @@ def _render_callout(element: Callout) -> str:
     label = f"[{element.variant.upper()}]"
     body = render_blocks(element.children)
     return f"{label}\n\n{body}" if body else label
+
+
+#: Bracketed plaintext marker for each tracker state.
+_STEP_PREFIXES: dict[str, str] = {
+    "done": "[x] ",
+    "current": "[→] ",
+    "pending": "[ ] ",
+}
+
+
+@render_element.register
+def _render_kpis(element: Kpis) -> str:
+    """Render one ``Label: Value`` line per KPI."""
+    return "\n".join(f"{item.label}: {item.value}" for item in element.items)
+
+
+@render_element.register
+def _render_steps(element: Steps) -> str:
+    """Render one bracketed marker line per step."""
+    return "\n".join(
+        f"{_STEP_PREFIXES[item.state]}{item.text}" for item in element.items
+    )
+
+
+@render_element.register
+def _render_rating(element: Rating) -> str:
+    """Render five glyphs, filled then empty, plus the numeric score."""
+    filled = "★" * element.value
+    empty = "☆" * (5 - element.value)
+    return f"{filled}{empty} ({element.value}/5)"
 
 
 @render_element.register

@@ -26,12 +26,15 @@ from .footnotes import Footnote, Footnotes
 from .heading import Heading
 from .image import Image
 from .inline_ref import InlineRef
+from .kpis import KpiItem, Kpis
 from .link import Link
 from .list import List
 from .math import MathBlock
 from .paragraph import Paragraph
 from .quote import Quote
+from .rating import Rating
 from .spacer import Spacer
+from .steps import StepItem, Steps
 from .table import Table
 
 __all__ = [
@@ -48,11 +51,16 @@ __all__ = [
     "Heading",
     "Image",
     "InlineRef",
+    "KpiItem",
+    "Kpis",
     "Link",
     "List",
     "MathBlock",
     "Paragraph",
     "Quote",
+    "Rating",
     "Spacer",
+    "StepItem",
+    "Steps",
     "Table",
 ]

@@ -16,8 +16,12 @@ from amail_md.core.models.email_structure.callout import Callout
 from amail_md.core.models.email_structure.card import Card
 from amail_md.core.models.email_structure.code import Code
 from amail_md.core.models.email_structure.columns import Columns
+from amail_md.core.models.email_structure.kpis import Kpis
+from amail_md.core.models.email_structure.list import List
 from amail_md.core.models.email_structure.math import MathBlock
 from amail_md.core.models.email_structure.paragraph import Paragraph
+from amail_md.core.models.email_structure.rating import Rating
+from amail_md.core.models.email_structure.steps import Steps
 from amail_md.core.services.segmenter.engine import segment
 from amail_md.infrastructure.adapters.comrak_parser import ComrakParser
 
@@ -218,3 +222,42 @@ class TestMermaidFenceIsCode:
 
         assert type(elements[0]) is Code
         assert elements[0].language == "python"
+
+
+class TestDataComponentSegmentation:
+    """Atomic data directives keep their bodies out of the top level."""
+
+    def test_kpis_body_list_does_not_leak_top_level(self) -> None:
+        """A kpis token yields exactly one Kpis with its items inside."""
+        elements = _segment(
+            ComrakParser(), "::: kpis\n- Revenue: 1\n- Churn: 2%\n:::\n"
+        )
+
+        assert len(elements) == 1
+        kpis = elements[0]
+        assert isinstance(kpis, Kpis)
+        assert [item.label for item in kpis.items] == ["Revenue", "Churn"]
+
+    def test_steps_body_list_does_not_leak_top_level(self) -> None:
+        """A steps token yields exactly one Steps with its items inside."""
+        elements = _segment(ComrakParser(), "::: steps\n- [x] Done\n- [ ] Next\n:::\n")
+
+        assert len(elements) == 1
+        steps = elements[0]
+        assert isinstance(steps, Steps)
+        assert [item.state for item in steps.items] == ["done", "current"]
+
+    def test_rating_is_one_leaf_element(self) -> None:
+        """A rating token yields exactly one Rating."""
+        elements = _segment(ComrakParser(), "::: rating 4\n:::\n")
+
+        assert len(elements) == 1
+        assert isinstance(elements[0], Rating)
+
+    def test_invalid_kpis_body_falls_back_to_one_list(self) -> None:
+        """An invalid kpis body still yields one List, never loose blocks."""
+        elements = _segment(ComrakParser(), "::: kpis\n- Revenue 1\n:::\n")
+
+        assert len(elements) == 1
+        assert isinstance(elements[0], List)
+        assert elements[0].items == ["Revenue 1"]
