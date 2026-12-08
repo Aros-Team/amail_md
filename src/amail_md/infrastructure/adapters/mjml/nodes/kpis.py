@@ -66,8 +66,9 @@ def _tile(item: KpiItem, width: str, theme: Theme) -> str:
         f'<td style="vertical-align:top;width:{width};padding:{_TILE_GAP};">'
         f'<div style="background:{theme.table_header_background};'
         f"border:1px solid {theme.border_color};"
-        f'border-radius:{theme.border_radius};padding:16px;">'
-        f'<div style="font-size:28px;font-weight:700;line-height:1.2;'
+        f'border-radius:{theme.border_radius};padding:12px;">'
+        f'<div style="font-size:24px;font-weight:700;line-height:1.2;'
+        f"white-space:nowrap;letter-spacing:-0.2px;"
         f'color:{theme.accent_color};">{value}</div>'
         f'<div style="font-size:13px;line-height:1.4;color:{theme.muted_color};'
         f'margin-top:4px;">{label}</div>'
@@ -82,9 +83,11 @@ def render_kpis(element: Kpis) -> str:
 
     The output is a ``role="presentation"`` HTML table at full width, with
     items laid out in rows of at most three. Each tile uses
-    ``table_header_background``, ``border_color``, ``border_radius`` and 16px
-    inner padding; the value is 28px/700 in ``accent_color`` and the label is a
-    13px caption in ``muted_color``. No image, SVG or external asset is used.
+    ``table_header_background``, ``border_color``, ``border_radius`` and 12px
+    inner padding; the value is 24px/700 in ``accent_color`` with
+    ``white-space:nowrap`` and a slight negative letter-spacing so money values
+    stay on one line, and the label is a 13px caption in ``muted_color``. No
+    image, SVG or external asset is used.
 
     Args:
         element: The Kpis EmailStructure to render.

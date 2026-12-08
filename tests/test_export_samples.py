@@ -140,7 +140,12 @@ BANK_CALLOUT_INFO = (
 
 BANKING_CODE_HEADING = "Your sign-in code"
 
-BANK_STATEMENT_HEADING = "Your February statement"
+BANK_STATEMENT_HEADING = "February statement"
+
+BANK_STATEMENT_KPI_VALUE_STYLE = (
+    "font-size:24px;font-weight:700;line-height:1.2;white-space:nowrap;"
+    "letter-spacing:-0.2px;color:#1D4ED8;"
+)
 
 BANK_STATEMENT_ACCOUNT_LINE = "Checking •••• 4242 · 1\u201329 February 2026"
 
@@ -757,11 +762,12 @@ def test_bank_statement_is_a_notification_not_a_transaction_dump() -> None:
     assert "mj-column-per-50" not in html
     assert BANK_STATEMENT_ACCOUNT_LINE in html
     # Three KPI tiles replace the old summary table.
-    assert html.count("font-size:28px;font-weight:700") == 3
+    assert html.count(BANK_STATEMENT_KPI_VALUE_STYLE) == 3
     assert (
         html.count("background:#F9FAFB;border:1px solid #E2E8F0;border-radius:10px;")
         == 3
     )
+    assert html.count("border-radius:10px;padding:12px;") == 3
     for label, value in BANK_STATEMENT_KPIS:
         assert f">{label}</div>" in html, label
         assert value in html, value

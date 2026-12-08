@@ -171,10 +171,11 @@ blockquotes. A `card` is a rounded, bordered surface (1px `border_color`,
   ```
 
 - **`bank-statement`** — a **notification**, not a transaction dump. It opens
-  with the transparent wordmark, a `# Your February statement` heading and an
+  with the transparent wordmark, a `# February statement` heading and an
   account/period line (`Checking •••• 4242 · 1–29 February 2026`). Three
   `::: kpis` tiles summarise the money at a glance: the available balance, the
-  money in and the money out. A single bank-blue `View statement` button is the
+  money in and the money out. The 24px values stay on one line, so
+  `$4,905.20` fits its tile. A single bank-blue `View statement` button is the
   only action. A `::: callout info` carries the “If you see an entry you don't
   recognize…” note, and a divider plus the shared footer close the email; the
   individual transactions stay in the statement itself.

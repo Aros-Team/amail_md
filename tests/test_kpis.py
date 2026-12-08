@@ -207,11 +207,23 @@ class TestKpisMjmlNode:
         assert "background:#F9FAFB" in result
         assert "border:1px solid #E5E7EB" in result
         assert "border-radius:10px" in result
-        assert "padding:16px" in result
-        assert "font-size:28px;font-weight:700" in result
+        assert "padding:12px" in result
+        assert "font-size:24px;font-weight:700" in result
         assert "color:#0F766E" in result
         assert "font-size:13px" in result
         assert "color:#6B7280" in result
+
+    def test_render_kpis_value_never_wraps(self) -> None:
+        """Money values keep their 24px face on one line with tight tracking."""
+        kpis = Kpis(items=[KpiItem(label="Available balance", value="$4,905.20")])
+
+        result = render_kpis(kpis)
+
+        assert (
+            "font-size:24px;font-weight:700;line-height:1.2;white-space:nowrap;"
+            "letter-spacing:-0.2px;color:#0F766E;"
+        ) in result
+        assert ">$4,905.20</div>" in result
 
     def test_render_kpis_uses_custom_theme_tokens(self) -> None:
         """A custom theme overrides every tile token."""
@@ -305,7 +317,8 @@ class TestKpisEndToEnd:
         html = result["html"]
         assert html.count("Revenue") == 1
         assert html.count("$12,400") == 1
-        assert "font-size:28px" in html
+        assert "font-size:24px" in html
+        assert "white-space:nowrap" in html
         assert "width:50%" in html
         assert ":::" not in html
         assert result["text"] == "Revenue: $12,400\nCustomers: 1,240\n"

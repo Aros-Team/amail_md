@@ -17,7 +17,7 @@ resources-origin: "/amail_md/"
 
 ![Northstar Bank](images/northstar-logo.png)
 
-# Your February statement
+# February statement
 
 Your statement for 1–29 February 2026 is now available in online banking.
 

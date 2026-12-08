@@ -756,8 +756,10 @@ immutable value objects, not `EmailStructure` nodes.
 `vertical-align:top` and sized in percent, so the grid scales with the content
 width. Each tile is a neutral surface: background `table_header_background`, a
 `1px solid` border in `border_color`, `border-radius` from `border_radius` and
-inner padding from `table_cell_padding`. The value is 28px, weight 600 and
-`accent_color`; the label is a small caption (13px) in `muted_color`. Both are
+12px inner padding, so a money value such as `$4,905.20` still fits a
+three-column grid. The value is 24px, weight 700 and `accent_color`, with
+`white-space:nowrap` and a slight negative letter-spacing so it never wraps
+mid-number. The label is a small caption (13px) in `muted_color`. Both are
 HTML-escaped text.
 
 **Step tracker.** `<mj-text>` wraps a `role="presentation"` table with one row
