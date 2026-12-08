@@ -293,6 +293,100 @@ Una columna individual dentro de un bloque Columns.
 
 ---
 
+## Card
+
+Superficie redondeada a nivel de sección. Agrupa bloques de Markdown dentro de
+una tarjeta con el fondo, el borde y el espaciado del tema.
+
+### Sintaxis
+
+```markdown
+::: card
+### Título de la tarjeta
+Cuerpo con **Markdown**.
+
+- Un elemento
+- Otro elemento
+:::
+```
+
+### Campos
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `children` | `list[EmailStructure]` | Bloques dentro de la tarjeta |
+
+### Render
+
+Se renderiza como una sección (`<mj-section>`) con `background-color` =
+`surface_color`, un borde `1px solid` en `border_color`, `border-radius` =
+`content_radius` y `padding` = `content_padding` del [Theme v2](planning/contracts.md#theme-v2).
+El cuerpo admite encabezados, párrafos, listas, tablas, botones, imágenes,
+divisores, espaciadores, código y matemáticas; los hijos se renderizan por el
+registro normal de nodos, sin imágenes ni SVG decorativos.
+
+### Límites
+
+`card` es a nivel de sección: no puede contener otro `card`, un `callout` ni
+`::: columns`, porque las secciones MJML no se anidan. Un contenedor anidado hace
+que el bloque exterior completo quede como texto literal.
+
+---
+
+## Callout
+
+Aviso teñido a nivel de sección con una barra de acento a la izquierda. Sirve
+para mensajes de información, éxito, advertencia y error.
+
+### Sintaxis
+
+```markdown
+::: callout warning
+**No compartas este código.** Nunca te lo pediremos.
+:::
+```
+
+La variante es opcional y se escribe como una palabra después de `callout`. Sin
+variante, se usa `info`.
+
+### Variantes
+
+| Variante | Sintaxis | Fondo | Borde |
+|----------|----------|-------|-------|
+| Info | `::: callout info` o `::: callout` | `#EFF6FF` | `#2563EB` |
+| Success | `::: callout success` | `#ECFDF5` | `#047857` |
+| Warning | `::: callout warning` | `#FFFBEB` | `#B45309` |
+| Error | `::: callout error` | `#FEF2F2` | `#B91C1C` |
+
+### Campos
+
+| Campo | Tipo | Default | Descripción |
+|-------|------|---------|-------------|
+| `children` | `list[EmailStructure]` | (requerido) | Bloques dentro del aviso |
+| `variant` | `str?` | `info` | Variante semántica (`info`, `success`, `warning`, `error`) |
+
+### Render
+
+Se renderiza como una sección (`<mj-section>`) con el fondo de la variante, un
+borde de acento izquierdo de `4px`, `padding` = `content_padding` y el texto en
+`text_color` del tema. La paleta es semántica y no depende de `accent_color`. Los
+hijos se renderizan por el registro normal de nodos; no se emiten imágenes, SVG
+ni recursos externos.
+
+### Texto plano
+
+En `result["text"]`, el aviso se antepone con una etiqueta y una línea en blanco:
+`[INFO]`, `[SUCCESS]`, `[WARNING]` o `[ERROR]`, seguida del cuerpo. Un `card` en
+texto plano aporta solo sus hijos, unidos como bloques normales.
+
+### Límites
+
+Igual que `card`: es a nivel de sección y no puede contener otro `card`, un
+`callout` ni `::: columns`. Un contenedor anidado deja el bloque exterior
+completo como texto literal.
+
+---
+
 ## Table
 
 Tablas GFM con alineación de columnas. Para datos estructurados.

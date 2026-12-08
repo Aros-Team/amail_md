@@ -70,6 +70,54 @@ Content for the right column.
 :::
 ```
 
+## Cards and Callouts
+
+Section-level blocks group related content. A `card` uses the theme surface,
+border and radius; a `callout` adds a semantic tint with a left accent border.
+
+```markdown
+---
+accent_color: "#0F766E"
+---
+
+::: card
+### Order summary
+
+| Item | Price |
+|:-----|------:|
+| Pro  | $12   |
+
+[View invoice](https://example.com/invoice){.button}
+:::
+
+::: callout warning
+Security check: never share this code with anyone.
+:::
+```
+
+The `text` part keeps the reading order: the card contributes only its children,
+and the callout adds a label line plus a blank line.
+
+```text
+Order summary
+
+Item	Price
+Pro	$12
+
+View invoice (https://example.com/invoice)
+
+[WARNING]
+
+Security check: never share this code with anyone.
+```
+
+The card uses `surface_color`, `border_color`, `content_radius` and
+`content_padding`. The callout uses the variant palette (`info` blue, `success`
+green, `warning` amber, `error` red), the theme `text_color`, a 4px left accent
+border and `content_padding`. Both render as section-level `<mj-section>` nodes
+and support the normal block Markdown surface. They cannot contain another
+card, callout or `::: columns`, because MJML sections do not nest.
+
 ## Custom Theme
 
 The default is white-minimal; a document overrides only the tokens it needs.

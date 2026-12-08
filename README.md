@@ -72,6 +72,7 @@ This is bold and this is italic.
 | **Math** | `$...$` and `$$...$$` as email-safe HTML — no images, SVG or Node |
 | **Highlighting (optional)** | Inline-styled code highlighting through the `highlight` extra |
 | **Designed by default** | White-minimal theme out of the box, with every token configurable in flat YAML frontmatter |
+| **Email blocks** | `::: card` surfaces and `::: callout` notices in info, success, warning and error variants |
 | **Safe** | Input is escaped; no raw HTML injection |
 | **No Node.js** | MJML compilation handled by a Rust binding (mrml) |
 | **comrak only** | Ships the compiled comrak parser wheel as the only parser; there is no Python fallback |
@@ -207,6 +208,33 @@ Your content here.
 
 result = markdown_to_email(md)
 ```
+
+## Cards and Callouts
+
+Group related content in a section-level surface with `::: card`, or draw
+attention to a message with `::: callout`. Both are plain Markdown inside:
+
+```markdown
+::: card
+### Order summary
+
+| Item | Price |
+|:-----|------:|
+| Pro  | $12   |
+:::
+
+::: callout warning
+Security check: never share this code with anyone.
+:::
+```
+
+The card uses the theme `surface_color`, `border_color`, `content_radius` and
+`content_padding`. The callout accepts an optional `info`, `success`, `warning`
+or `error` variant (default `info`) and renders a tinted background with a 4px
+left accent border. In the `text` part, a callout is prefixed with `[INFO]`,
+`[SUCCESS]`, `[WARNING]` or `[ERROR]` and a blank line. Cards and callouts are
+section-level, so they cannot contain another card, callout or `::: columns`.
+See [Email Structure](docs/email-structure.md) for the full element reference.
 
 ## Format Markdown
 
@@ -352,6 +380,8 @@ The intermediate representation between parser and compiler:
 | `Spacer` | Vertical spacing element |
 | `Columns` | Multi-column layout container |
 | `ColumnCell` | One column within a Columns block |
+| `Card` | Section-level surface grouping related blocks |
+| `Callout` | Section-level tinted notice with a semantic variant |
 | `Table` | GFM table with column alignment |
 | `Code` | Code block with syntax highlighting |
 | `MathBlock` | Display math (`$$...$$`) rendered as email-safe HTML |

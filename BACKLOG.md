@@ -310,7 +310,7 @@
 
 ## US-025 — Tema v2: tokens y restyle de los elementos existentes
 
-- status: active
+- status: awaiting-approval
 - value: un correo generado por amail-md se ve diseñado por defecto, sin CSS propio; el tema compite visualmente con emailmd y es configurable.
 - acceptance:
   - El tema expone tokens de superficie, texto, borde, espaciado, escala tipográfica, tablas, citas, botones, divisores e imágenes.
@@ -325,7 +325,7 @@
 
 ## US-026 — Contenedores `card` y `callout`
 
-- status: pending
+- status: active
 - value: los correos pueden tener bloques con fondo, borde y jerarquía visual (tarjetas y avisos) sin HTML propio.
 - acceptance:
   - `::: card` y `::: callout info|success|warning|error` con Markdown anidado, renderizados como tablas email-safe con fondo/borde/padding del tema.

@@ -454,11 +454,11 @@ allowlist. A `text` or `plaintext` fence renders as plain `<pre><code>`.
 ## Email directive containers (`:::`)
 
 This section is the authoritative token contract for the email-only block
-elements documented in `docs/email-structure.md`: `spacer`, `columns` and
-`column`. The comrak parser must emit these tokens with this shape. ADR-014
-records the decision; ADR-015 makes comrak the only parser, so the scanner lives
-in `crates/comrak_parser` and there is no Python preprocessor or second parser
-to keep in parity.
+elements documented in `docs/email-structure.md`: `spacer`, `columns`, `column`,
+`card` and `callout`. The comrak parser must emit these tokens with this shape.
+ADR-014 records the decision; ADR-015 makes comrak the only parser, so the
+scanner lives in `crates/comrak_parser` and there is no Python preprocessor or
+second parser to keep in parity.
 
 ### Token contract
 
@@ -470,16 +470,20 @@ and nested content in `children`. Directive tokens start at column 1.
 | `spacer` | `spacer` | optional `height` | `[]` |
 | `columns` | `columns` | optional `gap` | `column` tokens in source order |
 | `column` | `column` | optional `width` | normal block tokens of the body |
+| `card` | `card` | none | normal block tokens of the body |
+| `callout` | `callout` | optional `variant` | normal block tokens of the body |
 
 - `line`/`column` point at the opening directive line (1-based, first `:`), so
   directive tokens report `column = 1`.
-- `content` is empty for all three tokens.
+- `content` is empty for all directive tokens.
 - `attrs` contains a key only when authored. The parser never injects defaults;
   builders apply them: spacer height `24px`, columns gap `16px`, column width
-  auto.
-- `column.children` are the ordinary block tokens of the body (`paragraph_open`
-  / `inline` / `paragraph_close`, `heading_*`, lists, fences, tables, ...) with
-  their original positions. Inline children keep their normal shape.
+  auto, callout variant `info`.
+- `column`, `card` and `callout` children are the ordinary block tokens of the
+  body (`paragraph_open` / `inline` / `paragraph_close`, `heading_*`, lists,
+  fences, tables, buttons, images, math, ...) with their original positions.
+  Inline children keep their normal shape. A `card` or `callout` token has no
+  `column` children and a `column` token has no `card`/`callout` children.
 
 ### Attribute syntax
 
@@ -492,31 +496,100 @@ and nested content in `children`. Directive tokens start at column 1.
 Contenido de la columna.
 :::
 :::
+
+::: card
+### Card title
+Card body.
+:::
+
+::: callout warning
+Security check: never share this code.
+:::
 ```
 
-- Opener: `:::` + at least one space + directive name + zero or more
-  whitespace-separated `key=value` pairs + optional trailing whitespace.
-- Value: double-quoted or single-quoted (matching quotes stripped) or a bare
-  token without whitespace. Quoted values are recommended and required when the
-  value contains spaces.
+- Opener: `:::` + at least one space + directive name, followed by either the
+  directive's argument form or nothing, plus optional trailing whitespace.
+- `spacer`, `columns` and `column` take zero or more whitespace-separated
+  `key=value` pairs. Value: double-quoted or single-quoted (matching quotes
+  stripped) or a bare token without whitespace. Quoted values are recommended
+  and required when the value contains spaces.
 - Recognized keys: `height` (spacer), `gap` (columns), `width` (column). Unknown
   keys are ignored and never reach `attrs`.
+- `card` takes no argument.
+- `callout` takes at most one optional **positional variant** token, one of
+  `info`, `success`, `warning` or `error`. `key=value` pairs are not accepted for
+  `callout`. The variant becomes `attrs["variant"]` only when authored.
 - Closer: a line containing only `:::` and optional surrounding whitespace.
+
+### Card and callout semantics
+
+`card` and `callout` are section-level content containers. They group ordinary
+block Markdown (headings, paragraphs, lists, tables, buttons, images, dividers,
+spacers, code and math) inside a visually distinct surface. They are **not**
+layout containers: they do not replace `columns` and follow the same top-level,
+fence-safe recognition rules as the other directives.
+
+**Models.** Both are `EmailStructure` subclasses. The segmenter registers one
+builder per directive and the MJML and plaintext registries register one renderer
+per model:
+
+| Element | Fields | Directive |
+|---|---|---|
+| `Card` | `children: list[EmailStructure]` | `::: card` |
+| `Callout` | `children: list[EmailStructure]`, `variant: str` (default `"info"`) | `::: callout [variant]` |
+
+**Card rendering.** A `card` renders as a section-level `<mj-section>` whose
+surface uses the Theme v2 tokens: `background-color` = `surface_color`, a
+`1px solid` border in `border_color`, `border-radius` = `content_radius`, and
+`padding` = `content_padding`. Children render through the shared node registry,
+in source order. Empty card padding/border values fall back to the Theme v2
+defaults. The card never emits images or SVG for decoration.
+
+**Callout rendering.** A `callout` renders as a section-level `<mj-section>` with
+a tinted background, a 4px left accent border, and `content_padding`. Body text
+uses the theme `text_color`. The variant selects the semantic palette:
+
+| Variant | Background | Accent border |
+|---|---|---|
+| `info` (default) | `#EFF6FF` | `#2563EB` |
+| `success` | `#ECFDF5` | `#047857` |
+| `warning` | `#FFFBEB` | `#B45309` |
+| `error` | `#FEF2F2` | `#B91C1C` |
+
+The palette is semantic and independent of `accent_color`, so a themed email
+keeps consistent success/warning/error colours. Children render through the
+shared node registry; no images, SVG or external assets are emitted.
+
+**Plaintext.** A `card` contributes its children joined as ordinary blocks, in
+source order, with no wrapper characters. A `callout` prefixes its body with a
+label line and one blank line: `[INFO]`, `[SUCCESS]`, `[WARNING]` or `[ERROR]`
+for the selected variant. A multi-block body is joined with the normal blank
+line between blocks. The plaintext output never contains `:::`, `card` or
+`callout` markers.
+
+**Linter.** Every lint rule recurses into `Card.children` and
+`Callout.children` exactly as it recurses into `ColumnCell.children`: the
+container is yielded and each child is walked with its own source positions, so
+nested buttons, images, links and headings are validated once. A finding is
+never duplicated.
 
 ### Recognition and fallback
 
 - Directives are recognized only at the document top level (column 1). Inside a
-  `columns` body, `::: column` openers delimit cells. Inside a `column` body,
-  directives are not recognized again: nested containers are out of scope and
-  stay literal.
+  `columns` body, `::: column` openers delimit cells. Inside a `column`, `card`
+  or `callout` body, nested openers are out of scope.
 - Every block closes with the **same number of colons** as its opener: a line
   containing only that run of colons plus optional whitespace. A cell opener
   uses its own marker length, so `::::` openers close with `::::`.
 - A `columns` body may contain only whitespace and `column` directives. Anything
   else makes the whole `columns` malformed and literal.
+- A `card` or `callout` body may contain normal block Markdown, but no nested
+  `card`, `callout`, `columns` or `column`: MJML sections cannot nest sections.
+  A nested directive opener makes the **whole outer container** malformed and
+  literal, so no content is silently promoted or dropped.
 - `:::` inside a fenced code block (``` or ~~~) is ignored at the document top
-  level and while scanning a cell body; fence content is preserved
-  byte-for-byte.
+  level and while scanning a `column`, `card` or `callout` body; fence content
+  is preserved byte-for-byte.
 - Malformed, unclosed or unknown containers remain literal Markdown: no
   exception, no dropped content. That includes a stray `:::`, an unknown name, a
   top-level `::: column`, and a `spacer` with a non-whitespace body. The whole
@@ -524,7 +597,7 @@ Contenido de la columna.
 
 ### Executable test matrix
 
-ACT-03 implements these cases. The exact input and expected tokens are the
+ACT-02 implements these cases. The exact input and expected tokens are the
 acceptance test; the table is the source of truth for the tests.
 
 | # | Case | Input | Expected tokens |
@@ -537,11 +610,18 @@ acceptance test; the table is the source of truth for the tests.
 | 6 | Positions | a heading paragraph before the container | Directive tokens use the opener line with `column=1`; every nested block token keeps its authored 1-based line (and comrak's real column) |
 | 7 | Fence-safe | a fenced block whose content is `::: spacer` / `:::` | exactly one `fence` token containing both lines; no `spacer` token |
 | 8 | Unclosed fallback | `::: columns` / `::: column` / `Left` (no closers) | no directive tokens; ordinary paragraph tokens containing the literal `:::` lines; no content lost |
-| 9 | Unknown container | `::: callout` / `Body` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
+| 9 | Unknown container | `::: alert` / `Body` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
 | 10 | Top-level `column` fallback | `::: column` / `Left` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
 | 11 | `spacer` body fallback | `::: spacer` / `Left` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
 | 12 | Same-length nesting | `:::: spacer` / `::::` | `[spacer]`; a `::::` opener is not closed by `:::` |
 | 13 | Fence inside a cell | a `column` whose body is a fence containing `:::` | the cell contains exactly one `fence` token; the `:::` line does not close the cell |
+| 14 | Minimal card | `::: card` / `Body` / `:::` | `[card]` at the opener line, `column=1`, `attrs={}`, `children` = paragraph tokens for `Body` |
+| 15 | Card with blocks | a card body containing `### Title`, a list and a fence | `card.children` contains the heading, list and `fence` tokens at their original lines |
+| 16 | Callout default | `::: callout` / `Body` / `:::` | `[callout]` at the opener line, `attrs={}`, `children` = paragraph tokens for `Body`; the builder defaults the variant to `info` |
+| 17 | Callout variant | `::: callout warning` / `Body` / `:::` | `callout.attrs["variant"]=="warning"` |
+| 18 | Unknown callout variant | `::: callout danger` / `Body` / `:::` | no directive tokens; ordinary paragraph tokens containing the literal lines |
+| 19 | Nested container fallback | `::: card` / `::: callout` / `Body` / `:::` / `:::` | no `card`/`callout` tokens; the whole block stays literal, including every `:::` line |
+| 20 | Card fence-safe | a `card` whose body is a fence containing `:::` | the card contains exactly one `fence` token; the `:::` line does not close the card |
 
 ## Math
 
