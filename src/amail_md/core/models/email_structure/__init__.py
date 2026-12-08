@@ -16,6 +16,8 @@
 
 from .base import EmailStructure
 from .button import Button
+from .callout import Callout
+from .card import Card
 from .code import Code
 from .column_cell import ColumnCell
 from .columns import Columns
@@ -35,6 +37,8 @@ from .table import Table
 __all__ = [
     "EmailStructure",
     "Button",
+    "Callout",
+    "Card",
     "Code",
     "ColumnCell",
     "Columns",

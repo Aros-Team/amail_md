@@ -12,6 +12,8 @@ AAA pattern: Arrange → Act → Assert.
 from __future__ import annotations
 
 from amail_md.core.models.email_structure.button import Button
+from amail_md.core.models.email_structure.callout import Callout
+from amail_md.core.models.email_structure.card import Card
 from amail_md.core.models.email_structure.image import Image
 from amail_md.core.models.email_structure.link import Link
 from amail_md.core.services.linter.engine import Linter
@@ -437,6 +439,45 @@ class TestColumnLinting:
             "LINK_RELATIVE_URL",
         ]
         assert [error.line for error in errors] == [1, 5]
+
+
+class TestCardCalloutLinting:
+    """The linter walks card and callout children exactly once."""
+
+    def test_relative_link_inside_card_is_reported_once(self) -> None:
+        """A relative Link child of a Card produces one finding."""
+        errors = Linter().run([Card(children=[Link(href="/relative", text="Bad")])])
+
+        assert [error.code for error in errors] == ["LINK_RELATIVE_URL"]
+        assert errors[0].message == "Link 'Bad' uses relative URL: /relative"
+
+    def test_relative_button_inside_callout_is_reported_once(self) -> None:
+        """A relative Button child of a Callout produces one finding."""
+        errors = Linter().run([Callout(children=[Button(href="/relative", text="Go")])])
+
+        assert [error.code for error in errors] == ["BUTTON_RELATIVE_URL"]
+        assert errors[0].message == "Button 'Go' uses relative URL: /relative"
+
+    def test_verify_markdown_card_nested_link_uses_authored_line(self) -> None:
+        """A nested link is linted at its body line, not the card opener."""
+        from amail_md import verify_markdown
+
+        source = "::: card\nText [](/x) after\n:::\n"
+
+        errors = verify_markdown(source)
+
+        by_code = {error.code: error for error in errors}
+        assert by_code["LINK_EMPTY_TEXT"].line == 2
+
+    def test_verify_markdown_callout_nested_image_is_not_duplicated(self) -> None:
+        """A nested relative image is reported once, never per recursion."""
+        from amail_md import verify_markdown
+
+        source = "::: callout\n![a](/cat.png)\n:::\n"
+
+        errors = verify_markdown(source)
+
+        assert [error.code for error in errors] == ["IMAGE_RELATIVE_URL"]
 
 
 class TestResourcesOriginLintPolicy:

@@ -12,6 +12,8 @@ AAA pattern: Arrange -> Act -> Assert.
 from __future__ import annotations
 
 from amail_md import markdown_to_email
+from amail_md.core.models.email_structure.callout import Callout
+from amail_md.core.models.email_structure.card import Card
 from amail_md.core.models.email_structure.code import Code
 from amail_md.core.models.email_structure.columns import Columns
 from amail_md.core.models.email_structure.math import MathBlock
@@ -114,6 +116,49 @@ class TestColumnsCellSegmentation:
             "Left",
             "Right",
         ]
+
+
+class TestCardCalloutSegmentation:
+    """Card and callout own their block children; none leak to the body."""
+
+    def test_segment_card_keeps_children_inside_the_card(self) -> None:
+        """A card yields one Card wrapping heading and paragraph children."""
+        source = "::: card\n### Title\n\nBody\n:::\n"
+
+        elements = _segment(ComrakParser(), source)
+
+        assert len(elements) == 1
+        card = elements[0]
+        assert isinstance(card, Card)
+        assert (card.line, card.column) == (1, 1)
+        assert [type(child).__name__ for child in card.children] == [
+            "Heading",
+            "Paragraph",
+        ]
+        assert card.children[0].text == "Title"
+        assert card.children[0].line == 2
+        assert card.children[1].text == "Body"
+        assert card.children[1].line == 4
+
+    def test_segment_callout_defaults_variant_and_keeps_children(self) -> None:
+        """An unqualified callout yields one Callout with the info variant."""
+        elements = _segment(ComrakParser(), "::: callout\nBody\n:::\n")
+
+        assert len(elements) == 1
+        callout = elements[0]
+        assert isinstance(callout, Callout)
+        assert callout.variant == "info"
+        assert len(callout.children) == 1
+        assert callout.children[0].text == "Body"
+        assert callout.children[0].line == 2
+
+    def test_segment_callout_preserves_authored_variant(self) -> None:
+        """The authored callout variant reaches the Callout model."""
+        elements = _segment(ComrakParser(), "::: callout success\nBody\n:::\n")
+
+        callout = elements[0]
+        assert isinstance(callout, Callout)
+        assert callout.variant == "success"
 
 
 class TestDisplayMathSegmentation:

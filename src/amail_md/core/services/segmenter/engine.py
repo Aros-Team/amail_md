@@ -56,9 +56,9 @@ from .registry import BUILDER_REGISTRY
 _TEXT_BLOCK_TYPES = {"heading_open", "paragraph_open"}
 
 # Atomic registered tokens whose builder consumes ``children`` itself. Their
-# children must not be walked again by the engine, or column bodies would also
-# surface as duplicate top-level elements.
-_SELF_CONTAINED_TYPES = {"columns"}
+# children must not be walked again by the engine, or column, card and callout
+# bodies would also surface as duplicate top-level elements.
+_SELF_CONTAINED_TYPES = {"columns", "card", "callout"}
 
 
 def segment(tokens: list[GenericToken]) -> list[EmailStructure]:
@@ -201,9 +201,10 @@ def _consume_token(
     if token.type in BUILDER_REGISTRY:
         if token.nesting == 1:
             return _consume_block(tokens, index, elements)
-        # Self-closing / atomic registered token (hr, fence, image, spacer, columns).
-        # A builder may consume its children (columns -> cells), so only walk
-        # the children of self-contained-free tokens here.
+        # Self-closing / atomic registered token (hr, fence, image, spacer,
+        # columns, card, callout). A builder may consume its children
+        # (columns -> cells, card/callout -> blocks), so only walk the children
+        # of self-contained-free tokens here.
         element = _build_element(token)
         elements.append(element)
         if token.type not in _SELF_CONTAINED_TYPES and token.children:

@@ -479,6 +479,93 @@ class TestColumnCell:
         assert cell.children == []
 
 
+# ─── Card ─────────────────────────────────────────────────────────────────────
+
+
+class TestCard:
+    """Tests for the section-level Card email structure type."""
+
+    def test_card_can_be_imported(self) -> None:
+        """Card must be importable from email_structure."""
+        from amail_md.email_structure import Card
+
+        assert callable(Card)
+
+    def test_card_inherits_from_email_structure(self) -> None:
+        """Card must inherit from EmailStructure."""
+        from amail_md.email_structure import Card, EmailStructure
+
+        assert issubclass(Card, EmailStructure)
+
+    def test_card_children_default_to_empty(self) -> None:
+        """Card.children must default to an empty list."""
+        from amail_md.email_structure import Card
+
+        assert Card().children == []
+
+    def test_card_accepts_children(self) -> None:
+        """Card must store the block elements it is given."""
+        from amail_md.email_structure import Card, Paragraph
+
+        card = Card(children=[Paragraph(text="Hello")])
+
+        assert len(card.children) == 1
+
+    def test_card_is_re_exported_publicly(self) -> None:
+        """Card is importable from the public email_structure package."""
+        from amail_md.core.models.email_structure import Card as ModelCard
+        from amail_md.email_structure import Card as PublicCard
+
+        assert PublicCard is ModelCard
+
+
+# ─── Callout ──────────────────────────────────────────────────────────────────
+
+
+class TestCallout:
+    """Tests for the section-level Callout email structure type."""
+
+    def test_callout_can_be_imported(self) -> None:
+        """Callout must be importable from email_structure."""
+        from amail_md.email_structure import Callout
+
+        assert callable(Callout)
+
+    def test_callout_inherits_from_email_structure(self) -> None:
+        """Callout must inherit from EmailStructure."""
+        from amail_md.email_structure import Callout, EmailStructure
+
+        assert issubclass(Callout, EmailStructure)
+
+    def test_callout_children_default_to_empty(self) -> None:
+        """Callout.children must default to an empty list."""
+        from amail_md.email_structure import Callout
+
+        assert Callout().children == []
+
+    def test_callout_variant_defaults_to_info(self) -> None:
+        """Callout.variant must default to 'info'."""
+        from amail_md.email_structure import Callout
+
+        assert Callout().variant == "info"
+
+    def test_callout_accepts_variant_and_children(self) -> None:
+        """Callout must store the authored variant and children."""
+        from amail_md.email_structure import Callout, Paragraph
+
+        callout = Callout(children=[Paragraph(text="Body")], variant="error")
+
+        assert callout.variant == "error"
+        assert len(callout.children) == 1
+
+    def test_callout_is_re_exported_publicly(self) -> None:
+        """Callout is importable from the public email_structure package."""
+        from amail_md.core.models.email_structure import Callout as ModelCallout
+        from amail_md.email_structure import Callout as PublicCallout
+
+        assert PublicCallout is ModelCallout
+
+
 # ─── Table ────────────────────────────────────────────────────────────────────
 
 

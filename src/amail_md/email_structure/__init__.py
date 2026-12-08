@@ -23,6 +23,8 @@ them from ``amail_md.email_structure``.
 
 from amail_md.core.models.email_structure import (
     Button,
+    Callout,
+    Card,
     Code,
     ColumnCell,
     Columns,
@@ -45,6 +47,8 @@ from amail_md.core.models.email_structure import (
 __all__ = [
     "EmailStructure",
     "Button",
+    "Callout",
+    "Card",
     "Code",
     "ColumnCell",
     "Columns",

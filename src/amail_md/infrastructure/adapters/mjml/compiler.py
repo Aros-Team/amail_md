@@ -33,6 +33,8 @@ from dataclasses import replace
 import mrml
 
 from amail_md.core.models.email_structure.base import EmailStructure
+from amail_md.core.models.email_structure.callout import Callout
+from amail_md.core.models.email_structure.card import Card
 from amail_md.core.models.email_structure.columns import Columns
 from amail_md.core.models.email_structure.image import Image
 from amail_md.core.models.theme import Theme
@@ -148,8 +150,9 @@ def _body_markup(elements: list[EmailStructure], theme: Theme) -> list[str]:
     Render elements into MJML body content.
 
     Loose elements are grouped into one section/column so body width applies.
-    Section-level elements such as ``Columns`` are emitted at the top level
-    between groups.
+    Section-level elements (``Columns``, ``Card`` and ``Callout``) are emitted
+    at the top level between groups, because each already renders its own
+    ``<mj-section>``; wrapping them would nest sections.
 
     Args:
         elements: List of EmailStructure objects to render.
@@ -163,7 +166,7 @@ def _body_markup(elements: list[EmailStructure], theme: Theme) -> list[str]:
     group: list[str] = []
 
     for element in resolve_resources(elements, theme):
-        if isinstance(element, Columns):
+        if isinstance(element, Columns | Card | Callout):
             lines.extend(_column_group(group))
             group = []
             lines.append(_render_element(element))

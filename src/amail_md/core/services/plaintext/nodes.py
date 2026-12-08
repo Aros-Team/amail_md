@@ -34,6 +34,8 @@ from functools import singledispatch
 
 from amail_md.core.models.email_structure import (
     Button,
+    Callout,
+    Card,
     Code,
     Columns,
     Divider,
@@ -190,6 +192,20 @@ def _render_columns(element: Columns) -> str:
     """Flatten column cells in reading order with one blank line between."""
     cells = [render_blocks(column.children) for column in element.columns]
     return "\n\n".join(cell for cell in cells if cell)
+
+
+@render_element.register
+def _render_card(element: Card) -> str:
+    """Render a card as its children joined as ordinary blocks."""
+    return render_blocks(element.children)
+
+
+@render_element.register
+def _render_callout(element: Callout) -> str:
+    """Render a callout with an uppercase variant label and one blank line."""
+    label = f"[{element.variant.upper()}]"
+    body = render_blocks(element.children)
+    return f"{label}\n\n{body}" if body else label
 
 
 @render_element.register
