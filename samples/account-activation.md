@@ -18,7 +18,14 @@ resources-origin: "/amail_md/"
 Welcome aboard. Your workspace is ready — confirm your email address to start
 writing calm, Markdown-first email.
 
-[Activate my account](https://example.com/account/activate?token=example){.button color="#FFFFFF"}
+::: steps
+- [x] Account created
+- [ ] Verify your email
+- [ ] Add your profile
+- [ ] Start writing
+:::
+
+[Verify email](https://example.com/account/activate?token=example){.button color="#FFFFFF"}
 
 ::: spacer height="24px"
 :::

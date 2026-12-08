@@ -42,6 +42,10 @@ One place to set the font, the accent and the width of every email you send.
 
 > The theme editor turns a folder of one-off emails into a system the whole
 > team can trust.
+> — Priya, Design lead
+
+::: rating 5
+:::
 
 [Try the editor](https://example.com/editor){.button}
 

@@ -62,7 +62,6 @@ TABLE_SAMPLE_IDS = (
     "newsletter",
     "banking-code",
     "invoice",
-    "bank-statement",
     "event-invite",
     "product-launch",
     "gfm-showcase",
@@ -142,6 +141,22 @@ BANK_CALLOUT_INFO = (
 BANKING_CODE_HEADING = "Your sign-in code"
 
 BANK_STATEMENT_HEADING = "Your February statement"
+
+BANK_STATEMENT_ACCOUNT_LINE = "Checking •••• 4242 · 1\u201329 February 2026"
+
+# The three KPI tiles replace the old summary table in the statement sample.
+BANK_STATEMENT_KPIS = (
+    ("Available balance", "$4,905.20"),
+    ("Money in", "$3,120.00"),
+    ("Money out", "$1,840.35"),
+)
+
+ACCOUNT_ACTIVATION_STEPS = (
+    "Account created",
+    "Verify your email",
+    "Add your profile",
+    "Start writing",
+)
 
 # PNG color-type byte value for a truecolour image with an alpha channel.
 PNG_COLOR_TYPE_RGBA = 6
@@ -681,9 +696,25 @@ def test_account_activation_renders_a_single_column_with_a_button() -> None:
     """The activation email is one centered column with no table or split."""
     html = _sample_by_id("account-activation")["html"]
     assert f'src="{RESOLVED_IMAGES["account-activation"]}"' in html
-    assert _button_pattern("Activate my account").search(html)
+    assert _button_pattern("Verify email").search(html)
     assert "<th" not in html
     assert "mj-column-per-50" not in html
+
+
+def test_account_activation_renders_a_step_tracker_before_the_cta() -> None:
+    """The activation email shows done/current/pending steps before the CTA."""
+    sample = _sample_by_id("account-activation")
+    html = sample["html"]
+    assert 'aria-label="Done">✓</span>' in html
+    assert 'aria-label="Current">→</span>' in html
+    assert 'aria-label="Pending">○</span>' in html
+    for text in ACCOUNT_ACTIVATION_STEPS:
+        assert text in html, text
+    assert html.index("Account created") < html.index("Verify email")
+    assert "[x] Account created" in sample["text"]
+    assert "[→] Verify your email" in sample["text"]
+    assert "[ ] Start writing" in sample["text"]
+    assert sample["warnings"] == []
 
 
 def test_banking_code_renders_a_centered_code_box_without_a_fence() -> None:
@@ -719,19 +750,24 @@ def test_invoice_renders_two_columns_a_table_and_a_download_button() -> None:
 
 
 def test_bank_statement_is_a_notification_not_a_transaction_dump() -> None:
-    """The statement shows one summary table and one CTA, never transactions."""
+    """The statement shows account/period text, three KPI tiles and one CTA."""
     sample = _sample_by_id("bank-statement")
     html = sample["html"]
     assert f">{BANK_STATEMENT_HEADING}</h1>" in html
     assert "mj-column-per-50" not in html
-    assert ">Account</th>" in html
-    assert ">Statement period</th>" in html
-    assert ">Closing balance</th>" in html
-    assert 'text-align:right">Closing balance</th>' in html
-    assert ">Checking •••• 4242</td>" in html
-    assert ">1\u201329 Feb 2026</td>" in html
-    assert "<strong>$4,905.20</strong></td>" in html
-    assert 'text-align:right"><strong>$4,905.20</strong></td>' in html
+    assert BANK_STATEMENT_ACCOUNT_LINE in html
+    # Three KPI tiles replace the old summary table.
+    assert html.count("font-size:28px;font-weight:700") == 3
+    assert (
+        html.count("background:#F9FAFB;border:1px solid #E2E8F0;border-radius:10px;")
+        == 3
+    )
+    for label, value in BANK_STATEMENT_KPIS:
+        assert f">{label}</div>" in html, label
+        assert value in html, value
+    assert ">Account</th>" not in html
+    assert ">Statement period</th>" not in html
+    assert ">Closing balance</th>" not in html
     assert _button_pattern("View statement").search(html)
     assert len(re.findall(r"<a [^>]*padding:14px", html)) == 1
     assert ">Transactions</h2>" not in html
@@ -740,10 +776,11 @@ def test_bank_statement_is_a_notification_not_a_transaction_dump() -> None:
     assert ">Grocery market</td>" not in html
     assert ">Payroll deposit</td>" not in html
     assert _image_tag_with_src("bank-statement", BANK_LOGO_SRC) is not None
+    assert sample["warnings"] == []
 
 
-def test_bank_statement_summary_is_a_direct_table_with_an_info_callout() -> None:
-    """The summary table sits directly on the wrapper, with no nested card."""
+def test_bank_statement_kpis_sit_directly_on_the_wrapper_with_an_info_callout() -> None:
+    """The KPI tiles sit directly on the wrapper, with no nested card."""
     html = _sample_by_id("bank-statement")["html"]
     assert html.count(BANK_WRAPPER_STYLE) == 1
     assert html.count(BANK_CARD_STYLE) == 0
@@ -751,8 +788,8 @@ def test_bank_statement_summary_is_a_direct_table_with_an_info_callout() -> None
     assert background in html
     assert border in html
     wrapper = html.index(BANK_WRAPPER_STYLE)
-    account = html.index(">Account</th>")
-    closing = html.index(">Closing balance</th>")
+    account = html.index(BANK_STATEMENT_ACCOUNT_LINE)
+    closing = html.index(BANK_STATEMENT_KPIS[0][1])
     assert wrapper < account < closing < html.index(border)
     assert "If you see an entry you don't recognize" in html
     assert "<blockquote" not in html
@@ -773,6 +810,19 @@ def test_product_launch_renders_image_columns_and_a_table() -> None:
     assert "<th" in html
     assert _button_pattern("Try the editor").search(html)
     assert "Read the announcement" in html
+
+
+def test_product_launch_renders_a_five_star_rating_before_the_ctas() -> None:
+    """The launch email shows accessible five-star text and glyphs before CTAs."""
+    sample = _sample_by_id("product-launch")
+    html = sample["html"]
+    assert 'aria-label="5 out of 5"' in html
+    assert html.count("★") == 5
+    assert "☆" not in html
+    assert "5 out of 5" in html
+    assert html.index('aria-label="5 out of 5"') < html.index("Try the editor")
+    assert "★★★★★ (5/5)" in sample["text"]
+    assert sample["warnings"] == []
 
 
 def test_event_invite_renders_image_columns_an_agenda_table_and_rsvp() -> None:
@@ -830,6 +880,9 @@ def test_no_sample_renders_a_literal_container_block() -> None:
         assert "<p>::: column" not in html, sample["id"]
         assert "<p>::: card" not in html, sample["id"]
         assert "<p>::: callout" not in html, sample["id"]
+        assert "<p>::: kpis" not in html, sample["id"]
+        assert "<p>::: steps" not in html, sample["id"]
+        assert "<p>::: rating" not in html, sample["id"]
 
 
 def test_directive_samples_author_real_columns_and_spacer() -> None:

@@ -21,9 +21,13 @@ resources-origin: "/amail_md/"
 
 Your statement for 1–29 February 2026 is now available in online banking.
 
-| Account | Statement period | Closing balance |
-| :--- | :--- | ---: |
-| Checking •••• 4242 | 1–29 Feb 2026 | **$4,905.20** |
+Checking •••• 4242 · 1–29 February 2026
+
+::: kpis
+- Available balance: $4,905.20
+- Money in: $3,120.00
+- Money out: $1,840.35
+:::
 
 [View statement](https://example.com/statements/2026-02){.button color="#FFFFFF"}
 
