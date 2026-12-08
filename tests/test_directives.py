@@ -237,6 +237,140 @@ class TestColumns:
         assert column.children[0].content == ":::\n"
 
 
+class TestCard:
+    """``card`` tokens wrap ordinary block Markdown with original positions."""
+
+    def test_card_wraps_heading_list_and_fence_with_authored_lines(self) -> None:
+        """A card body keeps every block token at its authored line."""
+        source = (
+            "::: card\n"
+            "### Title\n"
+            "\n"
+            "- one\n"
+            "- two\n"
+            "\n"
+            "```js\n"
+            "x=1\n"
+            "```\n"
+            ":::\n"
+        )
+
+        tokens = parse(source)
+
+        assert types(tokens) == ["card"]
+        card = tokens[0]
+        assert (card.nesting, card.tag, card.info, card.content) == (0, "", "", "")
+        assert card.attrs == {}
+        assert (card.line, card.column) == (1, 1)
+        assert types(card.children) == [
+            "heading_open",
+            "inline",
+            "heading_close",
+            "bullet_list_open",
+            "list_item_open",
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+            "list_item_close",
+            "list_item_open",
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+            "list_item_close",
+            "bullet_list_close",
+            "fence",
+        ]
+        heading = card.children[0]
+        assert heading.tag == "h3"
+        assert (heading.line, heading.column) == (2, 1)
+        assert card.children[1].content == "Title"
+        assert (card.children[3].line, card.children[3].column) == (4, 1)
+        assert card.children[4].line == 4
+        fence = card.children[-1]
+        assert (fence.info, fence.content) == ("js", "x=1\n")
+        assert (fence.line, fence.column) == (7, 1)
+
+    def test_card_body_parses_table_and_button_blocks(self) -> None:
+        """A card body supports GFM tables and attribute links (buttons)."""
+        source = (
+            "::: card\n"
+            "| A | B |\n"
+            "|---|---|\n"
+            "| 1 | 2 |\n"
+            "\n"
+            "[Go](https://example.com){.button}\n"
+            ":::\n"
+        )
+
+        card = parse(source)[0]
+
+        table = next(token for token in card.children if token.type == "table_open")
+        assert (table.line, table.column) == (2, 1)
+
+        inline_tokens = [token for token in card.children if token.type == "inline"]
+        button_inline = next(
+            token for token in inline_tokens if "example.com" in token.content
+        )
+        link = next(
+            child for child in button_inline.children if child.type == "link_open"
+        )
+        assert link.attrs == {
+            "href": "https://example.com",
+            "class": "button",
+        }
+        assert (link.line, link.column) == (6, 1)
+
+    def test_minimal_card_has_empty_attrs(self) -> None:
+        """A minimal card is one atomic token with no authored attributes."""
+        tokens = parse("::: card\nBody\n:::\n")
+
+        assert types(tokens) == ["card"]
+        card = tokens[0]
+        assert card.attrs == {}
+        assert types(card.children) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert card.children[1].content == "Body"
+        assert card.children[0].line == 2
+
+
+class TestCallout:
+    """``callout`` tokens carry only the authored ``variant`` attribute."""
+
+    def test_callout_without_variant_injects_no_default(self) -> None:
+        """The parser leaves ``attrs`` empty; the builder defaults to ``info``."""
+        tokens = parse("::: callout\nBody\n:::\n")
+
+        assert types(tokens) == ["callout"]
+        callout = tokens[0]
+        assert (callout.nesting, callout.tag, callout.info, callout.content) == (
+            0,
+            "",
+            "",
+            "",
+        )
+        assert callout.attrs == {}
+        assert (callout.line, callout.column) == (1, 1)
+        assert types(callout.children) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert callout.children[1].content == "Body"
+        assert callout.children[0].line == 2
+
+    @pytest.mark.parametrize("variant", ["info", "success", "warning", "error"])
+    def test_callout_authored_variant_reaches_attrs(self, variant: str) -> None:
+        """Every authored variant is preserved verbatim, including ``info``."""
+        tokens = parse(f"::: callout {variant}\nBody\n:::\n")
+
+        assert types(tokens) == ["callout"]
+        assert tokens[0].attrs == {"variant": variant}
+        assert tokens[0].children[1].content == "Body"
+
+
 class TestFenceSafety:
     """``:::` inside fenced code is code, never a directive."""
 
@@ -248,6 +382,16 @@ class TestFenceSafety:
         assert tokens[0].content == "::: spacer\n:::\n"
         assert tokens[0].info == "markdown"
         assert "spacer" not in types(tokens)
+
+    def test_card_body_fence_with_marker_is_one_fence_token(self) -> None:
+        """A ``:::`` inside a card fence does not close the card."""
+        tokens = parse("::: card\n```\n:::\n```\n:::\n")
+
+        assert types(tokens) == ["card"]
+        card = tokens[0]
+        assert types(card.children) == ["fence"]
+        assert card.children[0].content == ":::\n"
+        assert (card.children[0].line, card.children[0].column) == (2, 1)
 
 
 class TestLiteralFallback:
@@ -267,14 +411,82 @@ class TestLiteralFallback:
 
     def test_unknown_container_keeps_its_lines_literal(self) -> None:
         """An unknown directive name never produces a directive token."""
-        tokens = parse("::: callout\nBody\n:::\n")
+        tokens = parse("::: alert\nBody\n:::\n")
 
         assert types(tokens) == [
             "paragraph_open",
             "inline",
             "paragraph_close",
         ]
-        assert inline_content(tokens) == "::: callout\nBody\n:::"
+        assert inline_content(tokens) == "::: alert\nBody\n:::"
+
+    def test_unknown_callout_variant_keeps_its_lines_literal(self) -> None:
+        """An unknown callout variant makes the whole block literal."""
+        tokens = parse("::: callout danger\nBody\n:::\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == "::: callout danger\nBody\n:::"
+
+    def test_callout_key_value_arguments_keep_the_block_literal(self) -> None:
+        """``callout`` accepts one positional variant, never ``key=value``."""
+        tokens = parse("::: callout variant=warning\nBody\n:::\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == "::: callout variant=warning\nBody\n:::"
+
+    def test_card_argument_keeps_the_block_literal(self) -> None:
+        """``card`` takes no argument; extra text makes it literal."""
+        tokens = parse("::: card extra\nBody\n:::\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == "::: card extra\nBody\n:::"
+
+    def test_unclosed_card_keeps_its_lines_literal(self) -> None:
+        """An unclosed card produces no directive token and loses nothing."""
+        tokens = parse("::: card\nBody\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == "::: card\nBody"
+
+    def test_nested_container_keeps_the_whole_outer_block_literal(self) -> None:
+        """A nested opener in a card makes the entire outer block literal."""
+        tokens = parse("::: card\n::: callout\nBody\n:::\n:::\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == "::: card\n::: callout\nBody\n:::\n:::"
+
+    def test_callout_nested_columns_keeps_the_outer_block_literal(self) -> None:
+        """A nested columns opener in a callout keeps the callout literal."""
+        tokens = parse("::: callout\n::: columns\n:::\n:::\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == "::: callout\n::: columns\n:::\n:::"
+        assert "callout" not in types(tokens)
+        assert "columns" not in types(tokens)
 
     def test_top_level_column_keeps_its_lines_literal(self) -> None:
         """A ``column`` outside ``columns`` is not a directive."""

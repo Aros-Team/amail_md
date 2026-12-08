@@ -22,7 +22,8 @@
 //! - [`parse_flat`] packs those positions into little-endian `u32` records.
 //! - [`parse_tokens`] converts the AST into a markdown-it-compatible token
 //!   stream, attaching `{.button}`-style attributes to the preceding link and
-//!   emitting atomic `spacer`/`columns`/`column` directive tokens.
+//!   emitting atomic `spacer`/`columns`/`column`/`card`/`callout` directive
+//!   tokens.
 //!
 //! [`parse_tokens`] scans `:::` directives before comrak runs; the position and
 //! count helpers keep describing the raw comrak AST. The document root is part
@@ -838,6 +839,10 @@ enum DirectiveKind {
     Columns,
     /// `::: column` — one cell inside `columns` with an optional `width`.
     Column,
+    /// `::: card` — a section-level container of ordinary block Markdown.
+    Card,
+    /// `::: callout [variant]` — a section-level container of block Markdown.
+    Callout,
 }
 
 /// One recognized directive opener: kind, marker width and authored attrs.
@@ -949,11 +954,22 @@ fn parse_directive_attrs(input: &str) -> Option<Vec<(String, String)>> {
     Some(attrs)
 }
 
+/// Report whether `value` is a callout variant accepted by the parser.
+fn is_callout_variant(value: &str) -> bool {
+    matches!(value, "info" | "success" | "warning" | "error")
+}
+
 /// Parse a directive opener line at column 1.
 ///
 /// The line must start with at least three colons, then whitespace, then a
-/// known directive name and optional attributes. Unknown names are not
-/// directives, so the caller keeps the line literal.
+/// known directive name and its argument form:
+///
+/// - `spacer`, `columns` and `column` take zero or more `key=value` pairs.
+/// - `card` takes no argument.
+/// - `callout` takes at most one positional variant token.
+///
+/// Unknown names and malformed arguments are not directives, so the caller
+/// keeps the whole block literal.
 fn parse_directive_opener(line: &str) -> Option<DirectiveOpener> {
     let colon_count = directive_marker_colons(line)?;
     let line = strip_line_ending(line);
@@ -962,21 +978,43 @@ fn parse_directive_opener(line: &str) -> Option<DirectiveOpener> {
         return None;
     }
 
-    let (name, attrs_text) = match rest.find(char::is_whitespace) {
+    let (name, args_text) = match rest.find(char::is_whitespace) {
         Some(index) => (&rest[..index], &rest[index..]),
         None => (rest, ""),
     };
-    let kind = match name {
-        "spacer" => DirectiveKind::Spacer,
-        "columns" => DirectiveKind::Columns,
-        "column" => DirectiveKind::Column,
+    let args = args_text.trim();
+
+    let (kind, attrs) = match name {
+        "spacer" => (DirectiveKind::Spacer, parse_directive_attrs(args)?),
+        "columns" => (DirectiveKind::Columns, parse_directive_attrs(args)?),
+        "column" => (DirectiveKind::Column, parse_directive_attrs(args)?),
+        "card" => {
+            if !args.is_empty() {
+                return None;
+            }
+            (DirectiveKind::Card, Vec::new())
+        }
+        "callout" => {
+            if args.is_empty() {
+                (DirectiveKind::Callout, Vec::new())
+            } else {
+                let parts = split_directive_parts(args)?;
+                if parts.len() != 1 || !is_callout_variant(&parts[0]) {
+                    return None;
+                }
+                (
+                    DirectiveKind::Callout,
+                    vec![("variant".to_string(), parts[0].clone())],
+                )
+            }
+        }
         _ => return None,
     };
 
     Some(DirectiveOpener {
         kind,
         colon_count,
-        attrs: parse_directive_attrs(attrs_text)?,
+        attrs,
     })
 }
 
@@ -1148,6 +1186,54 @@ fn parse_columns(lines: &[&str], start: usize, opener: DirectiveOpener) -> Optio
     }
 }
 
+/// Parse a section-level container (`card` or `callout`) until its closer.
+///
+/// The body admits ordinary block Markdown but no nested directive opener:
+/// a nested opener makes the whole outer container literal so no content is
+/// promoted out of it. Fenced code is skipped while looking for the closer.
+/// The body is parsed with the normal block pipeline and every token line is
+/// shifted to its absolute source line.
+fn parse_content_container(
+    lines: &[&str],
+    start: usize,
+    opener: DirectiveOpener,
+    token_type: &'static str,
+    variant_attr: bool,
+) -> Option<(Token, usize)> {
+    let DirectiveOpener {
+        colon_count, attrs, ..
+    } = opener;
+    let mut index = start + 1;
+
+    let close = loop {
+        if index >= lines.len() {
+            return None;
+        }
+        let line = lines[index];
+        if let Some((marker, count)) = fence_open(line) {
+            index = skip_fence(lines, index, marker, count);
+            continue;
+        }
+        if directive_marker_colons(line).is_some() {
+            return None;
+        }
+        if is_directive_closer(line, colon_count) {
+            break index;
+        }
+        index += 1;
+    };
+
+    let body_start = (start + 2) as u32;
+    let body: String = lines[start + 1..close].concat();
+    let mut token = Token::new(token_type, "", 0, (start + 1) as u32, 1);
+    if variant_attr {
+        apply_directive_attrs(&mut token, attrs, &["variant"]);
+    }
+    token.children = parse_plain_tokens(&body);
+    shift_token_lines(&mut token.children, body_start - 1);
+    Some((token, close + 1))
+}
+
 /// Parse one directive block beginning at `start`.
 fn parse_directive_block(
     lines: &[&str],
@@ -1157,6 +1243,8 @@ fn parse_directive_block(
     match opener.kind {
         DirectiveKind::Spacer => parse_spacer(lines, start, opener),
         DirectiveKind::Columns => parse_columns(lines, start, opener),
+        DirectiveKind::Card => parse_content_container(lines, start, opener, "card", false),
+        DirectiveKind::Callout => parse_content_container(lines, start, opener, "callout", true),
         DirectiveKind::Column => None,
     }
 }
@@ -1273,11 +1361,13 @@ fn parse_plain_tokens(text: &str) -> Vec<Token> {
 /// preceding `link_open` token as `class`/`color`/etc. attributes, and the raw
 /// text is removed from the inline children.
 ///
-/// Email directives (`::: spacer`, `::: columns`, `::: column`) are scanned
-/// before comrak runs and emitted as atomic tokens with their nested content in
-/// [`Token::children`]. Only authored directive attributes are kept, directive
-/// tokens start at column 1, and malformed or unknown blocks stay literal
-/// Markdown. Fenced code is never scanned for directives.
+/// Email directives (`::: spacer`, `::: columns`, `::: column`, `::: card`,
+/// `::: callout`) are scanned before comrak runs and emitted as atomic tokens
+/// with their nested content in [`Token::children`]. Only authored directive
+/// attributes are kept, directive tokens start at column 1, and malformed or
+/// unknown blocks stay literal Markdown. A nested directive opener inside a
+/// `card` or `callout` makes the whole outer container literal. Fenced code is
+/// never scanned for directives.
 ///
 /// # Arguments
 ///
@@ -1793,13 +1883,161 @@ mod token_tests {
 
     #[test]
     fn directive_unknown_container_is_literal() {
-        let tokens = parse_tokens("::: callout\nBody\n:::\n");
+        let tokens = parse_tokens("::: alert\nBody\n:::\n");
 
         assert_eq!(
             types(&tokens),
             vec!["paragraph_open", "inline", "paragraph_close"]
         );
-        assert_eq!(tokens[1].content, "::: callout\nBody\n:::");
+        assert_eq!(tokens[1].content, "::: alert\nBody\n:::");
+    }
+
+    #[test]
+    fn directive_minimal_card_wraps_body_with_absolute_lines() {
+        let tokens = parse_tokens("::: card\nBody\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["card"]);
+        let card = &tokens[0];
+        assert_eq!(
+            (card.nesting, card.tag.as_str(), card.info.as_str()),
+            (0, "", "")
+        );
+        assert_eq!(card.content, "");
+        assert!(card.attrs.is_empty());
+        assert_eq!((card.line, card.column), (1, 1));
+        assert_eq!(
+            types(&card.children),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(card.children[1].content, "Body");
+        assert_eq!((card.children[0].line, card.children[0].column), (2, 1));
+        assert_eq!(card.children[1].line, 2);
+        assert_eq!(card.children[1].children[0].line, 2);
+    }
+
+    #[test]
+    fn directive_card_body_keeps_heading_list_and_fence_lines() {
+        let tokens = parse_tokens("::: card\n### Title\n\n- one\n- two\n\n```js\nx=1\n```\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["card"]);
+        let card = &tokens[0];
+        let heading = &card.children[0];
+        assert_eq!(heading.token_type, "heading_open");
+        assert_eq!(heading.tag, "h3");
+        assert_eq!((heading.line, heading.column), (2, 1));
+        assert_eq!(card.children[1].content, "Title");
+
+        let list = find(&card.children, "bullet_list_open");
+        assert_eq!((list.line, list.column), (4, 1));
+
+        let fence = find(&card.children, "fence");
+        assert_eq!(
+            (fence.info.as_str(), fence.content.as_str()),
+            ("js", "x=1\n")
+        );
+        assert_eq!((fence.line, fence.column), (7, 1));
+    }
+
+    #[test]
+    fn directive_callout_default_has_no_attrs_and_keeps_body_lines() {
+        let tokens = parse_tokens("::: callout\nBody\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["callout"]);
+        let callout = &tokens[0];
+        assert_eq!(
+            (callout.nesting, callout.tag.as_str(), callout.info.as_str()),
+            (0, "", "")
+        );
+        assert!(callout.attrs.is_empty());
+        assert_eq!((callout.line, callout.column), (1, 1));
+        assert_eq!(
+            types(&callout.children),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(callout.children[1].content, "Body");
+        assert_eq!(callout.children[0].line, 2);
+    }
+
+    #[test]
+    fn directive_callout_variants_reach_the_variant_attr() {
+        for variant in ["info", "success", "warning", "error"] {
+            let source = format!("::: callout {variant}\nBody\n:::\n");
+            let tokens = parse_tokens(&source);
+
+            assert_eq!(types(&tokens), vec!["callout"]);
+            assert_eq!(attr(&tokens[0], "variant"), Some(variant));
+            assert_eq!(tokens[0].children[1].content, "Body");
+        }
+    }
+
+    #[test]
+    fn directive_unknown_callout_variant_is_literal() {
+        let tokens = parse_tokens("::: callout danger\nBody\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: callout danger\nBody\n:::");
+    }
+
+    #[test]
+    fn directive_callout_key_value_arguments_are_literal() {
+        let tokens = parse_tokens("::: callout variant=warning\nBody\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: callout variant=warning\nBody\n:::");
+    }
+
+    #[test]
+    fn directive_card_argument_is_literal() {
+        let tokens = parse_tokens("::: card extra\nBody\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: card extra\nBody\n:::");
+    }
+
+    #[test]
+    fn directive_unclosed_card_is_literal() {
+        let tokens = parse_tokens("::: card\nBody\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: card\nBody");
+    }
+
+    #[test]
+    fn directive_nested_container_makes_the_outer_block_literal() {
+        let tokens = parse_tokens("::: card\n::: callout\nBody\n:::\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: card\n::: callout\nBody\n:::\n:::");
+        assert!(
+            !types(&tokens).contains(&"card") && !types(&tokens).contains(&"callout"),
+            "a nested opener must not promote either container"
+        );
+    }
+
+    #[test]
+    fn directive_card_body_fence_with_marker_does_not_close_the_card() {
+        let tokens = parse_tokens("::: card\n```\n:::\n```\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["card"]);
+        let card = &tokens[0];
+        assert_eq!(types(&card.children), vec!["fence"]);
+        assert_eq!(card.children[0].content, ":::\n");
+        assert_eq!((card.children[0].line, card.children[0].column), (2, 1));
     }
 
     #[test]
