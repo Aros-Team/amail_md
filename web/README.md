@@ -137,24 +137,58 @@ Both bank samples share the slate palette, Tahoma body and Verdana headings
 above, and each sets `h1_size: "28px"`, `border_radius: "10px"` and a narrow
 `content_width` so the transactional copy reads as a clean bank email instead of
 a terminal or a spreadsheet. They follow the structure of a real bank email: a
-small logo lockup at the top, one clear event, minimal sensitive data, a single
-primary action and a contact/legal footer. They also share the fictional
-**Northstar Bank** identity described below.
+small transparent wordmark at the top, one clear event, minimal sensitive data,
+a single primary action and a contact/legal footer. They also share the
+fictional **Northstar Bank** identity described below.
+
+Both layouts use the `card` and `callout` containers instead of bare tables and
+blockquotes. A `card` is a rounded, bordered surface (1px `border_color`,
+`content_radius` and `content_padding`) and a `callout` is a tinted notice with
+a 4px semantic left border: `warning` is `#FFFBEB`/`#B45309` and `info` is
+`#EFF6FF`/`#2563EB`.
 
 - **`banking-code`** — light and code-first, never monospace body copy. A short
-  verification-code title and one-sentence intro lead into a one-column table
-  whose centered header cell holds the code (`| **482 913** |` with a `:---:`
-  separator). The theme's table header background, border and cell padding turn
-  that header into a rounded code box; there is no fenced code block. An expiry
-  line, a plain `> Security check: …` callout (`#EFF6FF` with a `#1D4ED8` left
-  border), a support line, a divider and the shared footer close the email.
+  `# Your sign-in code` title and one-sentence intro lead into a `::: card`
+  that groups the one-column code table (centered `**482 913**` header cell)
+  with the expiry line. A `::: callout warning` with the plain security copy
+  follows, then a support line, a divider and the shared footer; there is no
+  fenced code block and no blockquote.
+
+  ```markdown
+  ::: card
+  | **482 913** |
+  | :---: |
+
+  The code expires in 10 minutes and works only once.
+  :::
+
+  ::: callout warning
+  Security check: our team will never call or message you asking for this code.
+  If you didn't try to sign in, ignore this email and change your password.
+  :::
+  ```
+
 - **`bank-statement`** — a **notification**, not a transaction dump. It opens
-  with the small logo, a `# Your February statement is ready` heading and one
-  sentence pointing to online banking. A three-column summary table
-  (`Account | Statement period | Closing balance`) carries the account, the
-  period and the closing balance, then a single emerald `View statement` button
-  is the only action. A short security note, a divider and the shared footer
-  close the email; the individual transactions stay in the statement itself.
+  with the transparent wordmark, a `# Your February statement` heading and one
+  sentence pointing to online banking. A `::: card` wraps the three-column
+  summary table (`Account | Statement period | Closing balance`, with the
+  closing balance right-aligned), then a single emerald `View statement`
+  button is the only action. A `::: callout info` carries the
+  “If you see an entry you don't recognize…” note, and a divider plus the shared
+  footer close the email; the individual transactions stay in the statement
+  itself.
+
+  ```markdown
+  ::: card
+  | Account | Statement period | Closing balance |
+  | :--- | :--- | ---: |
+  | Checking •••• 4242 | 1–29 Feb 2026 | **$4,905.20** |
+  :::
+
+  ::: callout info
+  If you see an entry you don't recognize, contact support through the app.
+  :::
+  ```
 
 The shared footer is the same on both messages:
 
@@ -170,11 +204,12 @@ transactional email can keep a consistent brand without a real logo or
 trademark.
 
 - The logo is a self-hosted PNG, `web/public/images/northstar-logo.png`
-  (1100×160, RGBA): a navy `#0B1B33` rounded lockup on a transparent canvas with
-  the gold `#C8A24A` compass mark, the white `NORTHSTAR` wordmark and a spaced
-  gold `BANK` line. The navy block fills the left `640×160`; the rest of the
-  canvas is transparent, so at the email's ~550px render width the visible
-  lockup reads as a small ~320×80 header mark instead of a full-width banner.
+  (1100×160, RGBA) on a **fully transparent canvas**: a gold `#C8A24A`
+  compass/star mark, the navy `#0B1B33` `NORTHSTAR` wordmark and a spaced gold
+  `BANK` line. There is no background block or banner; only the mark and type
+  are painted. The visible lockup sits at the left of the canvas (about 600px of
+  the 1100px width), so it renders roughly 250–300px wide when the message is
+  shown at ~550px.
 - Both bank samples open with it, before the `h1`:
   `![Northstar Bank](images/northstar-logo.png)`. The source is relative and
   resolved through `resources-origin: "/amail_md/"` to
@@ -192,8 +227,8 @@ references it with a relative path (`images/newsletter.jpg`) and sets
 `resources-origin: "/amail_md/"` in its frontmatter, so the library rewrites the
 `src` to `/amail_md/images/newsletter.jpg` to match the GitHub Pages base.
 `account-activation` reuses the former onboarding photo. The two bank samples
-show the self-hosted Northstar Bank logo lockup instead of a hero, and `invoice`
-is the only utility layout with no image. `banking-code` and `bank-statement`
+show the self-hosted Northstar Bank transparent wordmark instead of a hero, and
+`invoice` is the only utility layout with no image. `banking-code` and `bank-statement`
 set `resources-origin: "/amail_md/"` so their logo resolves to
 `/amail_md/images/northstar-logo.png`; `invoice` sets no origin.
 
@@ -244,9 +279,9 @@ and heading stacks.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `newsletter` | Marketing — editorial digest | Hero, two-column "What shipped", pull quote, metrics table, CTA, footer note | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | `images/newsletter.jpg` (office desks) |
 | `account-activation` | Utility — activation | Hero, single centered column, intro, activate CTA, fallback link, expiry note; no columns, no table | `#F4F7FB` | `#0F1B2D` | `#2563EB` | Verdana body, Palatino headings | `images/account-activation.jpg` (team at a laptop) |
-| `banking-code` | Utility — one-time code | Light theme, Northstar Bank logo lockup, verification-code heading, one-sentence intro, centered one-column code-box table, expiry, blockquote security warning, support line, contact/legal footer; no columns | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | `images/northstar-logo.png` (brand lockup) |
+| `banking-code` | Utility — one-time code | Light theme, transparent Northstar wordmark, short sign-in-code heading, one-sentence intro, `::: card` code box plus expiry, `::: callout warning` security copy, support line, contact/legal footer; no columns, no blockquote | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | `images/northstar-logo.png` (transparent wordmark) |
 | `invoice` | Utility — invoice | Invoice number, two-column Bill to / Payment, line-item table with right-aligned amounts, total row, Paid note, download button; no image | `#FFFFFF` | `#111827` | `#B45309` | Courier New body, Verdana headings | None |
-| `bank-statement` | Utility — statement notification | Northstar Bank logo lockup, statement-ready heading, three-column summary table (account, period, closing balance), one View statement button, security note, contact/legal footer; no transactions table, no columns | `#F1F5F9` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | `images/northstar-logo.png` (brand lockup) |
+| `bank-statement` | Utility — statement notification | Transparent Northstar wordmark, short February-statement heading, `::: card` three-column summary table (account, period, closing balance), one View statement button, `::: callout info` security note, contact/legal footer; no transactions table, no columns | `#F1F5F9` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | `images/northstar-logo.png` (transparent wordmark) |
 | `password-reset` | Utility — security | Hero, reset button, expiry note, divider, safety note, support link; no columns, no table | `#F5F5F4` | `#1C1917` | `#65A30D` | Tahoma body, Lucida h1 | `images/password-reset.jpg` (padlock) |
 | `event-invite` | Marketing — invitation | Hero, When/Where columns, agenda table, RSVP button, closing note | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Palatino body, Times h1 | `images/event-invite.jpg` (event stage) |
 | `product-launch` | Marketing — launch | Hero, benefit columns, feature table, quote, primary and secondary CTAs | `#F7F4EE` | `#1F2A24` | `#E76F51` | Trebuchet body, Arial Black h1 | `images/product-launch.jpg` (bright workspace) |
@@ -254,10 +289,11 @@ and heading stacks.
 | `math` | Technical — reference | Inline and display math as email-safe HTML | `#FFFFFF` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | None |
 
 The **utility** layouts are the point of the gallery: `account-activation` is a
-single centered column, `banking-code` is a light code-first message with a
-centered code-box table, `invoice` is a two-column data table, `bank-statement`
-is a statement notification with a summary table and one action, and
-`password-reset` is a minimal security note. The **marketing** samples (`newsletter`, `event-invite`,
+single centered column, `banking-code` is a light code-first message with its
+code box and expiry inside a `card` and a warning `callout`, `invoice` is a
+two-column data table, `bank-statement` is a statement notification with a
+`card` summary table, an info `callout` and one action, and `password-reset` is
+a minimal security note. The **marketing** samples (`newsletter`, `event-invite`,
 `product-launch`) keep the hero-plus-columns structure, and the **technical**
 references (`gfm-showcase`, `math`) tour the renderer primitives.
 
@@ -267,9 +303,9 @@ keep the default dark button text for contrast.
 
 The demo shows the real email elements, not approximations. The hero samples
 open with a self-hosted image under `web/public/images/` and combine working
-`::: columns` / `::: column` layouts, `::: spacer` blocks, GFM tables, quotes,
-fenced code and buttons; the data-table utilities show right-aligned amounts
-without any image. `gfm-showcase` keeps the neutral technical tour and `math`
+`::: columns` / `::: column` layouts, `::: spacer`, `::: card`, `::: callout`
+blocks, GFM tables, quotes, fenced code and buttons; the data-table utilities
+show right-aligned amounts without any image. `gfm-showcase` keeps the neutral technical tour and `math`
 renders inline and display math as HTML with no images or external assets (see
 [`docs/email-structure.md`](../docs/email-structure.md) and
 [`docs/math.md`](../docs/math.md)). The committed fixture is always regenerated

@@ -17,17 +17,21 @@ resources-origin: "/amail_md/"
 
 ![Northstar Bank](images/northstar-logo.png)
 
-# Your February statement is ready
+# Your February statement
 
 Your statement for 1–29 February 2026 is now available in online banking.
 
+::: card
 | Account | Statement period | Closing balance |
 | :--- | :--- | ---: |
 | Checking •••• 4242 | 1–29 Feb 2026 | **$4,905.20** |
+:::
 
 [View statement](https://example.com/statements/2026-02){.button color="#FFFFFF"}
 
+::: callout info
 If you see an entry you don't recognize, contact support through the app.
+:::
 
 ---
 

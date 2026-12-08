@@ -6,6 +6,7 @@ import json
 import re
 import struct
 import sys
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -69,7 +70,6 @@ TABLE_SAMPLE_IDS = (
 
 QUOTE_SAMPLE_IDS = (
     "newsletter",
-    "banking-code",
     "product-launch",
     "gfm-showcase",
 )
@@ -115,6 +115,27 @@ BANK_LOGO_SAMPLE_IDS = ("banking-code", "bank-statement")
 BANK_LOGO_PATH = IMAGES_DIR / Path(BANK_LOGO).name
 
 BANK_LOGO_DIMENSIONS = (1100, 160)
+
+# Card sections compile to the same bordered, rounded, padded cell as the
+# Theme v2 content card. Two occurrences mean the outer card plus the directive.
+BANK_CARD_STYLE = (
+    "border:1px solid #E2E8F0;border-radius:12px;"
+    "direction:ltr;font-size:0px;padding:32px;"
+)
+
+BANK_CALLOUT_WARNING = (
+    "background:#FFFBEB;background-color:#FFFBEB",
+    "border-left:4px solid #B45309",
+)
+
+BANK_CALLOUT_INFO = (
+    "background:#EFF6FF;background-color:#EFF6FF",
+    "border-left:4px solid #2563EB",
+)
+
+BANKING_CODE_HEADING = "Your sign-in code"
+
+BANK_STATEMENT_HEADING = "Your February statement"
 
 # PNG color-type byte value for a truecolour image with an alpha channel.
 PNG_COLOR_TYPE_RGBA = 6
@@ -252,8 +273,6 @@ BANKING_LIGHT_TOKENS = {
     "muted_color": "#64748B",
     "border_color": "#E2E8F0",
     "code_background": "#F1F5F9",
-    "quote_background": "#EFF6FF",
-    "quote_border_color": "#1D4ED8",
     "h1_size": "28px",
     "border_radius": "10px",
     "content_width": "560px",
@@ -284,6 +303,68 @@ def _sample_by_id(sample_id: str) -> dict[str, Any]:
 def _committed_payload() -> dict[str, Any]:
     """Return the committed fixture payload."""
     return json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+
+
+def _decode_rgba_png(
+    path: Path,
+) -> tuple[int, int, list[list[tuple[int, int, int, int]]]]:
+    """Decode a non-interlaced 8-bit RGBA PNG into rows of RGBA tuples."""
+    data = path.read_bytes()
+    width, height = struct.unpack(">II", data[16:24])
+    assert data[24] == 8, "expected 8-bit depth"
+    assert data[25] == PNG_COLOR_TYPE_RGBA, "expected an RGBA canvas"
+    pos = 8
+    idat = b""
+    while pos < len(data):
+        length = struct.unpack(">I", data[pos : pos + 4])[0]
+        chunk_type = data[pos + 4 : pos + 8]
+        chunk = data[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if chunk_type == b"IDAT":
+            idat += chunk
+    raw = zlib.decompress(idat)
+    stride = width * 4
+    previous = bytearray(stride)
+    rows: list[list[tuple[int, int, int, int]]] = []
+    offset = 0
+    for _ in range(height):
+        filter_type = raw[offset]
+        offset += 1
+        line = bytearray(raw[offset : offset + stride])
+        offset += stride
+        for index in range(stride):
+            left = line[index - 4] if index >= 4 else 0
+            up = previous[index]
+            up_left = previous[index - 4] if index >= 4 else 0
+            if filter_type == 1:
+                line[index] = (line[index] + left) & 0xFF
+            elif filter_type == 2:
+                line[index] = (line[index] + up) & 0xFF
+            elif filter_type == 3:
+                line[index] = (line[index] + (left + up) // 2) & 0xFF
+            elif filter_type == 4:
+                line[index] = (line[index] + _paeth_predictor(left, up, up_left)) & 0xFF
+        rows.append(
+            [
+                tuple(line[x * 4 : x * 4 + 4])  # type: ignore[misc]
+                for x in range(width)
+            ]
+        )
+        previous = line
+    return width, height, rows
+
+
+def _paeth_predictor(left: int, up: int, up_left: int) -> int:
+    """Return the PNG Paeth predictor for one byte."""
+    estimate = left + up - up_left
+    distance_left = abs(estimate - left)
+    distance_up = abs(estimate - up)
+    distance_up_left = abs(estimate - up_left)
+    if distance_left <= distance_up and distance_left <= distance_up_left:
+        return left
+    if distance_up <= distance_up_left:
+        return up
+    return up_left
 
 
 def _rendered_image_tags(sample_id: str) -> list[str]:
@@ -374,22 +455,37 @@ def test_banking_code_sets_the_light_bank_tokens() -> None:
         assert meta[key] == value, key
 
 
-def test_banking_code_renders_the_heading_in_dark_ink() -> None:
-    """The h1 uses the slate heading ink and the compact 28px size."""
+def test_banking_code_renders_the_short_heading_in_dark_ink() -> None:
+    """The short h1 uses the slate heading ink and the compact 28px size."""
     html = _sample_by_id("banking-code")["html"]
     heading = (
         "font-size:28px;font-weight:bold;line-height:1.25;"
         "text-align:left;color:#0F172A;"
     )
     assert heading in html
-    assert ">Your verification code</h1>" in html
+    assert f">{BANKING_CODE_HEADING}</h1>" in html
 
 
-def test_banking_code_renders_the_security_callout_on_light_surfaces() -> None:
-    """The blockquote is painted #EFF6FF with a #1D4ED8 left border."""
+def test_banking_code_wraps_the_code_box_and_expiry_in_a_card() -> None:
+    """A card section encloses the code table and the expiry line."""
     html = _sample_by_id("banking-code")["html"]
-    assert "background:#EFF6FF;border-left:4px solid #1D4ED8;" in html
+    assert html.count(BANK_CARD_STYLE) == 2
+    card_outer = html.index(BANK_CARD_STYLE)
+    card_inner = html.index(BANK_CARD_STYLE, card_outer + 1)
+    code = html.index("<strong>482 913</strong>")
+    expiry = html.index("The code expires in 10 minutes")
+    assert card_outer < card_inner < code < expiry
+
+
+def test_banking_code_renders_the_warning_callout_not_a_blockquote() -> None:
+    """The security copy is a #FFFBEB warning callout with a #B45309 border."""
+    html = _sample_by_id("banking-code")["html"]
+    background, border = BANK_CALLOUT_WARNING
+    assert background in html
+    assert border in html
+    assert html.index(border) < html.index("Security check:")
     assert "Security check:" in html
+    assert "<blockquote" not in html
 
 
 def test_invoice_heading_uses_the_compact_h1_size() -> None:
@@ -473,6 +569,29 @@ def test_northstar_logo_exists_on_disk_as_rgba_with_dimensions() -> None:
     assert (width, height) == BANK_LOGO_DIMENSIONS
     assert data[24] == 8, "expected 8-bit depth"
     assert data[25] == PNG_COLOR_TYPE_RGBA, "expected an RGBA canvas"
+
+
+def test_northstar_logo_has_transparent_edges_and_no_background_box() -> None:
+    """The wordmark sits on a transparent canvas, never a navy banner block."""
+    width, height, rows = _decode_rgba_png(BANK_LOGO_PATH)
+    assert (width, height) == BANK_LOGO_DIMENSIONS
+    corners = (
+        (0, 0),
+        (width - 1, 0),
+        (0, height - 1),
+        (width - 1, height - 1),
+    )
+    for x, y in corners:
+        assert rows[y][x][3] == 0, (x, y)
+    # The old banner filled the left 640x160; the new mark leaves these gaps empty.
+    for x, y in ((300, 20), (900, 80), (650, 120)):
+        assert rows[y][x][3] == 0, (x, y)
+    opaque = sum(1 for row in rows for rgba in row if rgba[3] > 0)
+    assert opaque > 3000
+    assert opaque < width * height * 0.25
+    colors = {rgba[:3] for row in rows for rgba in row if rgba[3] == 255}
+    assert (0x0B, 0x1B, 0x33) in colors, "navy NORTHSTAR wordmark"
+    assert (0xC8, 0xA2, 0x4A) in colors, "gold mark and BANK line"
 
 
 def test_northstar_banner_is_gone() -> None:
@@ -596,13 +715,16 @@ def test_bank_statement_is_a_notification_not_a_transaction_dump() -> None:
     """The statement shows one summary table and one CTA, never transactions."""
     sample = _sample_by_id("bank-statement")
     html = sample["html"]
+    assert f">{BANK_STATEMENT_HEADING}</h1>" in html
     assert "mj-column-per-50" not in html
     assert ">Account</th>" in html
     assert ">Statement period</th>" in html
     assert ">Closing balance</th>" in html
+    assert 'text-align:right">Closing balance</th>' in html
     assert ">Checking •••• 4242</td>" in html
     assert ">1\u201329 Feb 2026</td>" in html
-    assert "<strong>$4,905.20</strong>" in html
+    assert "<strong>$4,905.20</strong></td>" in html
+    assert 'text-align:right"><strong>$4,905.20</strong></td>' in html
     assert _button_pattern("View statement").search(html)
     assert len(re.findall(r"<a [^>]*padding:14px", html)) == 1
     assert ">Transactions</h2>" not in html
@@ -611,6 +733,21 @@ def test_bank_statement_is_a_notification_not_a_transaction_dump() -> None:
     assert ">Grocery market</td>" not in html
     assert ">Payroll deposit</td>" not in html
     assert _image_tag_with_src("bank-statement", BANK_LOGO_SRC) is not None
+
+
+def test_bank_statement_wraps_the_summary_in_a_card_with_an_info_callout() -> None:
+    """A card encloses the summary table and an info callout follows the CTA."""
+    html = _sample_by_id("bank-statement")["html"]
+    assert html.count(BANK_CARD_STYLE) == 2
+    card_outer = html.index(BANK_CARD_STYLE)
+    card_inner = html.index(BANK_CARD_STYLE, card_outer + 1)
+    assert card_outer < card_inner < html.index(">Account</th>")
+    background, border = BANK_CALLOUT_INFO
+    assert background in html
+    assert border in html
+    assert html.index(">Closing balance</th>") < html.index(border)
+    assert "If you see an entry you don't recognize" in html
+    assert "<blockquote" not in html
 
 
 def test_bank_statement_sets_the_light_bank_tokens() -> None:
@@ -683,6 +820,8 @@ def test_no_sample_renders_a_literal_container_block() -> None:
         assert "<p>::: spacer" not in html, sample["id"]
         assert "<p>::: columns" not in html, sample["id"]
         assert "<p>::: column" not in html, sample["id"]
+        assert "<p>::: card" not in html, sample["id"]
+        assert "<p>::: callout" not in html, sample["id"]
 
 
 def test_directive_samples_author_real_columns_and_spacer() -> None:

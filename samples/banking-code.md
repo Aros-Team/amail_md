@@ -9,8 +9,6 @@ heading_color: "#0F172A"
 muted_color: "#64748B"
 border_color: "#E2E8F0"
 accent_color: "#1D4ED8"
-quote_background: "#EFF6FF"
-quote_border_color: "#1D4ED8"
 code_background: "#F1F5F9"
 h1_size: "28px"
 border_radius: "10px"
@@ -20,17 +18,21 @@ resources-origin: "/amail_md/"
 
 ![Northstar Bank](images/northstar-logo.png)
 
-# Your verification code
+# Your sign-in code
 
 Enter this one-time code to finish signing in to your account.
 
+::: card
 | **482 913** |
 | :---: |
 
 The code expires in 10 minutes and works only once.
+:::
 
-> Security check: our team will never call or message you asking for this code.
-> If you didn't try to sign in, ignore this email and change your password.
+::: callout warning
+Security check: our team will never call or message you asking for this code.
+If you didn't try to sign in, ignore this email and change your password.
+:::
 
 Need help? [Contact support](https://example.com/support) from the app or the
 website.
