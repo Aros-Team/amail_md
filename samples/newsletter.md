@@ -47,6 +47,18 @@ A short monthly digest for people who build *calm*, useful products.
 
 A faster renderer now turns most documents around in under a third of the time.
 
+## Open rate trend
+
+::: sparkline
+- 42
+- 45
+- 44
+- 48
+- 51
+- 49
+- 54
+:::
+
 [Read the changelog](https://example.com/changelog){.button color="#FFFFFF"}
 
 ---

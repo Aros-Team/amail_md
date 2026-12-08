@@ -175,10 +175,13 @@ blockquotes. A `card` is a rounded, bordered surface (1px `border_color`,
   account/period line (`Checking •••• 4242 · 1–29 February 2026`). Three
   `::: kpis` tiles summarise the money at a glance: the available balance, the
   money in and the money out. The 24px values stay on one line, so
-  `$4,905.20` fits its tile. A single bank-blue `View statement` button is the
-  only action. A `::: callout info` carries the “If you see an entry you don't
-  recognize…” note, and a divider plus the shared footer close the email; the
-  individual transactions stay in the statement itself.
+  `$4,905.20` fits its tile. A `## Spending by category` section follows with a
+  `::: chart` of four categories (groceries, dining, transport, shopping),
+  rendered as proportional accent bars in an email-safe table with no image or
+  SVG. A single bank-blue `View statement` button is the only action. A
+  `::: callout info` carries the “If you see an entry you don't recognize…”
+  note, and a divider plus the shared footer close the email; the individual
+  transactions stay in the statement itself.
 
   ```markdown
   Checking •••• 4242 · 1–29 February 2026
@@ -187,6 +190,15 @@ blockquotes. A `card` is a rounded, bordered surface (1px `border_color`,
   - Available balance: $4,905.20
   - Money in: $3,120.00
   - Money out: $1,840.35
+  :::
+
+  ## Spending by category
+
+  ::: chart
+  - Groceries: 420
+  - Dining: 260
+  - Transport: 180
+  - Shopping: 340
   :::
 
   [View statement](https://example.com/statements/2026-02){.button color="#FFFFFF"}
@@ -283,11 +295,11 @@ and heading stacks.
 
 | Sample | Type | Structure | Page background | Ink | Accent | Fonts | Hero image |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `newsletter` | Marketing — editorial digest | Hero, two-column "What shipped", pull quote, metrics table, CTA, footer note | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | `images/newsletter.jpg` (office desks) |
+| `newsletter` | Marketing — editorial digest | Hero, two-column "What shipped", pull quote, metrics table, `## Open rate trend` `::: sparkline`, CTA, footer note | `#FAFAF8` | `#151A1A` | `#0F766E` | Georgia body, h1 and h2 | `images/newsletter.jpg` (office desks) |
 | `account-activation` | Utility — activation | Hero, single centered column, intro, `::: steps` tracker (account created → verify email → profile → write), Verify email CTA, fallback link, expiry note; no columns, no table | `#F4F7FB` | `#0F1B2D` | `#2563EB` | Verdana body, Palatino headings | `images/account-activation.jpg` (team at a laptop) |
 | `banking-code` | Utility — one-time code | Light theme, transparent Northstar wordmark, short sign-in-code heading, one-sentence intro, `::: card` code box plus expiry, `::: callout warning` security copy, support line, contact/legal footer; no columns, no blockquote | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | `images/northstar-logo.png` (transparent wordmark) |
 | `invoice` | Utility — invoice | Invoice number, two-column Bill to / Payment, line-item table with right-aligned amounts, total row, Paid note, download button; no image | `#FFFFFF` | `#111827` | `#B45309` | Courier New body, Verdana headings | None |
-| `bank-statement` | Utility — statement notification | Transparent Northstar wordmark, short February-statement heading, account/period line, three `::: kpis` tiles (available balance, money in, money out), one View statement button, `::: callout info` security note, contact/legal footer; no summary table, no transactions table, no columns | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | `images/northstar-logo.png` (transparent wordmark) |
+| `bank-statement` | Utility — statement notification | Transparent Northstar wordmark, short February-statement heading, account/period line, three `::: kpis` tiles (available balance, money in, money out), `## Spending by category` `::: chart`, one View statement button, `::: callout info` security note, contact/legal footer; no summary table, no transactions table, no columns | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | `images/northstar-logo.png` (transparent wordmark) |
 | `password-reset` | Utility — security | Hero, reset button, expiry note, divider, safety note, support link; no columns, no table | `#F5F5F4` | `#1C1917` | `#65A30D` | Tahoma body, Lucida h1 | `images/password-reset.jpg` (padlock) |
 | `event-invite` | Marketing — invitation | Hero, When/Where columns, agenda table, RSVP button, closing note | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Palatino body, Times h1 | `images/event-invite.jpg` (event stage) |
 | `product-launch` | Marketing — launch | Hero, benefit columns, feature table, testimonial quote, `::: rating 5` five-star block, primary and secondary CTAs | `#F7F4EE` | `#1F2A24` | `#E76F51` | Trebuchet body, Arial Black h1 | `images/product-launch.jpg` (bright workspace) |
@@ -311,7 +323,8 @@ keep the default dark button text for contrast.
 The demo shows the real email elements, not approximations. The hero samples
 open with a self-hosted image under `web/public/images/` and combine working
 `::: columns` / `::: column` layouts, `::: spacer`, `::: card`, `::: callout`
-blocks, `::: kpis` tiles, `::: steps` trackers, `::: rating` stars, GFM tables,
+blocks, `::: kpis` tiles, `::: chart` bars, `::: sparkline` trends,
+`::: steps` trackers, `::: rating` stars, GFM tables,
 quotes, fenced code and buttons; the data-table utilities show right-aligned
 amounts without any image. `gfm-showcase` keeps the neutral technical tour and
 `math` renders inline and display math as HTML with no images or external assets

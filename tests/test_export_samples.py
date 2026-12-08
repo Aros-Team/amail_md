@@ -156,6 +156,30 @@ BANK_STATEMENT_KPIS = (
     ("Money out", "$1,840.35"),
 )
 
+# The spending chart follows the KPI tiles: label, value and the bar width as a
+# percentage of the series maximum (420).
+BANK_STATEMENT_CHART = (
+    ("Groceries", "420", "100%"),
+    ("Dining", "260", "61.9%"),
+    ("Transport", "180", "42.86%"),
+    ("Shopping", "340", "80.95%"),
+)
+
+# Rendered plaintext lines: round(value / max * 10) blocks, at least one.
+BANK_STATEMENT_CHART_BARS = (
+    "Groceries: ██████████ 420",
+    "Dining: ██████ 260",
+    "Transport: ████ 180",
+    "Shopping: ████████ 340",
+)
+
+# Sparkline series 42, 45, 44, 48, 51, 49, 54 normalized over eight levels.
+NEWSLETTER_SPARKLINE_GLYPHS = "▁▃▂▅▆▅█"
+
+NEWSLETTER_SPARKLINE_ARIA = "Sparkline of 42, 45, 44, 48, 51, 49, 54; range 42 to 54"
+
+NEWSLETTER_SPARKLINE_RANGE = "42\u201354"
+
 ACCOUNT_ACTIVATION_STEPS = (
     "Account created",
     "Verify your email",
@@ -763,10 +787,11 @@ def test_bank_statement_is_a_notification_not_a_transaction_dump() -> None:
     assert BANK_STATEMENT_ACCOUNT_LINE in html
     # Three KPI tiles replace the old summary table.
     assert html.count(BANK_STATEMENT_KPI_VALUE_STYLE) == 3
-    assert (
-        html.count("background:#F9FAFB;border:1px solid #E2E8F0;border-radius:10px;")
-        == 3
-    )
+    kpi_region = html[
+        html.index(BANK_STATEMENT_ACCOUNT_LINE) : html.index("Spending by category")
+    ]
+    tile_style = "background:#F9FAFB;border:1px solid #E2E8F0;border-radius:10px;"
+    assert kpi_region.count(tile_style) == 3
     assert html.count("border-radius:10px;padding:12px;") == 3
     for label, value in BANK_STATEMENT_KPIS:
         assert f">{label}</div>" in html, label
@@ -806,6 +831,75 @@ def test_bank_statement_sets_the_light_bank_tokens() -> None:
     meta = _sample_by_id("bank-statement")["meta"]
     for key, value in BANK_STATEMENT_TOKENS.items():
         assert meta[key] == value, key
+
+
+def test_bank_statement_chart_renders_proportional_category_bars() -> None:
+    """The spending section renders four accent bars scaled to the maximum."""
+    html = _sample_by_id("bank-statement")["html"]
+    assert ">Spending by category</h2>" in html
+    chart_html = html[html.index("Spending by category") : html.index("View statement")]
+    # The outer table and the four bars share the same border-collapse style.
+    bar_widths = re.findall(r"border-collapse:collapse;width:([0-9.]+%)", chart_html)
+    assert bar_widths[0] == "100%"
+    assert bar_widths[1:] == [width for _, _, width in BANK_STATEMENT_CHART]
+    assert chart_html.count("background:#1D4ED8;height:10px") == 4
+    labels = [label for label, _, _ in BANK_STATEMENT_CHART]
+    positions = [chart_html.index(f">{label}</td>") for label in labels]
+    assert positions == sorted(positions)
+    for label, value, _ in BANK_STATEMENT_CHART:
+        assert f">{label}</td>" in chart_html, label
+        assert f">{value}</td>" in chart_html, value
+    # The chart is an HTML table, never an image or SVG.
+    assert "<img" not in chart_html
+    assert "<svg" not in chart_html
+
+
+def test_bank_statement_chart_plaintext_draws_proportional_blocks() -> None:
+    """The statement plaintext repeats the chart with proportional block bars."""
+    text = _sample_by_id("bank-statement")["text"]
+    assert "Spending by category" in text
+    for line in BANK_STATEMENT_CHART_BARS:
+        assert line in text, line
+
+
+def test_newsletter_sparkline_renders_glyphs_range_and_accessible_text() -> None:
+    """The trend renders the normalized glyphs, the range and an aria label."""
+    html = _sample_by_id("newsletter")["html"]
+    assert ">Open rate trend</h2>" in html
+    assert NEWSLETTER_SPARKLINE_GLYPHS in html
+    assert f'role="img" aria-label="{NEWSLETTER_SPARKLINE_ARIA}"' in html
+    assert f">{NEWSLETTER_SPARKLINE_RANGE}</span>" in html
+    assert html.index("This month by the numbers") < html.index("Open rate trend")
+    assert html.index("Open rate trend") < html.index("Read the changelog")
+    # The sparkline is glyphs, never an image, SVG or canvas.
+    assert "<svg" not in html
+    assert "<canvas" not in html
+
+
+def test_newsletter_sparkline_plaintext_matches_the_html_glyphs() -> None:
+    """The newsletter plaintext carries the same glyph run plus the range."""
+    text = _sample_by_id("newsletter")["text"]
+    assert f"{NEWSLETTER_SPARKLINE_GLYPHS} {NEWSLETTER_SPARKLINE_RANGE}" in text
+
+
+def test_chart_and_sparkline_samples_render_clean_without_assets_or_markers() -> None:
+    """Both demo samples lint clean and leak no ``:::`` or vector chart asset."""
+    for sample_id in ("bank-statement", "newsletter"):
+        sample = _sample_by_id(sample_id)
+        assert sample["warnings"] == [], sample_id
+        assert ":::" not in sample["html"], sample_id
+        assert ":::" not in sample["text"], sample_id
+        assert "<svg" not in sample["html"], sample_id
+        assert "<canvas" not in sample["html"], sample_id
+
+
+def test_committed_fixture_includes_the_chart_and_sparkline() -> None:
+    """The committed fixture carries the new chart labels and sparkline glyphs."""
+    samples = {sample["id"]: sample for sample in _committed_payload()["samples"]}
+    bank_html = samples["bank-statement"]["html"]
+    for label, _, _ in BANK_STATEMENT_CHART:
+        assert f">{label}</td>" in bank_html, label
+    assert NEWSLETTER_SPARKLINE_GLYPHS in samples["newsletter"]["html"]
 
 
 def test_product_launch_renders_image_columns_and_a_table() -> None:

@@ -29,6 +29,15 @@ Checking •••• 4242 · 1–29 February 2026
 - Money out: $1,840.35
 :::
 
+## Spending by category
+
+::: chart
+- Groceries: 420
+- Dining: 260
+- Transport: 180
+- Shopping: 340
+:::
+
 [View statement](https://example.com/statements/2026-02){.button color="#FFFFFF"}
 
 ::: callout info
