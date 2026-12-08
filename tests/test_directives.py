@@ -757,6 +757,201 @@ class TestDataPositionsAndFences:
         assert (fence.line, fence.column) == (2, 1)
 
 
+class TestChartDirective:
+    """``chart`` tokens carry the parsed body list with authored positions."""
+
+    def test_chart_emits_atomic_token_with_plain_list_children(self) -> None:
+        """A minimal chart is one atomic token whose body is a plain list."""
+        source = "::: chart\n- Groceries: 420\n- Dining: 260\n:::\n"
+
+        tokens = parse(source)
+
+        assert types(tokens) == ["chart"]
+        chart = tokens[0]
+        assert (chart.nesting, chart.tag, chart.info, chart.content) == (
+            0,
+            "",
+            "",
+            "",
+        )
+        assert chart.attrs == {}
+        assert (chart.line, chart.column) == (1, 1)
+        assert types(chart.children) == [
+            "bullet_list_open",
+            "list_item_open",
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+            "list_item_close",
+            "list_item_open",
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+            "list_item_close",
+            "bullet_list_close",
+        ]
+        assert (chart.children[0].line, chart.children[0].column) == (2, 1)
+        assert chart.children[3].content == "Groceries: 420"
+        assert (chart.children[6].line, chart.children[6].column) == (3, 1)
+        assert chart.children[8].content == "Dining: 260"
+
+    def test_chart_accepts_an_ordered_list_body(self) -> None:
+        """The contract allows an ordered list as a chart body."""
+        chart = parse("::: chart\n1. A: 1\n2. B: 2\n:::\n")[0]
+
+        assert chart.children[0].type == "ordered_list_open"
+        assert chart.children[3].content == "A: 1"
+        assert chart.children[8].content == "B: 2"
+
+    def test_chart_leaves_item_validation_to_the_builder(self) -> None:
+        """A structurally valid chart body reaches the builder unvalidated."""
+        chart = parse("::: chart\n- Debt: -20\n:::\n")[0]
+
+        assert chart.children[3].content == "Debt: -20"
+
+
+class TestSparklineDirective:
+    """``sparkline`` tokens carry the parsed body list with authored positions."""
+
+    def test_sparkline_emits_atomic_token_with_plain_list_children(self) -> None:
+        """A minimal sparkline is one atomic token whose body is a plain list."""
+        tokens = parse("::: sparkline\n- 12\n- 18\n:::\n")
+
+        assert types(tokens) == ["sparkline"]
+        sparkline = tokens[0]
+        assert (
+            sparkline.nesting,
+            sparkline.tag,
+            sparkline.info,
+            sparkline.content,
+        ) == (
+            0,
+            "",
+            "",
+            "",
+        )
+        assert sparkline.attrs == {}
+        assert (sparkline.line, sparkline.column) == (1, 1)
+        assert sparkline.children[0].type == "bullet_list_open"
+        assert (sparkline.children[0].line, sparkline.children[0].column) == (2, 1)
+        assert sparkline.children[3].content == "12"
+        assert (sparkline.children[6].line, sparkline.children[6].column) == (3, 1)
+        assert sparkline.children[8].content == "18"
+
+    def test_sparkline_leaves_item_validation_to_the_builder(self) -> None:
+        """A structurally valid sparkline body reaches the builder unvalidated."""
+        sparkline = parse("::: sparkline\n- high\n:::\n")[0]
+
+        assert sparkline.children[3].content == "high"
+
+
+class TestChartSparklineFallback:
+    """Malformed or nested ``chart``/``sparkline`` blocks stay literal."""
+
+    def test_chart_argument_keeps_the_block_literal(self) -> None:
+        """``chart`` takes no argument; extra text makes the opener malformed."""
+        tokens = parse("::: chart color=red\n- A: 1\n:::\n")
+
+        assert "chart" not in types(tokens)
+        assert inline_contents(tokens) == ["::: chart color=red", "A: 1\n:::"]
+
+    def test_sparkline_argument_keeps_the_block_literal(self) -> None:
+        """``sparkline`` takes no argument; extra text is malformed."""
+        tokens = parse("::: sparkline height=40\n- 12\n:::\n")
+
+        assert "sparkline" not in types(tokens)
+        assert inline_contents(tokens) == [
+            "::: sparkline height=40",
+            "12\n:::",
+        ]
+
+    def test_unclosed_chart_keeps_the_block_literal(self) -> None:
+        """A chart without its closer produces no directive token."""
+        tokens = parse("::: chart\n- A: 1\n")
+
+        assert "chart" not in types(tokens)
+        assert inline_contents(tokens) == ["::: chart", "A: 1"]
+
+    def test_unclosed_sparkline_keeps_the_block_literal(self) -> None:
+        """A sparkline without its closer produces no directive token."""
+        tokens = parse("::: sparkline\n- 12\n")
+
+        assert "sparkline" not in types(tokens)
+        assert inline_contents(tokens) == ["::: sparkline", "12"]
+
+    def test_chart_nested_opener_keeps_the_whole_outer_block_literal(self) -> None:
+        """A nested opener in a chart keeps every marker literal."""
+        tokens = parse("::: chart\n::: card\n- A: 1\n:::\n:::\n")
+
+        assert "chart" not in types(tokens)
+        assert "card" not in types(tokens)
+        assert inline_contents(tokens) == [
+            "::: chart\n::: card",
+            "A: 1\n:::\n:::",
+        ]
+
+    def test_sparkline_nested_opener_keeps_the_whole_outer_block_literal(self) -> None:
+        """A nested opener in a sparkline keeps every marker literal."""
+        tokens = parse("::: sparkline\n::: callout\n- 12\n:::\n:::\n")
+
+        assert "sparkline" not in types(tokens)
+        assert "callout" not in types(tokens)
+        assert inline_contents(tokens) == [
+            "::: sparkline\n::: callout",
+            "12\n:::\n:::",
+        ]
+
+    def test_fenced_chart_markers_stay_one_fence_token(self) -> None:
+        """A fenced ``::: chart``/``:::`` pair is one fence token."""
+        tokens = parse("```markdown\n::: chart\n:::\n```\n")
+
+        assert types(tokens) == ["fence"]
+        assert tokens[0].content == "::: chart\n:::\n"
+        assert tokens[0].info == "markdown"
+
+    def test_fenced_sparkline_markers_stay_one_fence_token(self) -> None:
+        """A fenced ``::: sparkline``/``:::`` pair is one fence token."""
+        tokens = parse("```markdown\n::: sparkline\n:::\n```\n")
+
+        assert types(tokens) == ["fence"]
+        assert tokens[0].content == "::: sparkline\n:::\n"
+        assert tokens[0].info == "markdown"
+
+    def test_chart_body_fence_with_marker_does_not_close_the_block(self) -> None:
+        """A ``:::`` inside a chart body fence never closes the block."""
+        chart = parse("::: chart\n```\n:::\n```\n- A: 1\n:::\n")[0]
+
+        fence = next(child for child in chart.children if child.type == "fence")
+        assert fence.content == ":::\n"
+        assert (fence.line, fence.column) == (2, 1)
+
+    def test_four_colon_chart_closes_with_four_colons(self) -> None:
+        """A ``::::`` opener accepts its same-length closer."""
+        tokens = parse(":::: chart\n- A: 1\n::::\n")
+
+        assert types(tokens) == ["chart"]
+        assert (tokens[0].line, tokens[0].column) == (1, 1)
+        assert tokens[0].children[3].content == "A: 1"
+
+    def test_chart_and_sparkline_keep_the_opener_and_body_lines(self) -> None:
+        """Directive tokens point at the opener; body blocks keep real lines."""
+        source = "# Intro\n\n::: chart\n- A: 1\n:::\n\n::: sparkline\n- 12\n:::\n"
+
+        tokens = parse(source)
+
+        assert types(tokens) == [
+            "heading_open",
+            "inline",
+            "heading_close",
+            "chart",
+            "sparkline",
+        ]
+        assert (tokens[3].line, tokens[3].column) == (3, 1)
+        assert tokens[3].children[0].line == 4
+        assert (tokens[4].line, tokens[4].column) == (7, 1)
+        assert tokens[4].children[0].line == 8
+
+
 class TestDirectiveRenderingEndToEnd:
     """``:::` containers reach the compiled HTML as real content."""
 

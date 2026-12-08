@@ -23,7 +23,7 @@
 //! - [`parse_tokens`] converts the AST into a markdown-it-compatible token
 //!   stream, attaching `{.button}`-style attributes to the preceding link and
 //!   emitting atomic `spacer`/`columns`/`column`/`card`/`callout`/`kpis`/
-//!   `steps`/`rating` directive tokens.
+//!   `steps`/`rating`/`chart`/`sparkline` directive tokens.
 //!
 //! [`parse_tokens`] scans `:::` directives before comrak runs; the position and
 //! count helpers keep describing the raw comrak AST. The document root is part
@@ -849,6 +849,10 @@ enum DirectiveKind {
     Steps,
     /// `::: rating N` — a leaf data block with an integer `value`.
     Rating,
+    /// `::: chart` — a data block whose body is parsed as ordinary blocks.
+    Chart,
+    /// `::: sparkline` — a data block whose body is parsed as ordinary blocks.
+    Sparkline,
 }
 
 /// One recognized directive opener: kind, marker width and authored attrs.
@@ -971,8 +975,9 @@ fn is_callout_variant(value: &str) -> bool {
 /// known directive name and its argument form:
 ///
 /// - `spacer`, `columns` and `column` take zero or more `key=value` pairs.
-/// - `card` takes no argument.
+/// - `card`, `kpis`, `steps`, `chart` and `sparkline` take no argument.
 /// - `callout` takes at most one positional variant token.
+/// - `rating` takes exactly one integer in `1..5`.
 ///
 /// Unknown names and malformed arguments are not directives, so the caller
 /// keeps the whole block literal.
@@ -1025,6 +1030,18 @@ fn parse_directive_opener(line: &str) -> Option<DirectiveOpener> {
                 return None;
             }
             (DirectiveKind::Steps, Vec::new())
+        }
+        "chart" => {
+            if !args.is_empty() {
+                return None;
+            }
+            (DirectiveKind::Chart, Vec::new())
+        }
+        "sparkline" => {
+            if !args.is_empty() {
+                return None;
+            }
+            (DirectiveKind::Sparkline, Vec::new())
         }
         "rating" => {
             let parts = split_directive_parts(args)?;
@@ -1218,7 +1235,8 @@ fn parse_columns(lines: &[&str], start: usize, opener: DirectiveOpener) -> Optio
     }
 }
 
-/// Parse a section-level container (`card` or `callout`) until its closer.
+/// Parse a content container (`card`, `callout`, `kpis`, `steps`, `chart` or
+/// `sparkline`) until its closer.
 ///
 /// The body admits ordinary block Markdown but no nested directive opener:
 /// a nested opener makes the whole outer container literal so no content is
@@ -1305,6 +1323,10 @@ fn parse_directive_block(
         DirectiveKind::Kpis => parse_content_container(lines, start, opener, "kpis", false),
         DirectiveKind::Steps => parse_content_container(lines, start, opener, "steps", false),
         DirectiveKind::Rating => parse_rating(lines, start, opener),
+        DirectiveKind::Chart => parse_content_container(lines, start, opener, "chart", false),
+        DirectiveKind::Sparkline => {
+            parse_content_container(lines, start, opener, "sparkline", false)
+        }
         DirectiveKind::Column => None,
     }
 }
@@ -1422,13 +1444,14 @@ fn parse_plain_tokens(text: &str) -> Vec<Token> {
 /// text is removed from the inline children.
 ///
 /// Email directives (`::: spacer`, `::: columns`, `::: column`, `::: card`,
-/// `::: callout`, `::: kpis`, `::: steps`, `::: rating`) are scanned before
-/// comrak runs and emitted as atomic tokens with their nested content in
-/// [`Token::children`]. Only authored directive attributes are kept, directive
-/// tokens start at column 1, and malformed or unknown blocks stay literal
-/// Markdown. A nested directive opener inside a `card`, `callout`, `kpis` or
-/// `steps` makes the whole outer container literal. Fenced code is never
-/// scanned for directives. `kpis` and `steps` carry the parsed body blocks;
+/// `::: callout`, `::: kpis`, `::: steps`, `::: rating`, `::: chart`,
+/// `::: sparkline`) are scanned before comrak runs and emitted as atomic tokens
+/// with their nested content in [`Token::children`]. Only authored directive
+/// attributes are kept, directive tokens start at column 1, and malformed or
+/// unknown blocks stay literal Markdown. A nested directive opener inside a
+/// `card`, `callout`, `kpis`, `steps`, `chart` or `sparkline` makes the whole
+/// outer container literal. Fenced code is never scanned for directives.
+/// `kpis`, `steps`, `chart` and `sparkline` carry the parsed body blocks;
 /// `rating` carries only `attrs["value"]` and no children.
 ///
 /// # Arguments
@@ -2360,10 +2383,7 @@ mod token_tests {
             .filter(|token| token.token_type == "inline")
             .map(|token| token.content.as_str())
             .collect();
-        assert_eq!(
-            inline,
-            vec!["::: kpis\n::: card", "Revenue: 1\n:::\n:::"]
-        );
+        assert_eq!(inline, vec!["::: kpis\n::: card", "Revenue: 1\n:::\n:::"]);
     }
 
     #[test]
@@ -2377,26 +2397,16 @@ mod token_tests {
             .filter(|token| token.token_type == "inline")
             .map(|token| token.content.as_str())
             .collect();
-        assert_eq!(
-            inline,
-            vec!["::: steps\n::: callout", "Done\n:::\n:::"]
-        );
+        assert_eq!(inline, vec!["::: steps\n::: callout", "Done\n:::\n:::"]);
     }
 
     #[test]
     fn directive_data_positions_keep_the_opener_and_body_lines() {
-        let tokens =
-            parse_tokens("# Intro\n\n::: rating 3\n:::\n\n::: kpis\n- Revenue: 1\n:::\n");
+        let tokens = parse_tokens("# Intro\n\n::: rating 3\n:::\n\n::: kpis\n- Revenue: 1\n:::\n");
 
         assert_eq!(
             types(&tokens),
-            vec![
-                "heading_open",
-                "inline",
-                "heading_close",
-                "rating",
-                "kpis",
-            ]
+            vec!["heading_open", "inline", "heading_close", "rating", "kpis",]
         );
         assert_eq!((tokens[3].line, tokens[3].column), (3, 1));
         assert_eq!((tokens[4].line, tokens[4].column), (6, 1));
@@ -2429,5 +2439,209 @@ mod token_tests {
         assert_eq!(types(&tokens), vec!["rating"]);
         assert_eq!(attr(&tokens[0], "value"), Some("2"));
         assert_eq!((tokens[0].line, tokens[0].column), (1, 1));
+    }
+
+    #[test]
+    fn directive_chart_emits_atomic_token_with_list_children_and_lines() {
+        let tokens = parse_tokens("::: chart\n- Groceries: 420\n- Dining: 260\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["chart"]);
+        let chart = &tokens[0];
+        assert_eq!(
+            (
+                chart.nesting,
+                chart.tag.as_str(),
+                chart.info.as_str(),
+                chart.content.as_str()
+            ),
+            (0, "", "", "")
+        );
+        assert!(chart.attrs.is_empty());
+        assert_eq!((chart.line, chart.column), (1, 1));
+        assert_eq!(
+            types(&chart.children),
+            vec![
+                "bullet_list_open",
+                "list_item_open",
+                "paragraph_open",
+                "inline",
+                "paragraph_close",
+                "list_item_close",
+                "list_item_open",
+                "paragraph_open",
+                "inline",
+                "paragraph_close",
+                "list_item_close",
+                "bullet_list_close",
+            ]
+        );
+        assert_eq!((chart.children[0].line, chart.children[0].column), (2, 1));
+        assert_eq!(chart.children[3].content, "Groceries: 420");
+        assert_eq!((chart.children[6].line, chart.children[6].column), (3, 1));
+        assert_eq!(chart.children[8].content, "Dining: 260");
+    }
+
+    #[test]
+    fn directive_sparkline_emits_atomic_token_with_list_children_and_lines() {
+        let tokens = parse_tokens("::: sparkline\n- 12\n- 18\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["sparkline"]);
+        let sparkline = &tokens[0];
+        assert_eq!(
+            (
+                sparkline.nesting,
+                sparkline.tag.as_str(),
+                sparkline.info.as_str(),
+                sparkline.content.as_str()
+            ),
+            (0, "", "", "")
+        );
+        assert!(sparkline.attrs.is_empty());
+        assert_eq!((sparkline.line, sparkline.column), (1, 1));
+        assert_eq!(sparkline.children[0].token_type, "bullet_list_open");
+        assert_eq!(
+            (sparkline.children[0].line, sparkline.children[0].column),
+            (2, 1)
+        );
+        assert_eq!(sparkline.children[3].content, "12");
+        assert_eq!(
+            (sparkline.children[6].line, sparkline.children[6].column),
+            (3, 1)
+        );
+        assert_eq!(sparkline.children[8].content, "18");
+    }
+
+    #[test]
+    fn directive_chart_accepts_an_ordered_list_body() {
+        let tokens = parse_tokens("::: chart\n1. A: 1\n2. B: 2\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["chart"]);
+        assert_eq!(tokens[0].children[0].token_type, "ordered_list_open");
+        assert_eq!(tokens[0].children[3].content, "A: 1");
+        assert_eq!(tokens[0].children[8].content, "B: 2");
+    }
+
+    #[test]
+    fn directive_chart_passes_the_body_to_the_builder_without_validation() {
+        let tokens = parse_tokens("::: chart\n- Debt: -20\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["chart"]);
+        assert_eq!(tokens[0].children[3].content, "Debt: -20");
+    }
+
+    #[test]
+    fn directive_sparkline_passes_the_body_to_the_builder_without_validation() {
+        let tokens = parse_tokens("::: sparkline\n- high\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["sparkline"]);
+        assert_eq!(tokens[0].children[3].content, "high");
+    }
+
+    #[test]
+    fn directive_chart_argument_is_literal() {
+        let tokens = parse_tokens("::: chart color=red\n- A: 1\n:::\n");
+
+        assert!(!types(&tokens).contains(&"chart"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(inline, vec!["::: chart color=red", "A: 1\n:::"]);
+    }
+
+    #[test]
+    fn directive_sparkline_argument_is_literal() {
+        let tokens = parse_tokens("::: sparkline height=40\n- 12\n:::\n");
+
+        assert!(!types(&tokens).contains(&"sparkline"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(inline, vec!["::: sparkline height=40", "12\n:::"]);
+    }
+
+    #[test]
+    fn directive_unclosed_chart_is_literal() {
+        let tokens = parse_tokens("::: chart\n- A: 1\n");
+
+        assert!(!types(&tokens).contains(&"chart"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(inline, vec!["::: chart", "A: 1"]);
+    }
+
+    #[test]
+    fn directive_unclosed_sparkline_is_literal() {
+        let tokens = parse_tokens("::: sparkline\n- 12\n");
+
+        assert!(!types(&tokens).contains(&"sparkline"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(inline, vec!["::: sparkline", "12"]);
+    }
+
+    #[test]
+    fn directive_chart_nested_opener_keeps_the_whole_block_literal() {
+        let tokens = parse_tokens("::: chart\n::: card\n- A: 1\n:::\n:::\n");
+
+        assert!(!types(&tokens).contains(&"chart"));
+        assert!(!types(&tokens).contains(&"card"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(inline, vec!["::: chart\n::: card", "A: 1\n:::\n:::"]);
+    }
+
+    #[test]
+    fn directive_sparkline_nested_opener_keeps_the_whole_block_literal() {
+        let tokens = parse_tokens("::: sparkline\n::: callout\n- 12\n:::\n:::\n");
+
+        assert!(!types(&tokens).contains(&"sparkline"));
+        assert!(!types(&tokens).contains(&"callout"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(inline, vec!["::: sparkline\n::: callout", "12\n:::\n:::"]);
+    }
+
+    #[test]
+    fn directive_chart_markers_inside_a_fence_stay_code() {
+        let tokens = parse_tokens("```markdown\n::: chart\n:::\n```\n");
+
+        assert_eq!(types(&tokens), vec!["fence"]);
+        assert_eq!(tokens[0].content, "::: chart\n:::\n");
+        assert_eq!(tokens[0].info, "markdown");
+    }
+
+    #[test]
+    fn directive_chart_body_fence_with_marker_does_not_close_the_block() {
+        let tokens = parse_tokens("::: chart\n```\n:::\n```\n- A: 1\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["chart"]);
+        let fence = find(&tokens[0].children, "fence");
+        assert_eq!(fence.content, ":::\n");
+        assert_eq!((fence.line, fence.column), (2, 1));
+    }
+
+    #[test]
+    fn directive_four_colon_chart_closes_with_four_colons() {
+        let tokens = parse_tokens(":::: chart\n- A: 1\n::::\n");
+
+        assert_eq!(types(&tokens), vec!["chart"]);
+        assert_eq!((tokens[0].line, tokens[0].column), (1, 1));
+        assert_eq!(tokens[0].children[3].content, "A: 1");
     }
 }
