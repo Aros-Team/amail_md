@@ -117,11 +117,19 @@ cd web && npm run check:links
 | Variable | Set on | Meaning |
 |----------|--------|---------|
 | `PLAYRUN_ALLOWED_ORIGINS` | Cloud Run service | Comma-separated CORS allowlist. Production must include `https://aros-team.github.io` (plus any local or preview origin you use). |
+| `PLAYGROUND_API_BASE` | GitHub Actions repository variable | Cloud Run service URL passed to `VITE_PLAYGROUND_API_BASE` by the docs workflow. Empty publishes fixtures only. |
 | `VITE_PLAYGROUND_API_BASE` | Site build | Absolute `https://` URL of the deployed `playrun` service, without a trailing slash. Empty means fixtures only. |
 | `SITE_BASE` | Site build | Optional Vite base override. Defaults to `/amail_md/` for production builds and `/` in development. |
 
 `VITE_PLAYGROUND_API_BASE` is baked into the bundle at build time. Changing the
-Cloud Run URL requires rebuilding the site; it is not read at runtime.
+Cloud Run URL requires rebuilding the site; it is not read at runtime. In CI,
+set the `PLAYGROUND_API_BASE` repository variable and rerun the **docs**
+workflow:
+
+```bash
+gh variable set PLAYGROUND_API_BASE --body "https://<service-url>"
+gh workflow run docs.yml
+```
 
 ```bash
 PLAYRUN_ALLOWED_ORIGINS=https://aros-team.github.io \

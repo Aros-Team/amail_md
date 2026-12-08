@@ -41,6 +41,10 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+        env:
+          # Set the repository variable to the Cloud Run service URL. Empty keeps
+          # the committed fixtures as the only render source.
+          VITE_PLAYGROUND_API_BASE: ${{ vars.PLAYGROUND_API_BASE }}
 
       - uses: astral-sh/setup-uv@v7
         with:
