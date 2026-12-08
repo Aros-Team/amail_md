@@ -9,28 +9,42 @@ Test naming: test_<unit>_<behavior>_<condition>.
 AAA pattern: Arrange → Act → Assert.
 """
 
+import re
 import subprocess
 import sys
 from pathlib import Path
 
+# ANSI SGR sequences emitted by Rich/Typer when the CLI is colorized.
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
+
 
 def _run_cli(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
     """
-    Run the CLI module in a fresh interpreter.
+    Run the CLI module in a fresh interpreter with plain-text output.
+
+    CI can force color even when stdout is a pipe, and Rich may split option
+    names with ANSI resets (``-`` + reset + ``-output``). Stripping SGR codes
+    keeps the assertions about the user-visible text deterministic.
 
     Args:
         *args: Command-line arguments passed after ``amail_md.cli``.
         stdin: Optional text written to the subprocess stdin.
 
     Returns:
-        The completed subprocess with captured text output.
+        The completed subprocess with captured, ANSI-free text output.
 
     """
-    return subprocess.run(
+    result = subprocess.run(
         [sys.executable, "-m", "amail_md.cli", *args],
         input=stdin,
         capture_output=True,
         text=True,
+    )
+    return subprocess.CompletedProcess(
+        result.args,
+        result.returncode,
+        ANSI_ESCAPE.sub("", result.stdout),
+        ANSI_ESCAPE.sub("", result.stderr),
     )
 
 
