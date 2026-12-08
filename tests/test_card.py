@@ -34,8 +34,7 @@ from amail_md.infrastructure.adapters.mjml.nodes.card import render_card
 from amail_md.infrastructure.adapters.mjml.theme_context import use_theme
 from amail_md.infrastructure.adapters.parser import get_parser
 
-CALLOUT_PALETTES = [
-    ("info", "#EFF6FF", "#2563EB"),
+SEMANTIC_CALLOUT_PALETTES = [
     ("success", "#ECFDF5", "#047857"),
     ("warning", "#FFFBEB", "#B45309"),
     ("error", "#FEF2F2", "#B91C1C"),
@@ -178,17 +177,27 @@ class TestCardMjmlNode:
     """A Card renders as a themed section-level surface."""
 
     def test_render_card_section_uses_theme_surface(self) -> None:
-        """The section carries surface, border, radius and content padding."""
+        """The section carries surface, border, radius and card padding."""
         card = Card(children=[Paragraph(text="Body")])
 
         result = render_card(card)
 
         assert result == (
             '<mj-section background-color="#FFFFFF" '
-            'border="1px solid #E5E7EB" border-radius="12px" padding="32px">'
+            'border="1px solid #E5E7EB" border-radius="12px" padding="24px">'
             "<mj-column><mj-text><p>Body</p></mj-text></mj-column>"
             "</mj-section>"
         )
+
+    def test_render_card_uses_card_padding_not_content_padding(self) -> None:
+        """A card takes card_padding so it never doubles content_padding."""
+        card = Card(children=[Paragraph(text="Body")])
+
+        with use_theme(Theme(content_padding="32px", card_padding="18px")):
+            result = render_card(card)
+
+        assert 'padding="18px"' in result
+        assert 'padding="32px"' not in result
 
     def test_render_card_uses_custom_theme_tokens(self) -> None:
         """A custom theme overrides surface, border, radius and padding."""
@@ -199,7 +208,7 @@ class TestCardMjmlNode:
                 surface_color="#101010",
                 border_color="#202020",
                 content_radius="8px",
-                content_padding="20px",
+                card_padding="20px",
             )
         ):
             result = render_card(card)
@@ -238,23 +247,36 @@ class TestCalloutMjmlNode:
     """A Callout renders a tinted, left-accented section per variant."""
 
     def test_render_callout_default_variant_is_info_section(self) -> None:
-        """A default callout uses the info background and 4px left accent."""
+        """A default callout uses the neutral info background and theme accent."""
         callout = Callout(children=[Paragraph(text="Body")])
 
         result = render_callout(callout)
 
         assert result == (
-            '<mj-section background-color="#EFF6FF" '
-            'border-left="4px solid #2563EB" padding="32px">'
+            '<mj-section background-color="#F8FAFC" '
+            'border-left="4px solid #0F766E" padding="32px">'
             "<mj-column><mj-text><p>Body</p></mj-text></mj-column>"
             "</mj-section>"
         )
 
-    @pytest.mark.parametrize(("variant", "background", "accent"), CALLOUT_PALETTES)
+    def test_render_callout_info_border_uses_theme_accent(self) -> None:
+        """The info variant's left border is the document accent, not fixed blue."""
+        callout = Callout(children=[Paragraph(text="Body")], variant="info")
+
+        with use_theme(Theme(accent_color="#1D4ED8")):
+            result = render_callout(callout)
+
+        assert 'background-color="#F8FAFC"' in result
+        assert 'border-left="4px solid #1D4ED8"' in result
+        assert "#2563EB" not in result
+
+    @pytest.mark.parametrize(
+        ("variant", "background", "accent"), SEMANTIC_CALLOUT_PALETTES
+    )
     def test_render_callout_variant_palette(
         self, variant: str, background: str, accent: str
     ) -> None:
-        """Each variant selects its semantic background and accent."""
+        """Each semantic variant keeps its fixed background and accent."""
         callout = Callout(children=[Paragraph(text="Body")], variant=variant)
 
         result = render_callout(callout)

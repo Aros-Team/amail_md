@@ -121,14 +121,16 @@ border_color` border, a `12px` radius (`content_radius`) and `32px` padding
 (`content_padding`). Every sample sets `surface_color: "#FFFFFF"` so the content
 card stays white, and most paint a tinted `background_color` behind it. The two
 bank samples share a slate palette (`#F1F5F9` page, `#FFFFFF` card, `#E2E8F0`
-border, `#0F172A` ink, `#64748B` muted copy) with a blue accent for
-`banking-code` and an emerald accent for `bank-statement`.
+border, `#0F172A` ink, `#64748B` muted copy) and a single bank-blue accent
+(`#1D4ED8`) so the code and statement messages read as one brand.
 
 Tokens live directly at the top of each sample's frontmatter (or in the
 `config` mapping when rendering through the API). Omit a token to inherit the
-Theme v2 default: `16px`/`1.6` body, `32px` h1, `#111827` text, `#E5E7EB`
-borders, `#F9FAFB` table headers and quote callouts, `#F3F4F6` code and
-`#0F766E` accents. The full token list and rendering semantics are in
+Theme v2 default: `17px`/`1.65` body, `30px` h1, `#111827` text, `#E5E7EB`
+borders, `#F9FAFB` table headers, `#F3F4F6` code and `#0F766E` accents. Cards
+inside the outer wrapper use `card_padding: 24px`, and tables use
+`table_cell_padding: 12px 14px` with `600`-weight header cells. The full token
+list and rendering semantics are in
 [`docs/planning/contracts.md`](../docs/planning/contracts.md#theme-v2).
 
 #### Bank email structures
@@ -143,9 +145,9 @@ fictional **Northstar Bank** identity described below.
 
 Both layouts use the `card` and `callout` containers instead of bare tables and
 blockquotes. A `card` is a rounded, bordered surface (1px `border_color`,
-`content_radius` and `content_padding`) and a `callout` is a tinted notice with
-a 4px semantic left border: `warning` is `#FFFBEB`/`#B45309` and `info` is
-`#EFF6FF`/`#2563EB`.
+`content_radius` and `card_padding`), and a `callout` is a tinted notice with a
+4px left border: `warning` is `#FFFBEB`/`#B45309` and `info` is
+`#F8FAFC`/`accent_color` (here the bank-blue `#1D4ED8`).
 
 - **`banking-code`** — light and code-first, never monospace body copy. A short
   `# Your sign-in code` title and one-sentence intro lead into a `::: card`
@@ -170,20 +172,20 @@ a 4px semantic left border: `warning` is `#FFFBEB`/`#B45309` and `info` is
 
 - **`bank-statement`** — a **notification**, not a transaction dump. It opens
   with the transparent wordmark, a `# Your February statement` heading and one
-  sentence pointing to online banking. A `::: card` wraps the three-column
-  summary table (`Account | Statement period | Closing balance`, with the
-  closing balance right-aligned), then a single emerald `View statement`
-  button is the only action. A `::: callout info` carries the
-  “If you see an entry you don't recognize…” note, and a divider plus the shared
-  footer close the email; the individual transactions stay in the statement
-  itself.
+  sentence pointing to online banking. A direct three-column table
+  (`Account | Statement period | Closing balance`, with the closing balance
+  right-aligned) sits on the content surface with no nested card, then a single
+  bank-blue `View statement` button is the only action. A `::: callout info`
+  carries the “If you see an entry you don't recognize…” note, and a divider
+  plus the shared footer close the email; the individual transactions stay in
+  the statement itself.
 
   ```markdown
-  ::: card
   | Account | Statement period | Closing balance |
   | :--- | :--- | ---: |
   | Checking •••• 4242 | 1–29 Feb 2026 | **$4,905.20** |
-  :::
+
+  [View statement](https://example.com/statements/2026-02){.button color="#FFFFFF"}
 
   ::: callout info
   If you see an entry you don't recognize, contact support through the app.
@@ -281,7 +283,7 @@ and heading stacks.
 | `account-activation` | Utility — activation | Hero, single centered column, intro, activate CTA, fallback link, expiry note; no columns, no table | `#F4F7FB` | `#0F1B2D` | `#2563EB` | Verdana body, Palatino headings | `images/account-activation.jpg` (team at a laptop) |
 | `banking-code` | Utility — one-time code | Light theme, transparent Northstar wordmark, short sign-in-code heading, one-sentence intro, `::: card` code box plus expiry, `::: callout warning` security copy, support line, contact/legal footer; no columns, no blockquote | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | `images/northstar-logo.png` (transparent wordmark) |
 | `invoice` | Utility — invoice | Invoice number, two-column Bill to / Payment, line-item table with right-aligned amounts, total row, Paid note, download button; no image | `#FFFFFF` | `#111827` | `#B45309` | Courier New body, Verdana headings | None |
-| `bank-statement` | Utility — statement notification | Transparent Northstar wordmark, short February-statement heading, `::: card` three-column summary table (account, period, closing balance), one View statement button, `::: callout info` security note, contact/legal footer; no transactions table, no columns | `#F1F5F9` | `#0F172A` | `#047857` | Tahoma body, Verdana headings | `images/northstar-logo.png` (transparent wordmark) |
+| `bank-statement` | Utility — statement notification | Transparent Northstar wordmark, short February-statement heading, direct three-column summary table (account, period, closing balance), one View statement button, `::: callout info` security note, contact/legal footer; no nested card, no transactions table, no columns | `#F1F5F9` | `#0F172A` | `#1D4ED8` | Tahoma body, Verdana headings | `images/northstar-logo.png` (transparent wordmark) |
 | `password-reset` | Utility — security | Hero, reset button, expiry note, divider, safety note, support link; no columns, no table | `#F5F5F4` | `#1C1917` | `#65A30D` | Tahoma body, Lucida h1 | `images/password-reset.jpg` (padlock) |
 | `event-invite` | Marketing — invitation | Hero, When/Where columns, agenda table, RSVP button, closing note | `#FBF6F0` | `#2B1B1B` | `#9F1239` | Palatino body, Times h1 | `images/event-invite.jpg` (event stage) |
 | `product-launch` | Marketing — launch | Hero, benefit columns, feature table, quote, primary and secondary CTAs | `#F7F4EE` | `#1F2A24` | `#E76F51` | Trebuchet body, Arial Black h1 | `images/product-launch.jpg` (bright workspace) |
@@ -292,7 +294,7 @@ The **utility** layouts are the point of the gallery: `account-activation` is a
 single centered column, `banking-code` is a light code-first message with its
 code box and expiry inside a `card` and a warning `callout`, `invoice` is a
 two-column data table, `bank-statement` is a statement notification with a
-`card` summary table, an info `callout` and one action, and `password-reset` is
+direct summary table, an info `callout` and one action, and `password-reset` is
 a minimal security note. The **marketing** samples (`newsletter`, `event-invite`,
 `product-launch`) keep the hero-plus-columns structure, and the **technical**
 references (`gfm-showcase`, `math`) tour the renderer primitives.

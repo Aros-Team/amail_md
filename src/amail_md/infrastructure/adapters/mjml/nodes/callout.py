@@ -22,9 +22,11 @@ from ..registry import register_node
 from ..theme_context import current_theme
 from .card import render_children
 
-#: Semantic palette per variant: ``(background, left accent border)``.
-CALLOUT_PALETTES: dict[str, tuple[str, str]] = {
-    "info": ("#EFF6FF", "#2563EB"),
+#: Neutral ``info`` background; its border follows the theme accent.
+INFO_BACKGROUND = "#F8FAFC"
+
+#: Fixed semantic palette for the non-info variants: ``(background, border)``.
+SEMANTIC_PALETTES: dict[str, tuple[str, str]] = {
     "success": ("#ECFDF5", "#047857"),
     "warning": ("#FFFBEB", "#B45309"),
     "error": ("#FEF2F2", "#B91C1C"),
@@ -36,11 +38,11 @@ def render_callout(element: Callout) -> str:
     """
     Render a Callout to a tinted MJML ``<mj-section>`` with a left accent.
 
-    The variant selects a fixed semantic palette that is independent of the
-    theme ``accent_color``: ``info`` (``#EFF6FF`` / ``#2563EB``), ``success``
+    The ``info`` variant is theme-integrated: a neutral ``#F8FAFC`` background
+    and a left border in the document ``accent_color``. The ``success``
     (``#ECFDF5`` / ``#047857``), ``warning`` (``#FFFBEB`` / ``#B45309``) and
-    ``error`` (``#FEF2F2`` / ``#B91C1C``). Content padding comes from the
-    theme ``content_padding``.
+    ``error`` (``#FEF2F2`` / ``#B91C1C``) variants keep a fixed semantic
+    palette. Content padding comes from the theme ``content_padding``.
 
     mrml forwards ``border-left`` from ``mj-section`` to the compiled inner
     table cell, so the 4px accent is a real supported attribute rather than a
@@ -62,7 +64,9 @@ def render_callout(element: Callout) -> str:
 
     """
     theme = current_theme()
-    background, accent = CALLOUT_PALETTES.get(element.variant, CALLOUT_PALETTES["info"])
+    background, accent = SEMANTIC_PALETTES.get(
+        element.variant, (INFO_BACKGROUND, theme.accent_color)
+    )
     children = render_children(element.children)
     return (
         f'<mj-section background-color="{background}" '

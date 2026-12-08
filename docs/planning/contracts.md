@@ -106,14 +106,14 @@ created (user decision).
 
 | Key | Default | Meaning |
 |---|---|---|
-| `font_size` | `16px` | Body font size. |
-| `line_height` | `1.6` | Body line height (unitless multiplier). |
-| `h1_size` | `32px` | Level-one heading size. |
+| `font_size` | `17px` | Body font size. |
+| `line_height` | `1.65` | Body line height (unitless multiplier). |
+| `h1_size` | `30px` | Level-one heading size. |
 | `h2_size` | `24px` | Level-two heading size. |
 | `h3_size` | `20px` | Level-three heading size. |
 | `h4_size` | `18px` | Level-four heading size. |
-| `h5_size` | `16px` | Level-five heading size. |
-| `h6_size` | `16px` | Level-six heading size. |
+| `h5_size` | `17px` | Level-five heading size. |
+| `h6_size` | `17px` | Level-six heading size. |
 | `heading_line_height` | `1.25` | Shared line height for `h1`..`h6`. |
 | `headings_bold` | `true` | Existing flag; headings stay bold by default. |
 
@@ -126,11 +126,12 @@ back to `font_family`.
 | Key | Default | Meaning |
 |---|---|---|
 | `content_width` | `600px` | Maximum content width (existing key). |
-| `content_padding` | `32px` | Inner padding of the content card. |
+| `content_padding` | `32px` | Inner padding of the content card (outer wrapper) and the callout section. |
+| `card_padding` | `24px` | Inner padding of a `::: card` section. |
 | `content_radius` | `12px` | Corner radius of the content card. |
 | `block_spacing` | `24px` | Vertical rhythm between blocks and headings. |
 | `border_radius` | `10px` | Corner radius for buttons, images and other boxed elements. |
-| `table_cell_padding` | `10px 12px` | Table cell padding (CSS shorthand). |
+| `table_cell_padding` | `12px 14px` | Table cell padding (CSS shorthand). |
 | `button_padding` | `14px 24px` | Button inner padding (CSS shorthand). |
 
 ### Rendering semantics
@@ -142,11 +143,13 @@ back to `font_family`.
   copy uses `muted_color`. Headings use `heading_color`, `heading_line_height`
   and the per-level sizes (`h1_size`..`h6_size`), with vertical rhythm from
   `block_spacing`. Headings remain bold by default.
-- **Tables:** tables use `border_color`, `table_header_background` and
-  `table_cell_padding`. Per-column alignment from the GFM separator row is
-  preserved.
+- **Tables:** tables use `border_color`, `table_header_background`,
+  `table_cell_padding`, the body `font_size`/`line_height` and a `600` header
+  font weight. Per-column alignment from the GFM separator row is preserved.
 - **Quotes:** blockquotes render as a callout with `quote_background` and a left
-  border in `quote_border_color`.
+  border in `quote_border_color`. The `::: callout info` variant uses a neutral
+  `#F8FAFC` background and the theme `accent_color` as its left border, while
+  `success`, `warning` and `error` keep their semantic palettes.
 - **Buttons:** buttons use `accent_color` as background, `button_text_color` as
   label color, and `button_padding` plus `border_radius`.
 - **Dividers, images and code:** dividers use `border_color` at `1px`; images
@@ -165,6 +168,10 @@ back to `font_family`.
   documents keep their current background on the content card.
 - The default `border_radius` changes from `4px` to `10px`. This is a visual
   change on upgrade; set `border_radius: 4px` to keep the previous look.
+- The theme-cohesion pass raises the default body scale to `17px`/`1.65`, sets
+  `h1_size` to `30px`, introduces `card_padding: 24px` and widens
+  `table_cell_padding` to `12px 14px`. These are visual changes on upgrade; set
+  the previous values explicitly to keep the old look.
 - The frontmatter exposes every token above. Unknown keys are ignored, as
   already specified for the config contract.
 
@@ -541,24 +548,29 @@ per model:
 **Card rendering.** A `card` renders as a section-level `<mj-section>` whose
 surface uses the Theme v2 tokens: `background-color` = `surface_color`, a
 `1px solid` border in `border_color`, `border-radius` = `content_radius`, and
-`padding` = `content_padding`. Children render through the shared node registry,
-in source order. Empty card padding/border values fall back to the Theme v2
-defaults. The card never emits images or SVG for decoration.
+`padding` = `card_padding`. The dedicated `card_padding` (24px) keeps a card
+nested inside the outer content wrapper from doubling `content_padding`.
+Children render through the shared node registry, in source order. Empty card
+padding/border values fall back to the Theme v2 defaults. The card never emits
+images or SVG for decoration.
 
 **Callout rendering.** A `callout` renders as a section-level `<mj-section>` with
 a tinted background, a 4px left accent border, and `content_padding`. Body text
-uses the theme `text_color`. The variant selects the semantic palette:
+uses the theme `text_color`. The `info` variant is theme-integrated: a neutral
+`#F8FAFC` background with the theme `accent_color` as its left border. The other
+variants keep a fixed semantic palette:
 
 | Variant | Background | Accent border |
 |---|---|---|
-| `info` (default) | `#EFF6FF` | `#2563EB` |
+| `info` (default) | `#F8FAFC` | theme `accent_color` |
 | `success` | `#ECFDF5` | `#047857` |
 | `warning` | `#FFFBEB` | `#B45309` |
 | `error` | `#FEF2F2` | `#B91C1C` |
 
-The palette is semantic and independent of `accent_color`, so a themed email
-keeps consistent success/warning/error colours. Children render through the
-shared node registry; no images, SVG or external assets are emitted.
+`success`, `warning` and `error` stay semantic and independent of
+`accent_color`, so a themed email keeps consistent status colours, while `info`
+follows the document accent. Children render through the shared node registry;
+no images, SVG or external assets are emitted.
 
 **Plaintext.** A `card` contributes its children joined as ordinary blocks, in
 source order, with no wrapper characters. A `callout` prefixes its body with a

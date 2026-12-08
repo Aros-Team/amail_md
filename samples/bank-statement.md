@@ -8,7 +8,7 @@ text_color: "#0F172A"
 heading_color: "#0F172A"
 muted_color: "#64748B"
 border_color: "#E2E8F0"
-accent_color: "#047857"
+accent_color: "#1D4ED8"
 h1_size: "28px"
 border_radius: "10px"
 content_width: "600px"
@@ -21,11 +21,9 @@ resources-origin: "/amail_md/"
 
 Your statement for 1–29 February 2026 is now available in online banking.
 
-::: card
 | Account | Statement period | Closing balance |
 | :--- | :--- | ---: |
 | Checking •••• 4242 | 1–29 Feb 2026 | **$4,905.20** |
-:::
 
 [View statement](https://example.com/statements/2026-02){.button color="#FFFFFF"}
 

@@ -30,9 +30,11 @@ def render_card(element: Card) -> str:
 
     The section carries the Theme v2 ``surface_color`` background, a
     ``1px solid`` border in ``border_color``, ``content_radius`` and
-    ``content_padding``. The card renders as a section rather than loose
-    content because it groups several blocks inside one visually distinct
-    surface.
+    ``card_padding``. Using the dedicated ``card_padding`` (24px) rather than
+    ``content_padding`` (32px) keeps a card nested inside the outer content
+    wrapper from doubling the outer gap. The card renders as a section rather
+    than loose content because it groups several blocks inside one visually
+    distinct surface.
 
     Children render through the shared MJML registry in source order, so a
     heading, paragraph, list, table, button, image and so on keep their real
@@ -54,7 +56,7 @@ def render_card(element: Card) -> str:
         f'<mj-section background-color="{theme.surface_color}" '
         f'border="1px solid {theme.border_color}" '
         f'border-radius="{theme.content_radius}" '
-        f'padding="{theme.content_padding}">'
+        f'padding="{theme.card_padding}">'
         f"<mj-column>{children}</mj-column>"
         "</mj-section>"
     )

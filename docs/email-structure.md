@@ -16,11 +16,12 @@ se ignoran. Ejemplo de personalización:
 
 ```yaml
 ---
-font_size: 16px
-line_height: 1.6
+font_size: 17px
+line_height: 1.65
 surface_color: "#FFFFFF"
 content_padding: 32px
-h1_size: 32px
+card_padding: 24px
+h1_size: 30px
 ---
 ```
 
@@ -30,10 +31,10 @@ configurar colores (`background_color`, `surface_color`, `text_color`,
 `button_text_color`, `table_header_background`, `quote_background`,
 `quote_border_color`, `code_background`), tipografía (`font_size`,
 `line_height`, `h1_size`..`h6_size`, `heading_line_height`), y layout/espaciado
-(`content_width`, `content_padding`, `content_radius`, `block_spacing`,
-`border_radius`, `table_cell_padding`, `button_padding`). La tabla completa de
-tokens, valores por defecto y reglas de compatibilidad está en el
-[contrato Theme v2](planning/contracts.md#theme-v2).
+(`content_width`, `content_padding`, `card_padding`, `content_radius`,
+`block_spacing`, `border_radius`, `table_cell_padding`, `button_padding`). La
+tabla completa de tokens, valores por defecto y reglas de compatibilidad está en
+el [contrato Theme v2](planning/contracts.md#theme-v2).
 
 ---
 
@@ -320,10 +321,12 @@ Cuerpo con **Markdown**.
 
 Se renderiza como una sección (`<mj-section>`) con `background-color` =
 `surface_color`, un borde `1px solid` en `border_color`, `border-radius` =
-`content_radius` y `padding` = `content_padding` del [Theme v2](planning/contracts.md#theme-v2).
-El cuerpo admite encabezados, párrafos, listas, tablas, botones, imágenes,
-divisores, espaciadores, código y matemáticas; los hijos se renderizan por el
-registro normal de nodos, sin imágenes ni SVG decorativos.
+`content_radius` y `padding` = `card_padding` del [Theme v2](planning/contracts.md#theme-v2).
+Usa `card_padding` (24px) y no `content_padding`, de modo que una tarjeta dentro
+del contenedor exterior no duplica el padding de 32px. El cuerpo admite
+encabezados, párrafos, listas, tablas, botones, imágenes, divisores,
+espaciadores, código y matemáticas; los hijos se renderizan por el registro
+normal de nodos, sin imágenes ni SVG decorativos.
 
 ### Límites
 
@@ -353,7 +356,7 @@ variante, se usa `info`.
 
 | Variante | Sintaxis | Fondo | Borde |
 |----------|----------|-------|-------|
-| Info | `::: callout info` o `::: callout` | `#EFF6FF` | `#2563EB` |
+| Info | `::: callout info` o `::: callout` | `#F8FAFC` | `accent_color` del tema |
 | Success | `::: callout success` | `#ECFDF5` | `#047857` |
 | Warning | `::: callout warning` | `#FFFBEB` | `#B45309` |
 | Error | `::: callout error` | `#FEF2F2` | `#B91C1C` |
@@ -369,9 +372,10 @@ variante, se usa `info`.
 
 Se renderiza como una sección (`<mj-section>`) con el fondo de la variante, un
 borde de acento izquierdo de `4px`, `padding` = `content_padding` y el texto en
-`text_color` del tema. La paleta es semántica y no depende de `accent_color`. Los
-hijos se renderizan por el registro normal de nodos; no se emiten imágenes, SVG
-ni recursos externos.
+`text_color` del tema. La variante `info` se integra con el tema: fondo neutro
+`#F8FAFC` y borde izquierdo igual a `accent_color`. `success`, `warning` y
+`error` conservan su paleta semántica fija. Los hijos se renderizan por el
+registro normal de nodos; no se emiten imágenes, SVG ni recursos externos.
 
 ### Texto plano
 
@@ -408,6 +412,13 @@ Tablas GFM con alineación de columnas. Para datos estructurados.
 | `headers` | `list[str]` | Encabezados de columna |
 | `rows` | `list[list[str]]` | Filas de datos |
 | `alignment` | `list[str]?` | Alineación por columna (`left`, `center`, `right`) |
+
+### Render
+
+La tabla usa `table_cell_padding` (12px 14px por defecto), `border_color`, la
+`font_size`/`line_height` del cuerpo y `table_header_background` en la fila de
+encabezados, con un peso de fuente `600` en las celdas de cabecera. La alineación
+por columna de la fila separadora GFM se conserva.
 
 ---
 

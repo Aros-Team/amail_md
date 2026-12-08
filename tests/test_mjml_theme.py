@@ -87,21 +87,21 @@ class TestDefaultThemeRendering:
         assert "</mj-wrapper>" in mjml
 
     def test_build_mjml_sets_global_typography(self) -> None:
-        """mj-all carries the 16px/1.6 body scale and dark text."""
+        """mj-all carries the 17px/1.65 body scale and dark text."""
         mjml = build_mjml(_elements())
 
         assert (
-            '<mj-all font-family="Arial, sans-serif" font-size="16px" '
-            'line-height="1.6" color="#111827" />'
+            '<mj-all font-family="Arial, sans-serif" font-size="17px" '
+            'line-height="1.65" color="#111827" />'
         ) in mjml
 
     def test_build_mjml_applies_heading_scale(self) -> None:
-        """H1 uses the 32px scale, heading color, line height and rhythm."""
+        """H1 uses the 30px scale, heading color, line height and rhythm."""
         mjml = build_mjml(_elements())
 
         assert (
             '<mj-text color="#111827" font-family="Arial, sans-serif" '
-            'font-size="32px" font-weight="bold" line-height="1.25" '
+            'font-size="30px" font-weight="bold" line-height="1.25" '
             'padding="0 0 24px 0"><h1>Title</h1></mj-text>'
         ) in mjml
 
@@ -110,8 +110,9 @@ class TestDefaultThemeRendering:
         mjml = build_mjml(_elements())
 
         assert "background:#F9FAFB" in mjml
-        assert "padding:10px 12px" in mjml
+        assert "padding:12px 14px" in mjml
         assert "border:1px solid #E5E7EB" in mjml
+        assert "font-weight:600" in mjml
 
     def test_build_mjml_styles_quote_as_callout(self) -> None:
         """Blockquotes become a callout with background and left border."""
@@ -127,7 +128,7 @@ class TestDefaultThemeRendering:
         assert (
             '<mj-button background-color="#0F766E" color="#FFFFFF" '
             'href="https://example.com" inner-padding="14px 24px" '
-            'border-radius="10px" font-size="16px" font-weight="600">'
+            'border-radius="10px" font-size="17px" font-weight="600">'
             "Go</mj-button>"
         ) in mjml
 
@@ -204,7 +205,7 @@ class TestCustomThemeRendering:
         mjml = build_mjml(_elements(), CUSTOM_THEME)
 
         assert 'background-color="#FFFFFF" border="1px solid #E5E7EB"' not in mjml
-        assert "font-size:16px" not in mjml
+        assert "font-size:17px" not in mjml
 
 
 class TestThemeContextIsolation:

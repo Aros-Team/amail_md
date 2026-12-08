@@ -26,20 +26,24 @@ Supported keys (frontmatter or the ``config`` argument), grouped by concern:
   ``h6_font_family`` fall back to it when omitted.
 - Typography: ``font_size``, ``line_height``, ``h1_size``..``h6_size``,
   ``heading_line_height`` and ``headings_bold``.
+- Spacing: ``content_padding`` (outer card and callouts), ``card_padding``
+  (``::: card`` sections), ``block_spacing`` and ``table_cell_padding``.
 - Colors: ``background_color``, ``surface_color``, ``text_color``,
   ``muted_color``, ``heading_color``, ``border_color``, ``accent_color``,
   ``button_text_color``, ``table_header_background``, ``quote_background``,
   ``quote_border_color`` and ``code_background``. ``surface_color`` falls back
   to the resolved ``background_color`` when omitted.
-- Layout: ``content_width``, ``content_padding``, ``content_radius``,
-  ``block_spacing``, ``border_radius``, ``table_cell_padding`` and
-  ``button_padding``.
+- Layout: ``content_width``, ``content_padding``, ``card_padding``,
+  ``content_radius``, ``block_spacing``, ``border_radius``,
+  ``table_cell_padding`` and ``button_padding``.
 - ``resources-origin``: optional base URL used to turn relative resource paths
   (images, fonts) into absolute URLs.
 
 The defaults follow the white-minimal Theme v2 contract: white body and card,
-dark text, teal accent, a 16px body size with 1.6 line height, and a 10px box
-radius. Headings render bold by default. Unknown keys are ignored.
+dark text, teal accent, a 17px body size with 1.65 line height, a 30px h1 and a
+10px box radius. Cards nested inside the outer wrapper use ``card_padding``
+(24px) so their padding never doubles ``content_padding``. Headings render bold
+by default. Unknown keys are ignored.
 """
 
 from __future__ import annotations
@@ -48,14 +52,14 @@ from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
 DEFAULT_FONT_FAMILY = "Arial, sans-serif"
-DEFAULT_FONT_SIZE = "16px"
-DEFAULT_LINE_HEIGHT = "1.6"
-DEFAULT_H1_SIZE = "32px"
+DEFAULT_FONT_SIZE = "17px"
+DEFAULT_LINE_HEIGHT = "1.65"
+DEFAULT_H1_SIZE = "30px"
 DEFAULT_H2_SIZE = "24px"
 DEFAULT_H3_SIZE = "20px"
 DEFAULT_H4_SIZE = "18px"
-DEFAULT_H5_SIZE = "16px"
-DEFAULT_H6_SIZE = "16px"
+DEFAULT_H5_SIZE = "17px"
+DEFAULT_H6_SIZE = "17px"
 DEFAULT_HEADING_LINE_HEIGHT = "1.25"
 DEFAULT_BACKGROUND_COLOR = "#FFFFFF"
 DEFAULT_SURFACE_COLOR = "#FFFFFF"
@@ -71,10 +75,11 @@ DEFAULT_QUOTE_BORDER_COLOR = "#0F766E"
 DEFAULT_CODE_BACKGROUND = "#F3F4F6"
 DEFAULT_CONTENT_WIDTH = "600px"
 DEFAULT_CONTENT_PADDING = "32px"
+DEFAULT_CARD_PADDING = "24px"
 DEFAULT_CONTENT_RADIUS = "12px"
 DEFAULT_BLOCK_SPACING = "24px"
 DEFAULT_BORDER_RADIUS = "10px"
-DEFAULT_TABLE_CELL_PADDING = "10px 12px"
+DEFAULT_TABLE_CELL_PADDING = "12px 14px"
 DEFAULT_BUTTON_PADDING = "14px 24px"
 
 
@@ -121,7 +126,9 @@ class Theme:
         quote_border_color: Callout/blockquote left border color.
         code_background: Inline code and code-block background color.
         content_width: Maximum content width.
-        content_padding: Inner padding of the content card.
+        content_padding: Inner padding of the outer content card and callouts.
+        card_padding: Inner padding of a ``::: card`` section, kept below
+            ``content_padding`` so a nested card does not double the gap.
         content_radius: Corner radius of the content card.
         block_spacing: Vertical rhythm between blocks and headings.
         border_radius: Corner radius for buttons, images and boxed elements.
@@ -162,6 +169,7 @@ class Theme:
     code_background: str = DEFAULT_CODE_BACKGROUND
     content_width: str = DEFAULT_CONTENT_WIDTH
     content_padding: str = DEFAULT_CONTENT_PADDING
+    card_padding: str = DEFAULT_CARD_PADDING
     content_radius: str = DEFAULT_CONTENT_RADIUS
     block_spacing: str = DEFAULT_BLOCK_SPACING
     border_radius: str = DEFAULT_BORDER_RADIUS

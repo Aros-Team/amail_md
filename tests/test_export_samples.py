@@ -48,7 +48,7 @@ EMAIL_TYPE_PALETTES = {
     "account-activation": {"accent_color": "#2563EB", "background_color": "#F4F7FB"},
     "banking-code": {"accent_color": "#1D4ED8", "background_color": "#F1F5F9"},
     "invoice": {"accent_color": "#B45309", "background_color": "#FFFFFF"},
-    "bank-statement": {"accent_color": "#047857", "background_color": "#F1F5F9"},
+    "bank-statement": {"accent_color": "#1D4ED8", "background_color": "#F1F5F9"},
     "password-reset": {"accent_color": "#65A30D", "background_color": "#F5F5F4"},
     "event-invite": {"accent_color": "#9F1239", "background_color": "#FBF6F0"},
     "product-launch": {"accent_color": "#E76F51", "background_color": "#F7F4EE"},
@@ -116,11 +116,16 @@ BANK_LOGO_PATH = IMAGES_DIR / Path(BANK_LOGO).name
 
 BANK_LOGO_DIMENSIONS = (1100, 160)
 
-# Card sections compile to the same bordered, rounded, padded cell as the
-# Theme v2 content card. Two occurrences mean the outer card plus the directive.
-BANK_CARD_STYLE = (
+# The outer content wrapper keeps content_padding; an inner ``::: card`` uses
+# the smaller card_padding so the two paddings never stack.
+BANK_WRAPPER_STYLE = (
     "border:1px solid #E2E8F0;border-radius:12px;"
     "direction:ltr;font-size:0px;padding:32px;"
+)
+
+BANK_CARD_STYLE = (
+    "border:1px solid #E2E8F0;border-radius:12px;"
+    "direction:ltr;font-size:0px;padding:24px;"
 )
 
 BANK_CALLOUT_WARNING = (
@@ -128,9 +133,10 @@ BANK_CALLOUT_WARNING = (
     "border-left:4px solid #B45309",
 )
 
+# The info callout uses the neutral background and the bank-blue document accent.
 BANK_CALLOUT_INFO = (
-    "background:#EFF6FF;background-color:#EFF6FF",
-    "border-left:4px solid #2563EB",
+    "background:#F8FAFC;background-color:#F8FAFC",
+    "border-left:4px solid #1D4ED8",
 )
 
 BANKING_CODE_HEADING = "Your sign-in code"
@@ -285,7 +291,7 @@ BANK_STATEMENT_TOKENS = {
     "heading_color": "#0F172A",
     "muted_color": "#64748B",
     "border_color": "#E2E8F0",
-    "accent_color": "#047857",
+    "accent_color": "#1D4ED8",
     "h1_size": "28px",
     "border_radius": "10px",
     "content_width": "600px",
@@ -467,14 +473,15 @@ def test_banking_code_renders_the_short_heading_in_dark_ink() -> None:
 
 
 def test_banking_code_wraps_the_code_box_and_expiry_in_a_card() -> None:
-    """A card section encloses the code table and the expiry line."""
+    """A card section with card padding encloses the code table and expiry."""
     html = _sample_by_id("banking-code")["html"]
-    assert html.count(BANK_CARD_STYLE) == 2
-    card_outer = html.index(BANK_CARD_STYLE)
-    card_inner = html.index(BANK_CARD_STYLE, card_outer + 1)
+    assert html.count(BANK_WRAPPER_STYLE) == 1
+    assert html.count(BANK_CARD_STYLE) == 1
+    wrapper = html.index(BANK_WRAPPER_STYLE)
+    card = html.index(BANK_CARD_STYLE)
     code = html.index("<strong>482 913</strong>")
     expiry = html.index("The code expires in 10 minutes")
-    assert card_outer < card_inner < code < expiry
+    assert wrapper < card < code < expiry
 
 
 def test_banking_code_renders_the_warning_callout_not_a_blockquote() -> None:
@@ -735,17 +742,18 @@ def test_bank_statement_is_a_notification_not_a_transaction_dump() -> None:
     assert _image_tag_with_src("bank-statement", BANK_LOGO_SRC) is not None
 
 
-def test_bank_statement_wraps_the_summary_in_a_card_with_an_info_callout() -> None:
-    """A card encloses the summary table and an info callout follows the CTA."""
+def test_bank_statement_summary_is_a_direct_table_with_an_info_callout() -> None:
+    """The summary table sits directly on the wrapper, with no nested card."""
     html = _sample_by_id("bank-statement")["html"]
-    assert html.count(BANK_CARD_STYLE) == 2
-    card_outer = html.index(BANK_CARD_STYLE)
-    card_inner = html.index(BANK_CARD_STYLE, card_outer + 1)
-    assert card_outer < card_inner < html.index(">Account</th>")
+    assert html.count(BANK_WRAPPER_STYLE) == 1
+    assert html.count(BANK_CARD_STYLE) == 0
     background, border = BANK_CALLOUT_INFO
     assert background in html
     assert border in html
-    assert html.index(">Closing balance</th>") < html.index(border)
+    wrapper = html.index(BANK_WRAPPER_STYLE)
+    account = html.index(">Account</th>")
+    closing = html.index(">Closing balance</th>")
+    assert wrapper < account < closing < html.index(border)
     assert "If you see an entry you don't recognize" in html
     assert "<blockquote" not in html
 
@@ -966,13 +974,13 @@ def test_committed_fixture_renders_the_theme_v2_card() -> None:
 
 
 def test_committed_fixture_renders_the_theme_v2_typography() -> None:
-    """Every committed sample uses the 16px body and the intended h1 scale."""
+    """Every committed sample uses the 17px body and the intended h1 scale."""
     compact_h1 = {"banking-code", "invoice", "bank-statement"}
     for sample in _committed_payload()["samples"]:
         html = sample["html"]
-        assert "font-size:16px" in html, sample["id"]
+        assert "font-size:17px" in html, sample["id"]
         compact = sample["id"] in compact_h1
-        expected_h1 = "font-size:28px" if compact else "font-size:32px"
+        expected_h1 = "font-size:28px" if compact else "font-size:30px"
         assert expected_h1 in html, sample["id"]
 
 
@@ -981,6 +989,13 @@ def test_committed_fixture_renders_the_table_header_background() -> None:
     samples = {sample["id"]: sample for sample in _committed_payload()["samples"]}
     for sample_id in TABLE_SAMPLE_IDS:
         assert "background:#F9FAFB" in samples[sample_id]["html"], sample_id
+
+
+def test_committed_fixture_renders_semibold_table_headers() -> None:
+    """Committed table samples keep the 600-weight header cells."""
+    samples = {sample["id"]: sample for sample in _committed_payload()["samples"]}
+    for sample_id in TABLE_SAMPLE_IDS:
+        assert "font-weight:600" in samples[sample_id]["html"], sample_id
 
 
 def test_committed_fixture_renders_the_quote_callout() -> None:

@@ -53,13 +53,24 @@ class TestTableMjmlNode:
         t = Table(headers=["Name"], rows=[["Alice"]], alignment=["right"])
         result = render_table(t)
 
-        assert "padding:10px 12px" in result
+        assert "padding:12px 14px" in result
         assert "border:1px solid #E5E7EB" in result
         assert "border-collapse:collapse" in result
         assert "background:#F9FAFB" in result
         assert "text-align:right" in result
-        assert 'font-size="16px"' in result
-        assert 'line-height="1.6"' in result
+        assert 'font-size="17px"' in result
+        assert 'line-height="1.65"' in result
+
+    def test_render_table_header_cells_are_semibold(self) -> None:
+        """Header cells carry weight 600; data cells stay at the body weight."""
+        t = Table(headers=["Name"], rows=[["Alice"]], alignment=["right"])
+
+        result = render_table(t)
+
+        header_line = next(line for line in result.splitlines() if "<th" in line)
+        data_line = next(line for line in result.splitlines() if "<td" in line)
+        assert "font-weight:600" in header_line
+        assert "font-weight:600" not in data_line
 
 
 class TestTableMjmlNodeRegistry:

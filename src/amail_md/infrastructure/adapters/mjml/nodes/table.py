@@ -24,8 +24,9 @@ Email-safe table contract:
   neutralized without per-cell hacks.
 - The active theme supplies ``table_cell_padding``, ``border_color`` and
   ``table_header_background``, plus the body font size, line height and color.
-  Every ``th``/``td`` receives an explicit collapsed border, padding and
-  header background so the styling survives clients that ignore stylesheets.
+  Every ``th``/``td`` receives an explicit collapsed border and padding so the
+  styling survives clients that ignore stylesheets; header cells also get the
+  header background and a ``600`` font weight for a clear hierarchy.
 - Per-column alignment from the GFM separator row is emitted as an inline
   ``text-align`` on each header and data cell; a default (unset) column gets
   no ``text-align`` declaration.
@@ -53,7 +54,7 @@ def _cell_style(alignment: str | None, *, header: bool) -> str:
         alignment: Per-column alignment (``left``, ``center``, ``right``) or
             ``None``/empty for the default column alignment.
         header: Whether the cell is a header cell, which also gets the theme
-            header background.
+            header background and a ``600`` font weight.
 
     Returns:
         A ``style`` attribute string (including the leading space).
@@ -67,6 +68,7 @@ def _cell_style(alignment: str | None, *, header: bool) -> str:
     ]
     if header:
         declarations.append(f"background:{theme.table_header_background}")
+        declarations.append("font-weight:600")
     if alignment in _ALIGNMENTS:
         declarations.append(f"text-align:{alignment}")
     return f' style="{";".join(declarations)}"'

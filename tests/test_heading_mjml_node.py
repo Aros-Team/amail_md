@@ -33,7 +33,7 @@ class TestHeadingMjmlNode:
         h = Heading(level=1, text="Title")
         result = render_heading(h)
         assert 'color="#111827"' in result
-        assert 'font-size="32px"' in result
+        assert 'font-size="30px"' in result
         assert 'line-height="1.25"' in result
         assert 'font-weight="bold"' in result
         assert 'padding="0 0 24px 0"' in result

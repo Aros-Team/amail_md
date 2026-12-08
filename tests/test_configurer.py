@@ -155,14 +155,14 @@ class TestResolveThemeDefaults:
             "h4_font_family": "Arial, sans-serif",
             "h5_font_family": "Arial, sans-serif",
             "h6_font_family": "Arial, sans-serif",
-            "font_size": "16px",
-            "line_height": "1.6",
-            "h1_size": "32px",
+            "font_size": "17px",
+            "line_height": "1.65",
+            "h1_size": "30px",
             "h2_size": "24px",
             "h3_size": "20px",
             "h4_size": "18px",
-            "h5_size": "16px",
-            "h6_size": "16px",
+            "h5_size": "17px",
+            "h6_size": "17px",
             "heading_line_height": "1.25",
             "headings_bold": True,
             "background_color": "#FFFFFF",
@@ -179,10 +179,11 @@ class TestResolveThemeDefaults:
             "code_background": "#F3F4F6",
             "content_width": "600px",
             "content_padding": "32px",
+            "card_padding": "24px",
             "content_radius": "12px",
             "block_spacing": "24px",
             "border_radius": "10px",
-            "table_cell_padding": "10px 12px",
+            "table_cell_padding": "12px 14px",
             "button_padding": "14px 24px",
             "resources_origin": None,
         }
@@ -259,6 +260,7 @@ class TestResolveThemeTokens:
             {
                 "content_width": 720,
                 "content_padding": "24px",
+                "card_padding": "18px",
                 "content_radius": "8px",
                 "block_spacing": "16px",
                 "border_radius": "6px",
@@ -269,6 +271,7 @@ class TestResolveThemeTokens:
 
         assert theme.content_width == "720"
         assert theme.content_padding == "24px"
+        assert theme.card_padding == "18px"
         assert theme.content_radius == "8px"
         assert theme.block_spacing == "16px"
         assert theme.border_radius == "6px"
