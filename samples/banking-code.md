@@ -18,7 +18,7 @@ content_width: "560px"
 resources-origin: "/amail_md/"
 ---
 
-![Northstar Bank](images/northstar-bank-banner.png)
+![Northstar Bank](images/northstar-logo.png)
 
 # Your verification code
 
@@ -37,4 +37,8 @@ website.
 
 ---
 
-Northstar Bank · Automated security message. Contact support if you need help with your account.
+Northstar Bank · 123 Market Street, Springfield
+
+[support@northstar.example](https://example.com/support)
+
+This is an automated service message. Do not reply.

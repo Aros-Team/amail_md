@@ -104,22 +104,31 @@ NO_IMAGE_SAMPLE_IDS = ("invoice",)
 
 IMAGES_DIR = Path(__file__).resolve().parents[1] / "web" / "public" / "images"
 
-BANK_BANNER = "images/northstar-bank-banner.png"
+BANK_LOGO = "images/northstar-logo.png"
 
-BANK_BANNER_SRC = f"{RESOURCES_ORIGIN}{BANK_BANNER}"
+BANK_LOGO_SRC = f"{RESOURCES_ORIGIN}{BANK_LOGO}"
 
-BANK_BANNER_ALT = "Northstar Bank"
+BANK_LOGO_ALT = "Northstar Bank"
 
-BANK_BANNER_SAMPLE_IDS = ("banking-code", "bank-statement")
+BANK_LOGO_SAMPLE_IDS = ("banking-code", "bank-statement")
 
-BANK_BANNER_PATH = IMAGES_DIR / Path(BANK_BANNER).name
+BANK_LOGO_PATH = IMAGES_DIR / Path(BANK_LOGO).name
 
-BANK_BANNER_DIMENSIONS = (1600, 320)
+BANK_LOGO_DIMENSIONS = (1100, 160)
 
-BANK_FOOTERS = {
-    "banking-code": "Northstar Bank · Automated security message.",
-    "bank-statement": "Northstar Bank · Automated statement.",
-}
+# PNG color-type byte value for a truecolour image with an alpha channel.
+PNG_COLOR_TYPE_RGBA = 6
+
+BANK_BANNER_PATH = IMAGES_DIR / "northstar-bank-banner.png"
+
+# Contact and legal footer shared by both bank samples.
+BANK_FOOTER_LINES = (
+    "Northstar Bank · 123 Market Street, Springfield",
+    "support@northstar.example",
+    "This is an automated service message. Do not reply.",
+)
+
+BANK_SUPPORT_HREF = "https://example.com/support"
 
 FIXTURE_PATH = (
     Path(__file__).resolve().parents[1]
@@ -437,53 +446,73 @@ def test_email_sample_images_exist_on_disk_and_are_non_empty() -> None:
         assert path.stat().st_size > 0, sample_id
 
 
-def test_bank_samples_render_the_northstar_bank_banner() -> None:
-    """Both bank samples open with the self-hosted banner and its alt."""
-    for sample_id in BANK_BANNER_SAMPLE_IDS:
-        tag = _image_tag_with_src(sample_id, BANK_BANNER_SRC)
+def test_bank_samples_render_the_northstar_logo() -> None:
+    """Both bank samples open with the self-hosted logo lockup and its alt."""
+    for sample_id in BANK_LOGO_SAMPLE_IDS:
+        tag = _image_tag_with_src(sample_id, BANK_LOGO_SRC)
         assert tag is not None, sample_id
         alt = IMAGE_ALT.search(tag)
         assert alt is not None, sample_id
-        assert alt.group(1) == BANK_BANNER_ALT, sample_id
+        assert alt.group(1) == BANK_LOGO_ALT, sample_id
 
 
-def test_bank_samples_resolve_the_banner_through_resources_origin() -> None:
-    """Both bank samples expose the Pages base so the banner resolves."""
-    for sample_id in BANK_BANNER_SAMPLE_IDS:
+def test_bank_samples_resolve_the_logo_through_resources_origin() -> None:
+    """Both bank samples expose the Pages base so the logo resolves."""
+    for sample_id in BANK_LOGO_SAMPLE_IDS:
         meta = _sample_by_id(sample_id)["meta"]
         assert meta["resources_origin"] == RESOURCES_ORIGIN, sample_id
 
 
-def test_northstar_bank_banner_exists_on_disk_with_dimensions() -> None:
-    """The committed banner is a non-empty PNG with the documented size."""
-    assert BANK_BANNER_PATH.is_file(), BANK_BANNER_PATH
-    data = BANK_BANNER_PATH.read_bytes()
-    assert data.startswith(b"\x89PNG\r\n\x1a\n"), BANK_BANNER_PATH
-    assert len(data) > 1024, BANK_BANNER_PATH
+def test_northstar_logo_exists_on_disk_as_rgba_with_dimensions() -> None:
+    """The committed logo is a non-empty RGBA PNG with the documented size."""
+    assert BANK_LOGO_PATH.is_file(), BANK_LOGO_PATH
+    data = BANK_LOGO_PATH.read_bytes()
+    assert data.startswith(b"\x89PNG\r\n\x1a\n"), BANK_LOGO_PATH
+    assert len(data) > 1024, BANK_LOGO_PATH
     width, height = struct.unpack(">II", data[16:24])
-    assert (width, height) == BANK_BANNER_DIMENSIONS
+    assert (width, height) == BANK_LOGO_DIMENSIONS
+    assert data[24] == 8, "expected 8-bit depth"
+    assert data[25] == PNG_COLOR_TYPE_RGBA, "expected an RGBA canvas"
+
+
+def test_northstar_banner_is_gone() -> None:
+    """The old full-width banner and every reference to it are removed."""
+    assert not BANK_BANNER_PATH.exists(), BANK_BANNER_PATH
+    for sample in exporter.build_payload()["samples"]:
+        assert "northstar-bank-banner" not in sample["markdown"], sample["id"]
+        assert "northstar-bank-banner" not in sample["html"], sample["id"]
+        assert "northstar-bank-banner" not in sample["text"], sample["id"]
 
 
 def test_bank_samples_mention_northstar_bank_in_html_and_text() -> None:
     """Every bank sample names the fictional bank in its HTML and plaintext."""
-    for sample_id in BANK_BANNER_SAMPLE_IDS:
+    for sample_id in BANK_LOGO_SAMPLE_IDS:
         sample = _sample_by_id(sample_id)
-        assert BANK_BANNER_ALT in sample["html"], sample_id
-        assert BANK_BANNER_ALT in sample["text"], sample_id
+        assert BANK_LOGO_ALT in sample["html"], sample_id
+        assert BANK_LOGO_ALT in sample["text"], sample_id
 
 
-def test_bank_samples_keep_the_northstar_bank_footer() -> None:
-    """Both bank sources, HTML and text open the footer with the brand."""
-    for sample_id, footer in BANK_FOOTERS.items():
+def test_bank_samples_share_the_contact_and_legal_footer() -> None:
+    """Both bank sources, HTML and text carry every footer line."""
+    for sample_id in BANK_LOGO_SAMPLE_IDS:
         sample = _sample_by_id(sample_id)
-        assert footer in sample["markdown"], sample_id
-        assert footer in sample["html"], sample_id
-        assert footer in sample["text"], sample_id
+        for line in BANK_FOOTER_LINES:
+            assert line in sample["markdown"], (sample_id, line)
+            assert line in sample["html"], (sample_id, line)
+            assert line in sample["text"], (sample_id, line)
+
+
+def test_bank_samples_link_the_support_address_to_the_support_page() -> None:
+    """The support address links to the support page in HTML and text."""
+    for sample_id in BANK_LOGO_SAMPLE_IDS:
+        sample = _sample_by_id(sample_id)
+        assert f'href="{BANK_SUPPORT_HREF}"' in sample["html"], sample_id
+        assert BANK_SUPPORT_HREF in sample["text"], sample_id
 
 
 def test_bank_samples_have_no_external_logo_url() -> None:
-    """The banner and every bank image are self-hosted, never external."""
-    for sample_id in BANK_BANNER_SAMPLE_IDS:
+    """The logo and every bank image are self-hosted, never external."""
+    for sample_id in BANK_LOGO_SAMPLE_IDS:
         for tag in _rendered_image_tags(sample_id):
             match = IMAGE_SRC.search(tag)
             assert match is not None, sample_id
@@ -542,7 +571,7 @@ def test_banking_code_renders_a_centered_code_box_without_a_fence() -> None:
     assert "<pre><code>" not in html
     assert "<code>" not in html
     assert "mj-column-per-50" not in html
-    assert _image_tag_with_src("banking-code", BANK_BANNER_SRC) is not None
+    assert _image_tag_with_src("banking-code", BANK_LOGO_SRC) is not None
 
 
 def test_banking_code_warning_renders_plain_security_copy() -> None:
@@ -563,19 +592,25 @@ def test_invoice_renders_two_columns_a_table_and_a_download_button() -> None:
     assert "<img" not in html
 
 
-def test_bank_statement_renders_summary_tables_and_a_button() -> None:
-    """The statement shows balance and transaction tables with no columns."""
+def test_bank_statement_is_a_notification_not_a_transaction_dump() -> None:
+    """The statement shows one summary table and one CTA, never transactions."""
     sample = _sample_by_id("bank-statement")
     html = sample["html"]
     assert "mj-column-per-50" not in html
-    assert ">Opening balance</th>" in html
+    assert ">Account</th>" in html
+    assert ">Statement period</th>" in html
     assert ">Closing balance</th>" in html
+    assert ">Checking •••• 4242</td>" in html
+    assert ">1\u201329 Feb 2026</td>" in html
     assert "<strong>$4,905.20</strong>" in html
-    assert ">Transactions</h2>" in html
-    assert ">Description</th>" in html
-    assert "text-align:right" in html
     assert _button_pattern("View statement").search(html)
-    assert _image_tag_with_src("bank-statement", BANK_BANNER_SRC) is not None
+    assert len(re.findall(r"<a [^>]*padding:14px", html)) == 1
+    assert ">Transactions</h2>" not in html
+    assert ">Date</th>" not in html
+    assert ">Description</th>" not in html
+    assert ">Grocery market</td>" not in html
+    assert ">Payroll deposit</td>" not in html
+    assert _image_tag_with_src("bank-statement", BANK_LOGO_SRC) is not None
 
 
 def test_bank_statement_sets_the_light_bank_tokens() -> None:

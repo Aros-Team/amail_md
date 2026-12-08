@@ -15,30 +15,24 @@ content_width: "600px"
 resources-origin: "/amail_md/"
 ---
 
-![Northstar Bank](images/northstar-bank-banner.png)
+![Northstar Bank](images/northstar-logo.png)
 
-# Your February statement
+# Your February statement is ready
 
-Here is a summary of activity on your account for 1–29 February 2026.
+Your statement for 1–29 February 2026 is now available in online banking.
 
-| Opening balance | Closing balance |
-| ---: | ---: |
-| $4,120.55 | **$4,905.20** |
-
-## Transactions
-
-| Date | Description | Amount |
-| :--- | :---------- | -----: |
-| 03 Feb | Grocery market | -$84.10 |
-| 09 Feb | Payroll deposit | +$2,400.00 |
-| 14 Feb | Electricity bill | -$96.25 |
-| 21 Feb | Card refund | +$45.00 |
+| Account | Statement period | Closing balance |
+| :--- | :--- | ---: |
+| Checking •••• 4242 | 1–29 Feb 2026 | **$4,905.20** |
 
 [View statement](https://example.com/statements/2026-02){.button color="#FFFFFF"}
 
-For your security, we never ask for your full card number by email. If
-anything here looks wrong, contact us from the app.
+If you see an entry you don't recognize, contact support through the app.
 
 ---
 
-Northstar Bank · Automated statement. Contact support if you have questions about your account.
+Northstar Bank · 123 Market Street, Springfield
+
+[support@northstar.example](https://example.com/support)
+
+This is an automated service message. Do not reply.
