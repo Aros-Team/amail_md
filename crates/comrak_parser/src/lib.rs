@@ -24,7 +24,8 @@
 //!   values (16 bytes per node).
 //! - `parse_tokens(text)` — a flat, markdown-it-compatible token stream with
 //!   nested inline children, `{.button}`-style attributes attached to links,
-//!   and atomic `spacer`/`columns`/`column`/`card`/`callout` directive tokens.
+//!   and atomic `spacer`/`columns`/`column`/`card`/`callout`/`kpis`/`steps`/
+//!   `rating` directive tokens.
 //!
 //! All functions enable the GFM table, strikethrough, autolink, task list and
 //! footnote extensions and report 1-based positions from comrak's `sourcepos`.
@@ -101,10 +102,10 @@ mod python {
     ///
     /// Each token dict has `type`, `tag`, `nesting`, `content`, `attrs`,
     /// `info`, `line`, `column` and `children`. `inline` tokens carry their
-    /// inline children, `columns` carries `column` children, `column`, `card`
-    /// and `callout` carry their block children, and attribute blocks after a
-    /// link are attached to it. `:::` directives are scanned before comrak
-    /// runs.
+    /// inline children, `columns` carries `column` children, `column`, `card`,
+    /// `callout`, `kpis` and `steps` carry their block children, `rating` is a
+    /// leaf with `attrs["value"]`, and attribute blocks after a link are
+    /// attached to it. `:::` directives are scanned before comrak runs.
     #[pyfunction]
     fn parse_tokens(py: Python<'_>, text: &str) -> PyResult<Py<PyList>> {
         let list = PyList::empty(py);

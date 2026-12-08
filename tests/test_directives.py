@@ -33,6 +33,11 @@ def inline_content(tokens: list[GenericToken]) -> str:
     return tokens[1].content
 
 
+def inline_contents(tokens: list[GenericToken]) -> list[str]:
+    """Return every inline token's raw content in stream order."""
+    return [token.content for token in tokens if token.type == "inline"]
+
+
 class TestSpacer:
     """``:::` spacer tokens are atomic and keep only authored attrs."""
 
@@ -539,6 +544,217 @@ class TestLiteralFallback:
         assert types(tokens) == ["spacer"]
         assert tokens[0].attrs == {"height": "32px"}
         assert (tokens[0].line, tokens[0].column) == (1, 1)
+
+
+class TestKpis:
+    """``kpis`` tokens carry the parsed list body with authored positions."""
+
+    def test_kpis_emits_atomic_token_with_list_children(self) -> None:
+        """A KPI body list becomes the token's block children at real lines."""
+        source = "::: kpis\n- Revenue: $12,400\n- Customers: 1,240\n:::\n"
+
+        tokens = parse(source)
+
+        assert types(tokens) == ["kpis"]
+        kpis = tokens[0]
+        assert (kpis.nesting, kpis.tag, kpis.info, kpis.content) == (0, "", "", "")
+        assert kpis.attrs == {}
+        assert (kpis.line, kpis.column) == (1, 1)
+        assert types(kpis.children) == [
+            "bullet_list_open",
+            "list_item_open",
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+            "list_item_close",
+            "list_item_open",
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+            "list_item_close",
+            "bullet_list_close",
+        ]
+        assert (kpis.children[0].line, kpis.children[0].column) == (2, 1)
+        assert kpis.children[3].content == "Revenue: $12,400"
+        assert (kpis.children[6].line, kpis.children[6].column) == (3, 1)
+        assert kpis.children[8].content == "Customers: 1,240"
+
+
+class TestSteps:
+    """``steps`` tokens carry the parsed task list with checkbox attrs."""
+
+    def test_steps_emits_atomic_token_with_task_list_children(self) -> None:
+        """Task items keep their checked state in the ordinary list tokens."""
+        source = "::: steps\n- [x] Done\n- [ ] Next\n:::\n"
+
+        tokens = parse(source)
+
+        assert types(tokens) == ["steps"]
+        steps = tokens[0]
+        assert (steps.nesting, steps.tag, steps.info, steps.content) == (0, "", "", "")
+        assert steps.attrs == {}
+        assert (steps.line, steps.column) == (1, 1)
+        assert steps.children[0].type == "bullet_list_open"
+        items = [child for child in steps.children if child.type == "list_item_open"]
+        assert [item.attrs for item in items] == [
+            {"class": "task-list-item", "checked": "true"},
+            {"class": "task-list-item", "checked": "false"},
+        ]
+        assert (items[0].line, items[0].column) == (2, 1)
+        assert (items[1].line, items[1].column) == (3, 1)
+
+
+class TestRating:
+    """``rating`` tokens carry only the authored value and no children."""
+
+    def test_rating_emits_value_attr_and_no_children(self) -> None:
+        """A valid rating is one leaf token at the opener line, column 1."""
+        tokens = parse("::: rating 4\n:::\n")
+
+        assert types(tokens) == ["rating"]
+        rating = tokens[0]
+        assert (rating.nesting, rating.tag, rating.info, rating.content) == (
+            0,
+            "",
+            "",
+            "",
+        )
+        assert rating.attrs == {"value": "4"}
+        assert rating.children == []
+        assert (rating.line, rating.column) == (1, 1)
+
+    @pytest.mark.parametrize("value", [1, 2, 3, 4, 5])
+    def test_rating_accepts_every_value_in_range(self, value: int) -> None:
+        """The parser accepts each integer in ``1..5`` without defaulting."""
+        tokens = parse(f"::: rating {value}\n:::\n")
+
+        assert types(tokens) == ["rating"]
+        assert tokens[0].attrs == {"value": str(value)}
+
+    @pytest.mark.parametrize(
+        "opener",
+        [
+            "::: rating 0",
+            "::: rating 6",
+            "::: rating",
+            "::: rating four",
+            "::: rating 4 5",
+            "::: rating 4.0",
+        ],
+    )
+    def test_rating_invalid_arguments_keep_the_block_literal(self, opener: str) -> None:
+        """Missing, out-of-range, non-integer and extra args stay literal."""
+        tokens = parse(f"{opener}\n:::\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == f"{opener}\n:::"
+
+    def test_rating_non_whitespace_body_keeps_the_block_literal(self) -> None:
+        """A rating body must be whitespace only."""
+        tokens = parse("::: rating 4\nBody\n:::\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == "::: rating 4\nBody\n:::"
+
+    def test_unclosed_rating_keeps_the_block_literal(self) -> None:
+        """A rating without its closer produces no directive token."""
+        tokens = parse("::: rating 4\n")
+
+        assert types(tokens) == [
+            "paragraph_open",
+            "inline",
+            "paragraph_close",
+        ]
+        assert inline_content(tokens) == "::: rating 4"
+
+
+class TestDataFallback:
+    """Invalid ``kpis``/``steps`` blocks stay literal, never promoted."""
+
+    def test_kpis_argument_keeps_the_block_literal(self) -> None:
+        """``kpis`` takes no argument; extra text makes the opener malformed."""
+        tokens = parse("::: kpis color=red\n- Revenue: 1\n:::\n")
+
+        assert "kpis" not in types(tokens)
+        assert inline_contents(tokens) == [
+            "::: kpis color=red",
+            "Revenue: 1\n:::",
+        ]
+
+    def test_unclosed_kpis_keeps_the_block_literal(self) -> None:
+        """An unclosed ``kpis`` produces no directive token and loses nothing."""
+        tokens = parse("::: kpis\n- Revenue: 1\n")
+
+        assert "kpis" not in types(tokens)
+        assert inline_contents(tokens) == ["::: kpis", "Revenue: 1"]
+
+    def test_kpis_nested_opener_keeps_the_whole_outer_block_literal(self) -> None:
+        """A nested opener in ``kpis`` keeps every marker literal."""
+        tokens = parse("::: kpis\n::: card\n- Revenue: 1\n:::\n:::\n")
+
+        assert "kpis" not in types(tokens)
+        assert "card" not in types(tokens)
+        assert inline_contents(tokens) == [
+            "::: kpis\n::: card",
+            "Revenue: 1\n:::\n:::",
+        ]
+
+    def test_steps_nested_opener_keeps_the_whole_outer_block_literal(self) -> None:
+        """A nested opener in ``steps`` keeps every marker literal."""
+        tokens = parse("::: steps\n::: callout\n- [x] Done\n:::\n:::\n")
+
+        assert "steps" not in types(tokens)
+        assert "callout" not in types(tokens)
+        assert inline_contents(tokens) == [
+            "::: steps\n::: callout",
+            "Done\n:::\n:::",
+        ]
+
+
+class TestDataPositionsAndFences:
+    """Data directives keep authored lines and never scan inside fences."""
+
+    def test_data_directives_keep_the_opener_and_body_lines(self) -> None:
+        """Directive tokens point at the opener; body blocks keep real lines."""
+        source = "# Intro\n\n::: rating 3\n:::\n\n::: kpis\n- Revenue: 1\n:::\n"
+
+        tokens = parse(source)
+
+        assert types(tokens) == [
+            "heading_open",
+            "inline",
+            "heading_close",
+            "rating",
+            "kpis",
+        ]
+        assert (tokens[3].line, tokens[3].column) == (3, 1)
+        assert (tokens[4].line, tokens[4].column) == (6, 1)
+        assert tokens[4].children[0].line == 7
+
+    def test_fenced_rating_markers_stay_one_fence_token(self) -> None:
+        """Both rating marker lines are preserved inside the fence content."""
+        tokens = parse("```markdown\n::: rating 4\n:::\n```\n")
+
+        assert types(tokens) == ["fence"]
+        assert tokens[0].content == "::: rating 4\n:::\n"
+        assert tokens[0].info == "markdown"
+
+    def test_kpis_body_fence_with_marker_does_not_close_the_block(self) -> None:
+        """A ``:::`` inside a KPI body fence never closes the block."""
+        tokens = parse("::: kpis\n```\n:::\n```\n- Revenue: 1\n:::\n")
+
+        assert types(tokens) == ["kpis"]
+        fence = next(child for child in tokens[0].children if child.type == "fence")
+        assert fence.content == ":::\n"
+        assert (fence.line, fence.column) == (2, 1)
 
 
 class TestDirectiveRenderingEndToEnd:

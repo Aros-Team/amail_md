@@ -638,8 +638,12 @@ never duplicated.
 
 ### Executable test matrix
 
-ACT-02 implements these cases. The exact input and expected tokens are the
-acceptance test; the table is the source of truth for the tests.
+ACT-02 implements the parser cases (21, 25 and 28–32): the scanner emits the
+`kpis`/`steps` token with the parsed body blocks and validates the `rating`
+argument. The builder-level cases (22–24, 26–27) are enforced in ACT-03, which
+turns a body that fails its list/colon/task-state rules into literal Markdown.
+The exact input and expected tokens are the acceptance test; the table is the
+source of truth for the tests.
 
 | # | Case | Input | Expected tokens |
 |---|---|---|---|

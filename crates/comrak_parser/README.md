@@ -94,9 +94,10 @@ If no closing `}` is present the text is left untouched.
 
 ### Directive containers (`:::`)
 
-`parse_tokens` recognizes the email-only `spacer`, `columns`, `column`, `card`
-and `callout` directives described in `docs/email-structure.md` and the token
-contract in `docs/planning/contracts.md`. The scanner lives in this crate: there
+`parse_tokens` recognizes the email-only `spacer`, `columns`, `column`, `card`,
+`callout`, `kpis`, `steps` and `rating` directives described in
+`docs/email-structure.md` and the token contract in `docs/planning/contracts.md`.
+The scanner lives in this crate: there
 is no Python preprocessor and no second parser. Recognition happens **before**
 comrak is called: the source is split into literal Markdown segments and
 directive blocks, each literal segment is parsed with the normal GFM pipeline,
@@ -116,27 +117,39 @@ not see directives.
   close with their own marker length.
 - **Atomic tokens.** Every directive is one token with `nesting = 0`, `tag = ""`
   and `info = ""`. A `spacer` has empty `children`; `columns` carries `column`
-  children in source order; `column`, `card` and `callout` carry the normal
-  block tokens parsed from their body, in source order.
+  children in source order; `column`, `card`, `callout`, `kpis` and `steps` carry
+  the normal block tokens parsed from their body, in source order; `rating` has
+  empty `children`.
 - **Positions.** Directive tokens report the opener line and `column = 1`.
   Nested block tokens keep their authored lines: bodies are parsed as their own
   document and every token line is shifted by the body's line offset. Columns
   are comrak byte columns relative to the body, which equal the authored
   columns because directive bodies start at column 1.
 - **Attrs.** Only authored keys reach the token: `height` for `spacer`, `gap`
-  for `columns`, `width` for `column`, and `variant` for `callout`. Values may
-  be quoted or bare; matching quotes are stripped. Unknown keys are ignored and
-  defaults are never injected: an unvariant `callout` token has `attrs = {}`
-  and the builder applies `info`.
+  for `columns`, `width` for `column`, `variant` for `callout`, and `value` for
+  `rating`. Values may be quoted or bare; matching quotes are stripped. Unknown
+  keys are ignored and defaults are never injected: an unvariant `callout` token
+  has `attrs = {}` and the builder applies `info`. `kpis` and `steps` carry no
+  attributes.
 - **Callout variants.** `callout` accepts at most one positional variant token,
   one of `info`, `success`, `warning` or `error`. The variant becomes
   `attrs["variant"]` only when authored, including the explicit `info`.
   `key=value` pairs and unknown variants make the opener malformed.
-- **Card arguments.** `card` takes no argument; any non-whitespace text after
-  the name makes the opener malformed.
+- **Card, KPI and step arguments.** `card`, `kpis` and `steps` take no argument;
+  any non-whitespace text after the name makes the opener malformed.
+- **Rating argument.** `rating` accepts exactly one positional integer token in
+  `1..5`. The value becomes `attrs["value"]` as a decimal string (`"4"`); the
+  parser rejects a missing, non-integer, out-of-range or extra argument instead
+  of defaulting it. The body must be whitespace only.
+- **KPI and step bodies.** `kpis` and `steps` bodies are parsed as ordinary block
+  Markdown and carried in `children` with their authored positions. The parser
+  does not validate the body shape (one plain list, one task list, item colon or
+  task state); that validation belongs to the segmenter builder, which turns an
+  invalid body into literal Markdown.
 - **Literal fallback.** Unknown names, a top-level `column`, unclosed blocks, a
-  `spacer` with a non-whitespace body, malformed content at the `columns` level
-  and a nested directive opener inside a `card` or `callout` produce no
+  `spacer` with a non-whitespace body, malformed content at the `columns` level,
+  a `rating` with a missing/invalid value or a non-whitespace body, and a nested
+  directive opener inside a `card`, `callout`, `kpis` or `steps` body produce no
   directive tokens. A nested opener makes the **whole outer container** literal:
   the block flows through the normal block parser with every line, interior
   markers included, so no content is promoted or lost.

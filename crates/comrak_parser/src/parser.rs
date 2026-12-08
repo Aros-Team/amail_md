@@ -22,8 +22,8 @@
 //! - [`parse_flat`] packs those positions into little-endian `u32` records.
 //! - [`parse_tokens`] converts the AST into a markdown-it-compatible token
 //!   stream, attaching `{.button}`-style attributes to the preceding link and
-//!   emitting atomic `spacer`/`columns`/`column`/`card`/`callout` directive
-//!   tokens.
+//!   emitting atomic `spacer`/`columns`/`column`/`card`/`callout`/`kpis`/
+//!   `steps`/`rating` directive tokens.
 //!
 //! [`parse_tokens`] scans `:::` directives before comrak runs; the position and
 //! count helpers keep describing the raw comrak AST. The document root is part
@@ -843,6 +843,12 @@ enum DirectiveKind {
     Card,
     /// `::: callout [variant]` — a section-level container of block Markdown.
     Callout,
+    /// `::: kpis` — a data block whose body is parsed as ordinary blocks.
+    Kpis,
+    /// `::: steps` — a data block whose body is parsed as ordinary blocks.
+    Steps,
+    /// `::: rating N` — a leaf data block with an integer `value`.
+    Rating,
 }
 
 /// One recognized directive opener: kind, marker width and authored attrs.
@@ -1007,6 +1013,32 @@ fn parse_directive_opener(line: &str) -> Option<DirectiveOpener> {
                     vec![("variant".to_string(), parts[0].clone())],
                 )
             }
+        }
+        "kpis" => {
+            if !args.is_empty() {
+                return None;
+            }
+            (DirectiveKind::Kpis, Vec::new())
+        }
+        "steps" => {
+            if !args.is_empty() {
+                return None;
+            }
+            (DirectiveKind::Steps, Vec::new())
+        }
+        "rating" => {
+            let parts = split_directive_parts(args)?;
+            if parts.len() != 1 {
+                return None;
+            }
+            let value: u32 = parts[0].parse().ok()?;
+            if !(1..=5).contains(&value) {
+                return None;
+            }
+            (
+                DirectiveKind::Rating,
+                vec![("value".to_string(), value.to_string())],
+            )
         }
         _ => return None,
     };
@@ -1234,6 +1266,31 @@ fn parse_content_container(
     Some((token, close + 1))
 }
 
+/// Parse `::: rating N` until its same-length closer.
+///
+/// The opener already carries the validated `value` attribute. The body must be
+/// whitespace only; any other line makes the block malformed and returns `None`
+/// for the literal fallback.
+fn parse_rating(lines: &[&str], start: usize, opener: DirectiveOpener) -> Option<(Token, usize)> {
+    let DirectiveOpener {
+        colon_count, attrs, ..
+    } = opener;
+    let mut index = start + 1;
+
+    while index < lines.len() {
+        if is_directive_closer(lines[index], colon_count) {
+            let mut token = Token::new("rating", "", 0, (start + 1) as u32, 1);
+            apply_directive_attrs(&mut token, attrs, &["value"]);
+            return Some((token, index + 1));
+        }
+        if !lines[index].trim().is_empty() {
+            return None;
+        }
+        index += 1;
+    }
+    None
+}
+
 /// Parse one directive block beginning at `start`.
 fn parse_directive_block(
     lines: &[&str],
@@ -1245,6 +1302,9 @@ fn parse_directive_block(
         DirectiveKind::Columns => parse_columns(lines, start, opener),
         DirectiveKind::Card => parse_content_container(lines, start, opener, "card", false),
         DirectiveKind::Callout => parse_content_container(lines, start, opener, "callout", true),
+        DirectiveKind::Kpis => parse_content_container(lines, start, opener, "kpis", false),
+        DirectiveKind::Steps => parse_content_container(lines, start, opener, "steps", false),
+        DirectiveKind::Rating => parse_rating(lines, start, opener),
         DirectiveKind::Column => None,
     }
 }
@@ -1362,12 +1422,14 @@ fn parse_plain_tokens(text: &str) -> Vec<Token> {
 /// text is removed from the inline children.
 ///
 /// Email directives (`::: spacer`, `::: columns`, `::: column`, `::: card`,
-/// `::: callout`) are scanned before comrak runs and emitted as atomic tokens
-/// with their nested content in [`Token::children`]. Only authored directive
-/// attributes are kept, directive tokens start at column 1, and malformed or
-/// unknown blocks stay literal Markdown. A nested directive opener inside a
-/// `card` or `callout` makes the whole outer container literal. Fenced code is
-/// never scanned for directives.
+/// `::: callout`, `::: kpis`, `::: steps`, `::: rating`) are scanned before
+/// comrak runs and emitted as atomic tokens with their nested content in
+/// [`Token::children`]. Only authored directive attributes are kept, directive
+/// tokens start at column 1, and malformed or unknown blocks stay literal
+/// Markdown. A nested directive opener inside a `card`, `callout`, `kpis` or
+/// `steps` makes the whole outer container literal. Fenced code is never
+/// scanned for directives. `kpis` and `steps` carry the parsed body blocks;
+/// `rating` carries only `attrs["value"]` and no children.
 ///
 /// # Arguments
 ///
@@ -2120,5 +2182,252 @@ mod token_tests {
         let column = &tokens[0].children[0];
         assert_eq!(types(&column.children), vec!["fence"]);
         assert_eq!(column.children[0].content, ":::\n");
+    }
+
+    #[test]
+    fn directive_kpis_emits_atomic_token_with_list_children_and_lines() {
+        let tokens = parse_tokens("::: kpis\n- Revenue: $12,400\n- Customers: 1,240\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["kpis"]);
+        let kpis = &tokens[0];
+        assert_eq!(
+            (
+                kpis.nesting,
+                kpis.tag.as_str(),
+                kpis.info.as_str(),
+                kpis.content.as_str()
+            ),
+            (0, "", "", "")
+        );
+        assert!(kpis.attrs.is_empty());
+        assert_eq!((kpis.line, kpis.column), (1, 1));
+        assert_eq!(
+            types(&kpis.children),
+            vec![
+                "bullet_list_open",
+                "list_item_open",
+                "paragraph_open",
+                "inline",
+                "paragraph_close",
+                "list_item_close",
+                "list_item_open",
+                "paragraph_open",
+                "inline",
+                "paragraph_close",
+                "list_item_close",
+                "bullet_list_close",
+            ]
+        );
+        assert_eq!((kpis.children[0].line, kpis.children[0].column), (2, 1));
+        assert_eq!(kpis.children[3].content, "Revenue: $12,400");
+        assert_eq!((kpis.children[6].line, kpis.children[6].column), (3, 1));
+        assert_eq!(kpis.children[8].content, "Customers: 1,240");
+    }
+
+    #[test]
+    fn directive_steps_emits_atomic_token_with_task_list_children() {
+        let tokens = parse_tokens("::: steps\n- [x] Done\n- [ ] Next\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["steps"]);
+        let steps = &tokens[0];
+        assert_eq!((steps.line, steps.column), (1, 1));
+        assert!(steps.attrs.is_empty());
+        assert_eq!(steps.children[0].token_type, "bullet_list_open");
+
+        let items: Vec<&Token> = steps
+            .children
+            .iter()
+            .filter(|token| token.token_type == "list_item_open")
+            .collect();
+        assert_eq!(items.len(), 2);
+        assert_eq!(attr(items[0], "class"), Some("task-list-item"));
+        assert_eq!(attr(items[0], "checked"), Some("true"));
+        assert_eq!(attr(items[1], "checked"), Some("false"));
+        assert_eq!((items[0].line, items[0].column), (2, 1));
+        assert_eq!((items[1].line, items[1].column), (3, 1));
+    }
+
+    #[test]
+    fn directive_rating_emits_value_attr_and_no_children() {
+        let tokens = parse_tokens("::: rating 4\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["rating"]);
+        let rating = &tokens[0];
+        assert_eq!(
+            (
+                rating.nesting,
+                rating.tag.as_str(),
+                rating.info.as_str(),
+                rating.content.as_str()
+            ),
+            (0, "", "", "")
+        );
+        assert_eq!(rating.attrs, vec![("value".to_string(), "4".to_string())]);
+        assert!(rating.children.is_empty());
+        assert_eq!((rating.line, rating.column), (1, 1));
+    }
+
+    #[test]
+    fn directive_rating_accepts_every_value_in_range() {
+        for value in 1..=5 {
+            let source = format!("::: rating {value}\n:::\n");
+            let tokens = parse_tokens(&source);
+            let expected = value.to_string();
+
+            assert_eq!(types(&tokens), vec!["rating"]);
+            assert_eq!(attr(&tokens[0], "value"), Some(expected.as_str()));
+        }
+    }
+
+    #[test]
+    fn directive_rating_invalid_arguments_are_literal() {
+        for opener in [
+            "::: rating 0",
+            "::: rating 6",
+            "::: rating",
+            "::: rating four",
+            "::: rating 4 5",
+            "::: rating 4.0",
+        ] {
+            let source = format!("{opener}\n:::\n");
+            let tokens = parse_tokens(&source);
+
+            assert_eq!(
+                types(&tokens),
+                vec!["paragraph_open", "inline", "paragraph_close"],
+                "{opener} must stay literal"
+            );
+            assert_eq!(tokens[1].content, format!("{opener}\n:::"));
+        }
+    }
+
+    #[test]
+    fn directive_rating_non_whitespace_body_is_literal() {
+        let tokens = parse_tokens("::: rating 4\nBody\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: rating 4\nBody\n:::");
+    }
+
+    #[test]
+    fn directive_unclosed_rating_is_literal() {
+        let tokens = parse_tokens("::: rating 4\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec!["paragraph_open", "inline", "paragraph_close"]
+        );
+        assert_eq!(tokens[1].content, "::: rating 4");
+    }
+
+    #[test]
+    fn directive_kpis_argument_is_literal() {
+        let tokens = parse_tokens("::: kpis color=red\n- Revenue: 1\n:::\n");
+
+        assert!(!types(&tokens).contains(&"kpis"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(inline, vec!["::: kpis color=red", "Revenue: 1\n:::"]);
+    }
+
+    #[test]
+    fn directive_unclosed_kpis_is_literal() {
+        let tokens = parse_tokens("::: kpis\n- Revenue: 1\n");
+
+        assert!(!types(&tokens).contains(&"kpis"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(inline, vec!["::: kpis", "Revenue: 1"]);
+    }
+
+    #[test]
+    fn directive_kpis_nested_opener_keeps_the_whole_block_literal() {
+        let tokens = parse_tokens("::: kpis\n::: card\n- Revenue: 1\n:::\n:::\n");
+
+        assert!(!types(&tokens).contains(&"kpis"));
+        assert!(!types(&tokens).contains(&"card"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(
+            inline,
+            vec!["::: kpis\n::: card", "Revenue: 1\n:::\n:::"]
+        );
+    }
+
+    #[test]
+    fn directive_steps_nested_opener_keeps_the_whole_block_literal() {
+        let tokens = parse_tokens("::: steps\n::: callout\n- [x] Done\n:::\n:::\n");
+
+        assert!(!types(&tokens).contains(&"steps"));
+        assert!(!types(&tokens).contains(&"callout"));
+        let inline: Vec<&str> = tokens
+            .iter()
+            .filter(|token| token.token_type == "inline")
+            .map(|token| token.content.as_str())
+            .collect();
+        assert_eq!(
+            inline,
+            vec!["::: steps\n::: callout", "Done\n:::\n:::"]
+        );
+    }
+
+    #[test]
+    fn directive_data_positions_keep_the_opener_and_body_lines() {
+        let tokens =
+            parse_tokens("# Intro\n\n::: rating 3\n:::\n\n::: kpis\n- Revenue: 1\n:::\n");
+
+        assert_eq!(
+            types(&tokens),
+            vec![
+                "heading_open",
+                "inline",
+                "heading_close",
+                "rating",
+                "kpis",
+            ]
+        );
+        assert_eq!((tokens[3].line, tokens[3].column), (3, 1));
+        assert_eq!((tokens[4].line, tokens[4].column), (6, 1));
+        assert_eq!(tokens[4].children[0].line, 7);
+    }
+
+    #[test]
+    fn directive_data_markers_inside_a_fence_stay_code() {
+        let tokens = parse_tokens("```markdown\n::: rating 4\n:::\n```\n");
+
+        assert_eq!(types(&tokens), vec!["fence"]);
+        assert_eq!(tokens[0].content, "::: rating 4\n:::\n");
+        assert_eq!(tokens[0].info, "markdown");
+    }
+
+    #[test]
+    fn directive_kpis_body_fence_with_marker_does_not_close_the_block() {
+        let tokens = parse_tokens("::: kpis\n```\n:::\n```\n- Revenue: 1\n:::\n");
+
+        assert_eq!(types(&tokens), vec!["kpis"]);
+        let fence = find(&tokens[0].children, "fence");
+        assert_eq!(fence.content, ":::\n");
+        assert_eq!((fence.line, fence.column), (2, 1));
+    }
+
+    #[test]
+    fn directive_four_colon_rating_closes_with_four_colons() {
+        let tokens = parse_tokens(":::: rating 2\n::::\n");
+
+        assert_eq!(types(&tokens), vec!["rating"]);
+        assert_eq!(attr(&tokens[0], "value"), Some("2"));
+        assert_eq!((tokens[0].line, tokens[0].column), (1, 1));
     }
 }
